@@ -19,6 +19,7 @@ RPQuest.Locales["en"] = {
     SECTION_SENT_QUESTS = "SENT (%d)",
     SECTION_COMPLETED_QUESTS = "COMPLETED (%d)",
     EMPTY_QUEST_LIST = "No custom quests yet. Receive one via in-game mail or click '+ New' to create one.",
+    EMPTY_ACTIVE_QUESTS = "No quests received yet. Receive one via in-game mail to get started.",
 
     -- Buttons
     BTN_NEW_QUEST = "+ New",

@@ -100,6 +100,12 @@ end
 
 function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQuest)
     if not tab.collapsedSections then return end
+    local userToggled = tab._userToggledSection
+    tab._userToggledSection = nil
+    if userToggled and self:IsValidSectionKey(userToggled) and tab.collapsedSections[userToggled] == false then
+        return
+    end
+
     for _, key in ipairs(QUEST_SECTIONS) do
         if #buckets[key] > 0 and tab.collapsedSections[key] == false then
             return
@@ -131,9 +137,11 @@ function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQu
         end
     end
 
-    if targetKey then
-        self:ExpandOnlySection(tab, targetKey)
+    if not targetKey then
+        targetKey = "missions"
     end
+
+    self:ExpandOnlySection(tab, targetKey)
 end
 
 function JournalQuestList:RestoreUiState(tab)
@@ -219,14 +227,6 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     )
     tab.shareProfileBtn:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 142, 4)
 
-    local emptyLabel = WINDOW_MANAGER:CreateControl(PANEL_NAME .. "_EmptyList", leftCol, CT_LABEL)
-    emptyLabel:SetDimensions(310, 80)
-    emptyLabel:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 4, 44)
-    if emptyLabel.SetFont then emptyLabel:SetFont("ZoFontGame") end
-    if emptyLabel.SetColor then emptyLabel:SetColor(0.75, 0.75, 0.75, 1) end
-    emptyLabel:SetHidden(true)
-    tab.emptyLabel = emptyLabel
-
     tab.rowBindings = {}
 
     local listViewport = WINDOW_MANAGER:CreateControl(PANEL_NAME .. "_ListViewport", leftCol, CT_SCROLL)
@@ -302,36 +302,10 @@ function JournalQuestList:ToggleSection(tab, sectionKey)
     if tab.collapsedSections[sectionKey] == false then
         return
     end
+    tab._userToggledSection = sectionKey
     self:ExpandOnlySection(tab, sectionKey)
     tab.listOffset = 0
     tab:RefreshQuestList()
-end
-
-local function RenderEmptyQuestList(tab)
-    tab.listOffset = 0
-    tab._maxListOffset = 0
-    tab.emptyLabel:SetText(Addon.Locale:Get("EMPTY_QUEST_LIST"))
-    tab.emptyLabel:SetHidden(false)
-    if tab.listViewport then
-        tab.listViewport:SetHidden(true)
-    end
-    if tab.accordionSections then
-        for _, sectionKey in ipairs(QUEST_SECTIONS) do
-            local section = tab.accordionSections[sectionKey]
-            if section then
-                section.hasQuests = false
-                section.fullHeight = 0
-                if section.timeline and section.timeline:IsPlaying() then
-                    section.timeline:Stop()
-                end
-                section.headerBtn:SetHidden(true)
-                section.childContainer:SetHidden(true)
-            end
-        end
-    end
-    if tab.btnListPrev then tab.btnListPrev:SetHidden(true) end
-    if tab.btnListNext then tab.btnListNext:SetHidden(true) end
-    if tab.scrollInfoLabel then tab.scrollInfoLabel:SetHidden(true) end
 end
 
 function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
@@ -341,12 +315,6 @@ function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
     activeQuest = activeQuest or Addon.QuestRepository:GetActiveQuest()
     tab.rowBindings = {}
 
-    if #allQuests == 0 then
-        RenderEmptyQuestList(tab)
-        return
-    end
-
-    tab.emptyLabel:SetHidden(true)
     if tab.listViewport then
         tab.listViewport:SetHidden(false)
     end
@@ -360,9 +328,10 @@ function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
         local quests = buckets[sectionKey]
         local section = tab.accordionSections and tab.accordionSections[sectionKey]
         local hasQuests = (#quests > 0)
-        local targetOpen = hasQuests and (tab.collapsedSections[sectionKey] == false)
+        local isVisible = hasQuests or (def.alwaysVisible == true)
+        local targetOpen = isVisible and (tab.collapsedSections[sectionKey] == false)
 
-        if hasQuests then
+        if isVisible then
             local headerText = Accordion:FormatSectionHeaderText(tab, sectionKey, def.localeKey, #quests)
             table.insert(displayRows, {
                 isHeader = true,
@@ -371,52 +340,83 @@ function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
             })
 
             if section then
-                section.hasQuests = true
-                section.fullHeight = #quests * ROW_STEP
+                section.isVisible = true
                 section.headerBtn:SetText(headerText)
                 section.headerBtn:SetMouseEnabled(true)
             end
 
-            for idx, q in ipairs(quests) do
-                local titleText, suffixText = Accordion:FormatQuestRowText(tab, q, sectionKey, def.isCompleted, activeQuest)
-                local rowText = titleText .. (suffixText or "")
+            if hasQuests then
+                if section then
+                    section.fullHeight = #quests * ROW_STEP
+                    if section.emptyLabel then
+                        section.emptyLabel:SetHidden(true)
+                    end
+                end
+
+                for idx, q in ipairs(quests) do
+                    local titleText, suffixText = Accordion:FormatQuestRowText(tab, q, sectionKey, def.isCompleted, activeQuest)
+                    local rowText = titleText .. (suffixText or "")
+                    if not tab.collapsedSections[sectionKey] then
+                        table.insert(displayRows, {
+                            isHeader = false,
+                            questId = q.id,
+                            text = rowText,
+                        })
+                    end
+                    if section then
+                        local rowBtn = tab:EnsureAccordionRow(sectionKey, section, idx)
+                        rowBtn._questId = q.id
+                        rowBtn._titleLabel:SetText(titleText)
+                        local trimmedSuffix = suffixText and suffixText:gsub("^%s+", "") or ""
+                        rowBtn._titleLabel:ClearAnchors()
+                        rowBtn._titleLabel:SetAnchor(TOPLEFT, rowBtn, TOPLEFT, 0, 0)
+                        if trimmedSuffix ~= "" then
+                            rowBtn._statusLabel:SetText(trimmedSuffix)
+                            rowBtn._statusLabel:SetHidden(false)
+                            rowBtn._titleLabel:SetAnchor(BOTTOMRIGHT, rowBtn._statusLabel, BOTTOMLEFT, -6, 0)
+                        else
+                            rowBtn._statusLabel:SetText("")
+                            rowBtn._statusLabel:SetHidden(true)
+                            rowBtn._titleLabel:SetAnchor(BOTTOMRIGHT, rowBtn, BOTTOMRIGHT, 0, 0)
+                        end
+                        rowBtn:SetMouseEnabled(true)
+                        rowBtn:SetHidden(false)
+                    end
+                end
+
+                if section then
+                    for idx = #quests + 1, #section.rowPool do
+                        section.rowPool[idx]._questId = nil
+                        section.rowPool[idx]:SetHidden(true)
+                    end
+                end
+            else
+                local emptyText = Addon.Locale:Get("EMPTY_ACTIVE_QUESTS")
                 if not tab.collapsedSections[sectionKey] then
                     table.insert(displayRows, {
                         isHeader = false,
-                        questId = q.id,
-                        text = rowText,
+                        isEmptyMessage = true,
+                        sectionKey = sectionKey,
+                        text = emptyText,
                     })
                 end
                 if section then
-                    local rowBtn = tab:EnsureAccordionRow(sectionKey, section, idx)
-                    rowBtn._questId = q.id
-                    rowBtn._titleLabel:SetText(titleText)
-                    local trimmedSuffix = suffixText and suffixText:gsub("^%s+", "") or ""
-                    rowBtn._titleLabel:ClearAnchors()
-                    rowBtn._titleLabel:SetAnchor(TOPLEFT, rowBtn, TOPLEFT, 0, 0)
-                    if trimmedSuffix ~= "" then
-                        rowBtn._statusLabel:SetText(trimmedSuffix)
-                        rowBtn._statusLabel:SetHidden(false)
-                        rowBtn._titleLabel:SetAnchor(BOTTOMRIGHT, rowBtn._statusLabel, BOTTOMLEFT, -6, 0)
-                    else
-                        rowBtn._statusLabel:SetText("")
-                        rowBtn._statusLabel:SetHidden(true)
-                        rowBtn._titleLabel:SetAnchor(BOTTOMRIGHT, rowBtn, BOTTOMRIGHT, 0, 0)
+                    section.fullHeight = ROW_STEP * 2
+                    local emptyLabel = Accordion:EnsureSectionEmptyLabel(sectionKey, section)
+                    emptyLabel:SetText(emptyText)
+                    emptyLabel:SetHidden(false)
+                    for idx = 1, #section.rowPool do
+                        section.rowPool[idx]._questId = nil
+                        section.rowPool[idx]:SetHidden(true)
                     end
-                    rowBtn:SetMouseEnabled(true)
-                    rowBtn:SetHidden(false)
-                end
-            end
-
-            if section then
-                for idx = #quests + 1, #section.rowPool do
-                    section.rowPool[idx]._questId = nil
-                    section.rowPool[idx]:SetHidden(true)
                 end
             end
         elseif section then
-            section.hasQuests = false
+            section.isVisible = false
             section.fullHeight = 0
+            if section.emptyLabel then
+                section.emptyLabel:SetHidden(true)
+            end
             for idx = 1, #section.rowPool do
                 section.rowPool[idx]._questId = nil
                 section.rowPool[idx]:SetHidden(true)

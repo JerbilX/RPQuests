@@ -19,6 +19,7 @@ RPQuest.Locales["zh"] = {
     SECTION_SENT_QUESTS = "已发送 (%d)",
     SECTION_COMPLETED_QUESTS = "已完成 (%d)",
     EMPTY_QUEST_LIST = "暂无自定义任务。请通过游戏内邮件接收任务，或点击“+ 新建”创建一个。",
+    EMPTY_ACTIVE_QUESTS = "尚未收到任何任务。请通过游戏内邮件接收任务以开始。",
 
     -- Buttons
     BTN_NEW_QUEST = "+ 新建",

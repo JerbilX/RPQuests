@@ -19,6 +19,7 @@ RPQuest.Locales["jp"] = {
     SECTION_SENT_QUESTS = "送信済み (%d)",
     SECTION_COMPLETED_QUESTS = "完了済み (%d)",
     EMPTY_QUEST_LIST = "カスタムクエストはまだありません。ゲーム内メールで受け取るか、「+ 新規」をクリックして作成してください。",
+    EMPTY_ACTIVE_QUESTS = "まだクエストを受け取っていません。ゲーム内メールで受け取って始めましょう。",
 
     -- Buttons
     BTN_NEW_QUEST = "+ 新規",

@@ -187,7 +187,7 @@ return function(T)
         AssertEqual(RPQuest.JournalTab.listOffset, 0, "Initial listOffset is 0")
         RPQuest.JournalTab:ScrollQuestList(2)
         AssertEqual(RPQuest.JournalTab.listOffset, 2, "ScrollQuestList advances offset")
-        AssertEqual(RPQuest.JournalTab.rowBindings[1].questId, 3, "First visible row reflects scrolled offset")
+        AssertEqual(RPQuest.JournalTab.rowBindings[1].questId, 2, "First visible row reflects scrolled offset below always-visible Quests header")
     end)
 
     RunTest("12. Higiene UI: anclaje dinámico de botones, título único tras borrado y ciclo _dirty", function()
@@ -3237,6 +3237,81 @@ return function(T)
 
         tab.Refresh = origRefresh
         tab.RefreshEditorPane = origRefreshEditor
+    end)
+
+    RunTest("Issue #378: Journal accordion order (missions -> pending -> preparing -> sent -> completed) and always-visible Quests empty state", function()
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local repo = RPQuest.QuestRepository
+        local expectedOrder = { "missions", "pending", "preparing", "sent", "completed" }
+
+        -- 1. Canonical section order in JournalAccordion
+        AssertEqual(#RPQuest.JournalAccordion.QUEST_SECTIONS, 5, "Five canonical accordion sections")
+        for i, key in ipairs(expectedOrder) do
+            AssertEqual(RPQuest.JournalAccordion.QUEST_SECTIONS[i], key, "QUEST_SECTIONS[" .. i .. "] == " .. key)
+            AssertEqual(RPQuest.JournalAccordion.SECTION_DEFINITIONS[i].key, key, "SECTION_DEFINITIONS[" .. i .. "] == " .. key)
+        end
+
+        -- 2. Empty quest list (#allQuests == 0): Quests (0) header and empty-state message remain visible
+        repo:Initialize({ quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.collapsedSections = { missions = false, pending = true, preparing = true, sent = true, completed = true }
+        tab.panel:SetHidden(false)
+        tab:Refresh()
+
+        local secMissions = tab.accordionSections.missions
+        AssertEqual(tab.listViewport:IsHidden(), false, "listViewport stays visible when #allQuests == 0")
+        AssertEqual(secMissions.isVisible, true, "Quests section is always visible when #allQuests == 0")
+        AssertEqual(secMissions.headerBtn:IsHidden(), false, "QUESTS (0) header is visible when #allQuests == 0")
+        AssertTrue(secMissions.headerBtn:GetText():find("QUESTS %(0%)", 1, false) ~= nil, "Header displays QUESTS (0)")
+        AssertEqual(tab.collapsedSections.missions, false, "Quests section stays expanded when #allQuests == 0")
+        AssertEqual(secMissions.emptyLabel ~= nil and secMissions.emptyLabel:IsHidden(), false, "Quests emptyLabel is visible when expanded with 0 quests")
+        AssertEqual(secMissions.emptyLabel:GetText(), RPQuest.Locale:Get("EMPTY_ACTIVE_QUESTS"), "Quests emptyLabel shows localized empty-state message")
+        AssertEqual(tab.rowBindings[1].sectionKey, "missions", "First rowBinding is Quests header")
+        AssertEqual(tab.rowBindings[2].isEmptyMessage, true, "Second rowBinding is Quests empty-state message")
+        AssertEqual(tab.rowBindings[2].text, RPQuest.Locale:Get("EMPTY_ACTIVE_QUESTS"), "Second rowBinding text matches localized message")
+        for _, key in ipairs({ "pending", "preparing", "sent", "completed" }) do
+            AssertEqual(tab.accordionSections[key].isVisible, false, key .. " section is hidden when empty")
+            AssertEqual(tab.accordionSections[key].headerBtn:IsHidden(), true, key .. " headerBtn is hidden when empty")
+        end
+
+        -- 3. When other sections have quests and Quests has 0, user can expand Quests (0) to see the empty message
+        repo:Initialize({
+            quests = {
+                { id = 1, title = "Prep 1", description = "", role = roles.PREPARED, completed = false },
+            },
+        })
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:Refresh()
+        AssertEqual(tab.collapsedSections.preparing, false, "Preparing auto-expands on refresh when missions is empty")
+        tab:ToggleSection("missions")
+        AssertEqual(tab.collapsedSections.missions, false, "Clicking QUESTS (0) expands Quests section")
+        AssertEqual(tab.accordionSections.missions.emptyLabel:IsHidden(), false, "Quests emptyLabel is visible after toggling open")
+
+        -- 4. When all 5 sections have quests, header Y anchors follow exact order: missions -> pending -> preparing -> sent -> completed
+        repo:Initialize({
+            quests = {
+                { id = 1, title = "Active", description = "", role = roles.RECEIVED, completed = false },
+                { id = 2, title = "Pending", description = "", role = roles.RECEIVED, status = RPQuest.Constants.QUEST_STATUS.OFFERED, completed = false },
+                { id = 3, title = "Preparing", description = "", role = roles.PREPARED, completed = false },
+                { id = 4, title = "Sent", description = "", role = roles.PREPARED, sentTo = "@Dest", completed = false },
+                { id = 5, title = "Completed", description = "", role = roles.RECEIVED, completed = true },
+            },
+        })
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:Refresh()
+        AssertEqual(tab.accordionSections.missions.emptyLabel:IsHidden(), true, "Quests emptyLabel hides once a received quest exists")
+
+        local prevY = -1
+        for _, key in ipairs(expectedOrder) do
+            local sec = tab.accordionSections[key]
+            AssertEqual(sec.headerBtn:IsHidden(), false, key .. " headerBtn visible when populated")
+            local _, _, _, _, _, y = sec.headerBtn:GetAnchor(1)
+            AssertTrue(y > prevY, key .. " header Y (" .. tostring(y) .. ") is below previous section (" .. tostring(prevY) .. ")")
+            prevY = y
+        end
     end)
 
 end
