@@ -481,4 +481,73 @@ return function(T)
         _G.GetUnitName = origUnitName
     end)
 
+    RunTest("Dialogue announcements: default, custom, suppressed empty, and Test Quest parity", function()
+        RPQuest.QuestRepository:ResetDraft()
+        RPQuest.QuestRepository:SetActiveQuest(nil)
+
+        -- Draft store ResolveDialogueAnnouncementInput + UpdateDraftDialogue
+        RPQuest.QuestRepository:ResetDraft()
+        local _, idx1 = RPQuest.QuestRepository:AddDraftDialogue("Merchant", 381, "Resp 1", "Clue 1")
+        local _, idx2 = RPQuest.QuestRepository:AddDraftDialogue("Guard", 381, "Resp 2", "Clue 2")
+        local _, idx3 = RPQuest.QuestRepository:AddDraftDialogue("Scout", 381, "Resp 3", "Clue 3")
+
+        local defaultStr = RPQuest.Locale:Get("CSA_DIALOGUE_PROGRESS", "Merchant")
+        AssertEqual(defaultStr, "Dialogue (Merchant)", "Default CSA_DIALOGUE_PROGRESS omits X / Y counter")
+
+        AssertEqual(RPQuest.QuestDraftStore:ResolveDialogueAnnouncementInput("Merchant", defaultStr), false, "Unmodified default text resolves to false (nil)")
+        AssertEqual(RPQuest.QuestDraftStore:ResolveDialogueAnnouncementInput("Guard", "The guard eyes your coin purse"), "The guard eyes your coin purse", "Custom text preserved")
+        AssertEqual(RPQuest.QuestDraftStore:ResolveDialogueAnnouncementInput("Scout", ""), "", "Explicit empty string preserved")
+
+        RPQuest.QuestRepository:UpdateDraftDialogue(idx1, { announcementMessage = false })
+        RPQuest.QuestRepository:UpdateDraftDialogue(idx2, { announcementMessage = "The guard eyes your coin purse" })
+        RPQuest.QuestRepository:UpdateDraftDialogue(idx3, { announcementMessage = "" })
+
+        local testQuest = RPQuest.QuestRepository:SaveDraft("Dialogue Announcements Test", "Test all three announcement modes.")
+        RPQuest.QuestRepository:SetActiveQuest(testQuest.id)
+
+        -- 1. Default (nil) -> "Dialogue (Merchant)" without X / Y, plus sound
+        mockState.csaMessages = {}
+        mockState.soundsPlayed = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(testQuest, testQuest.dialogues[1])
+        AssertEqual(#mockState.csaMessages, 1, "Default dialogue emits 1 CSA banner")
+        AssertEqual(mockState.csaMessages[1].mainText, "Dialogue (Merchant)", "Default dialogue banner omits X / Y total count")
+        AssertEqual(mockState.csaMessages[1].sound, SOUNDS.QUEST_OBJECTIVE_INCREMENT, "Default dialogue banner plays increment sound")
+
+        -- 2. Custom non-empty -> custom text in CSA banner
+        mockState.csaMessages = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(testQuest, testQuest.dialogues[2])
+        AssertEqual(#mockState.csaMessages, 1, "Custom dialogue emits 1 CSA banner")
+        AssertEqual(mockState.csaMessages[1].mainText, "The guard eyes your coin purse", "Custom dialogue banner displays custom text")
+        AssertEqual(mockState.csaMessages[1].sound, SOUNDS.QUEST_OBJECTIVE_INCREMENT, "Custom dialogue banner plays increment sound")
+
+        -- 3. Explicit empty ("") -> suppresses CSA banner, plays sound via PlaySound
+        mockState.csaMessages = {}
+        mockState.soundsPlayed = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(testQuest, testQuest.dialogues[3])
+        AssertEqual(#mockState.csaMessages, 0, "Empty dialogue announcement suppresses CSA banner")
+        AssertEqual(#mockState.soundsPlayed, 1, "Empty dialogue announcement still plays sound")
+        AssertEqual(mockState.soundsPlayed[1], SOUNDS.QUEST_OBJECTIVE_INCREMENT, "Empty dialogue announcement plays QUEST_OBJECTIVE_INCREMENT")
+
+        -- 4. Received quest behaves identically to Test Quest
+        local code = RPQuest.ShareCodec:EncodeQuest(testQuest)
+        local decoded = RPQuest.ShareCodec:DecodeQuest(code)
+        local rxQuest = RPQuest.QuestRepository:ImportQuestFromCode(code, "@Master")
+        RPQuest.QuestRepository:SetActiveQuest(rxQuest.id)
+        AssertTrue(decoded ~= nil, "Decoded quest present")
+
+        mockState.csaMessages = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(rxQuest, rxQuest.dialogues[1])
+        AssertEqual(mockState.csaMessages[1].mainText, "Dialogue (Merchant)", "Received quest default matches Test Quest")
+
+        mockState.csaMessages = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(rxQuest, rxQuest.dialogues[2])
+        AssertEqual(mockState.csaMessages[1].mainText, "The guard eyes your coin purse", "Received quest custom matches Test Quest")
+
+        mockState.csaMessages = {}
+        mockState.soundsPlayed = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(rxQuest, rxQuest.dialogues[3])
+        AssertEqual(#mockState.csaMessages, 0, "Received quest empty suppresses CSA banner")
+        AssertEqual(mockState.soundsPlayed[1], SOUNDS.QUEST_OBJECTIVE_INCREMENT, "Received quest empty plays sound")
+    end)
+
 end

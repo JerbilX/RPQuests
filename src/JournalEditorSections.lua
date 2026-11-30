@@ -723,9 +723,30 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgResponseBg = dlgResponseBg
     tab.dlgResponseEdit = dlgResponseEdit
 
+    local lblDlgAnnouncement = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgAnnouncement", dlgBody, CT_LABEL)
+    lblDlgAnnouncement:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 258)
+    if lblDlgAnnouncement.SetFont then lblDlgAnnouncement:SetFont("ZoFontGameBold") end
+    lblDlgAnnouncement:SetText(Addon.Locale:Get("LABEL_DIALOGUE_ANNOUNCEMENT"))
+    tab.lblDlgAnnouncement = lblDlgAnnouncement
+
+    local dlgAnnouncementBg, dlgAnnouncementEdit = CreateEditBox(
+        panelName .. "_DlgAnnouncementEdit", dlgBody, 510, 30, Addon.Constants.TEXT_LIMITS.SHORT_MESSAGE, false,
+        function(val)
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDialogueIndex
+            if idx and draft.dialogues and draft.dialogues[idx] then
+                local resolved = Addon.QuestDraftStore:ResolveDialogueAnnouncementInput(draft.dialogues[idx].npcName, val)
+                Addon.QuestRepository:UpdateDraftDialogue(idx, { announcementMessage = resolved }, true)
+            end
+        end
+    )
+    dlgAnnouncementBg:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 280)
+    tab.dlgAnnouncementBg = dlgAnnouncementBg
+    tab.dlgAnnouncementEdit = dlgAnnouncementEdit
+
     local lblCapturedDialogues = WINDOW_MANAGER:CreateControl(panelName .. "_LblCapturedDialogues", dlgBody, CT_LABEL)
     lblCapturedDialogues:SetDimensions(506, 40)
-    lblCapturedDialogues:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 4, 256)
+    lblCapturedDialogues:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 4, 318)
     if lblCapturedDialogues.SetFont then lblCapturedDialogues:SetFont("ZoFontGame") end
     tab.lblCapturedDialogues = lblCapturedDialogues
 end

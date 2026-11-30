@@ -21,10 +21,12 @@ Usage:
 - Click "+ New" to create a quest (optionally assigning a Quest Icon: Black Hand,
   Search, or Steal; creating pure free-form quests completed manually via
   "Complete"; configuring Required discovery points, Sequential order,
-  reordering discovery points, or Required NPC dialogues whose execution
-  persists across reloads, auto-completes dialogue-only quests, and fails
-  quests on resolution if any Required objective was missed), navigate form
-  fields with Tab / Shift+Tab, or use "Test Quest" / "Reset" on prepared quests.
+  reordering discovery points, or Required NPC dialogues with customizable
+  per-NPC announcement messages (defaulting to Dialogue (<NPC>), or empty to
+  keep only the sound) whose execution persists across reloads, auto-completes
+  dialogue-only quests, and fails quests on resolution if any Required
+  objective was missed), navigate form fields with Tab / Shift+Tab, or use
+  "Test Quest" / "Reset" on prepared quests.
 - Assign a recipient (@AccountName), optional To (Character), and optionally
   choose a From (Character) from your account characters in the editor, then
   click "Send Quest" in the quest details pane to send via in-game mail.

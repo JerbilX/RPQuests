@@ -117,6 +117,9 @@ function QuestDraftStore:EnsureDraft(draft)
         if type(dlg) == "table" then
             dlg.required = (dlg.required == true)
             dlg.executed = false
+            if type(dlg.announcementMessage) ~= "string" then
+                dlg.announcementMessage = nil
+            end
         end
     end
     if draft.recommendHideMapAreas == nil then
@@ -149,6 +152,7 @@ function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExe
                     zoneId = math.floor(tonumber(d.zoneId) or 0),
                     clue = type(d.clue) == "string" and d.clue or fallback,
                     response = type(d.response) == "string" and d.response or "",
+                    announcementMessage = type(d.announcementMessage) == "string" and d.announcementMessage or nil,
                     required = (d.required == true),
                     executed = preserveExecuted and (d.executed == true) or false,
                     poiIndex = dPoi,
@@ -425,7 +429,7 @@ function QuestDraftStore:MoveDraftDiscoveryPoint(repo, index, delta, silent)
     return draft, targetIndex
 end
 
-function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, clueText, required, poiIndex, masterPoiCompleted)
+function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, clueText, required, poiIndex, masterPoiCompleted, announcementMessage)
     local draft = self:GetDraft(repo)
     draft.dialogues = draft.dialogues or {}
     local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
@@ -452,6 +456,7 @@ function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, c
         zoneId = z,
         clue = type(clueText) == "string" and clueText or "",
         response = type(responseText) == "string" and responseText or "",
+        announcementMessage = type(announcementMessage) == "string" and announcementMessage or nil,
         required = (required == true),
         executed = false,
         poiIndex = pIdx,
@@ -469,6 +474,17 @@ function QuestDraftStore:AddDraftDialogueFromLastNpc(repo, responseText, clueTex
     return self:AddDraftDialogue(repo, lastNpc.name, lastNpc.zoneId, responseText, clueText, required, lastNpc.poiIndex, lastNpc.masterPoiCompleted)
 end
 
+function QuestDraftStore:ResolveDialogueAnnouncementInput(npcName, rawText)
+    if type(rawText) ~= "string" then
+        return false
+    end
+    local defaultText = Addon.Locale:Get("CSA_DIALOGUE_PROGRESS", npcName or "")
+    if rawText == defaultText then
+        return false
+    end
+    return rawText
+end
+
 function QuestDraftStore:UpdateDraftDialogue(repo, index, fields, silent)
     local draft = self:GetDraft(repo)
     local entry = draft.dialogues and draft.dialogues[index]
@@ -480,6 +496,11 @@ function QuestDraftStore:UpdateDraftDialogue(repo, index, fields, silent)
     end
     if fields.response ~= nil then
         entry.response = tostring(fields.response)
+    end
+    if fields.announcementMessage == false then
+        entry.announcementMessage = nil
+    elseif fields.announcementMessage ~= nil then
+        entry.announcementMessage = tostring(fields.announcementMessage)
     end
     if fields.required ~= nil then
         entry.required = (fields.required == true)

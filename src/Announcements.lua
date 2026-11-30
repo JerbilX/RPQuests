@@ -39,16 +39,19 @@ end
 function Announcements:AnnounceDialogueProgress(quest, dialogue)
     if not quest then return end
 
-    local dialogues = quest.dialogues or {}
-    local total = #dialogues
-    local executed = 0
-    for _, d in ipairs(dialogues) do
-        if d.executed then
-            executed = executed + 1
+    local customMsg = dialogue and dialogue.announcementMessage
+    if type(customMsg) == "string" then
+        local trimmed = customMsg:gsub("^%s+", ""):gsub("%s+$", "")
+        if trimmed == "" then
+            PlaySound(SOUNDS.QUEST_OBJECTIVE_INCREMENT)
+            return
         end
+        emitSmallBanner(trimmed, SOUNDS.QUEST_OBJECTIVE_INCREMENT)
+        return
     end
+
     local npcName = (dialogue and dialogue.npcName) or ""
-    local text = Addon.Locale:Get("CSA_DIALOGUE_PROGRESS", npcName, executed, total)
+    local text = Addon.Locale:Get("CSA_DIALOGUE_PROGRESS", npcName)
     emitSmallBanner(text, SOUNDS.QUEST_OBJECTIVE_INCREMENT)
 end
 
