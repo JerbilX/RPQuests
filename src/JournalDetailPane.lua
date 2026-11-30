@@ -100,6 +100,29 @@ local function BuildDetailHeaderAndBody(tab, pane, panelName)
     if objText.SetColor then objText:SetColor(1, 1, 1, 1) end
     tab.detailObjText = objText
 
+    local dialoguesHeader = WINDOW_MANAGER:CreateControl(panelName .. "_DetailDialoguesHeader", contentParent, CT_BUTTON)
+    dialoguesHeader:SetDimensions(500, 26)
+    dialoguesHeader:SetAnchor(TOPLEFT, objText, BOTTOMLEFT, -25, 14)
+    if dialoguesHeader.SetFont then dialoguesHeader:SetFont("ZoFontWinH3") end
+    if dialoguesHeader.SetHorizontalAlignment then
+        dialoguesHeader:SetHorizontalAlignment(TEXT_ALIGN_LEFT)
+    end
+    if dialoguesHeader.SetVerticalAlignment then
+        dialoguesHeader:SetVerticalAlignment(TEXT_ALIGN_CENTER)
+    end
+    dialoguesHeader:SetHandler("OnClicked", function()
+        PlaySound(SOUNDS.DEFAULT_CLICK)
+        tab.detailDialoguesCollapsed = (tab.detailDialoguesCollapsed == false)
+        DetailPane.Refresh(tab)
+    end)
+    dialoguesHeader:SetHidden(true)
+    tab.detailDialoguesHeader = dialoguesHeader
+
+    local dialoguesText = CreateDetailLabel(contentParent, panelName .. "_DetailDialoguesText", 495, 24, "ZoFontWinH4", dialoguesHeader, BOTTOMLEFT, 25, 8)
+    if dialoguesText.SetColor then dialoguesText:SetColor(1, 1, 1, 1) end
+    dialoguesText:SetHidden(true)
+    tab.detailDialoguesText = dialoguesText
+
     local completionHeader = CreateDetailLabel(contentParent, panelName .. "_DetailCompletionHeader", 500, 24, "ZoFontWinH3", objText, BOTTOMLEFT, -25, 14)
     if completionHeader.SetColor then completionHeader:SetColor(1, 1, 1, 1) end
     if completionHeader.SetModifyTextType then completionHeader:SetModifyTextType(MODIFY_TEXT_TYPE_UPPERCASE) end
@@ -559,27 +582,6 @@ local function AppendExtraObjectiveLines(objLines, selectedQuest, isMasterSummar
     end
 
     local dialogues = selectedQuest.dialogues or {}
-    if not isMasterSummary and #dialogues > 0 then
-        local executedCount = 0
-        for _, dlg in ipairs(dialogues) do
-            if dlg.executed == true then
-                executedCount = executedCount + 1
-            end
-        end
-        local progressLine = Addon.Locale:Get("DIALOGUE_PROGRESS_FORMAT", executedCount, #dialogues):gsub("^•%s*", bullet)
-        if executedCount == #dialogues then
-            progressLine = progressLine .. Addon.Locale:Get("OBJECTIVE_COMPLETED_SUFFIX")
-        end
-        table.insert(objLines, progressLine)
-        for _, dlg in ipairs(dialogues) do
-            if dlg.executed == true then
-                local spokenLine = Addon.Locale:Get("DIALOGUE_SPOKEN_FORMAT", dlg.npcName or ""):gsub("^•%s*", bullet)
-                    .. Addon.Locale:Get("OBJECTIVE_COMPLETED_SUFFIX")
-                table.insert(objLines, spokenLine)
-            end
-        end
-    end
-
     if isMasterSummary then
         local modes = Addon.Constants.STEALTH_MODE
         local stealthMode = Addon.QuestDraftStore:NormalizeStealthMode(selectedQuest.stealthMode, selectedQuest.requireUndetected)
@@ -646,9 +648,75 @@ local function EstimateWrappedTextHeight(text)
     return math.max(24, totalLines * 24)
 end
 
-local function UpdateCompletionMessageSection(tab, selectedQuest)
+local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary, bullet, anchorControl, offsetX, offsetY)
+    local baseAnchor = anchorControl or tab.detailObjText
+    local baseOffsetX = offsetX or -25
+    local baseOffsetY = offsetY or 14
+
+    if not tab.detailDialoguesHeader or not tab.detailDialoguesText then
+        return baseAnchor, baseOffsetX, baseOffsetY, 0
+    end
+
+    local spokenLines = {}
+    if not isMasterSummary then
+        for _, dlg in ipairs(selectedQuest.dialogues or {}) do
+            if dlg.executed == true then
+                local npcName = dlg.npcName or ""
+                local response = type(dlg.response) == "string"
+                    and dlg.response:gsub("^%s+", ""):gsub("%s+$", "")
+                    or ""
+                if response ~= "" then
+                    table.insert(spokenLines, bullet .. "|cE8D5A0" .. npcName .. ":|r " .. response)
+                else
+                    local spokenLine = Addon.Locale:Get("DIALOGUE_SPOKEN_FORMAT", npcName):gsub("^•%s*", bullet)
+                    table.insert(spokenLines, spokenLine)
+                end
+            end
+        end
+    end
+
+    if #spokenLines == 0 then
+        tab.detailDialoguesHeader:SetHidden(true)
+        tab.detailDialoguesText:SetText("")
+        tab.detailDialoguesText:SetHidden(true)
+        return baseAnchor, baseOffsetX, baseOffsetY, 0
+    end
+
+    local isCollapsed = (tab.detailDialoguesCollapsed ~= false)
+    local arrowTex = isCollapsed and "/esoui/art/buttons/tree_closed_up.dds" or "/esoui/art/buttons/tree_open_up.dds"
+    local titleColor = isCollapsed and "|cC5C29E" or "|cFFFFFF"
+    local headerText = string.format("|t22:22:%s|t %s%s|r", arrowTex, titleColor, Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER", #spokenLines))
+
+    tab.detailDialoguesHeader:ClearAnchors()
+    tab.detailDialoguesHeader:SetAnchor(TOPLEFT, baseAnchor, BOTTOMLEFT, baseOffsetX, baseOffsetY)
+    tab.detailDialoguesHeader:SetText(headerText)
+    tab.detailDialoguesHeader:SetHidden(false)
+
+    if isCollapsed then
+        tab.detailDialoguesText:SetText("")
+        tab.detailDialoguesText:SetHidden(true)
+        return tab.detailDialoguesHeader, 0, 14, 38
+    end
+
+    local bodyText = table.concat(spokenLines, "\n")
+    tab.detailDialoguesText:SetDimensions(495, 0)
+    tab.detailDialoguesText:SetText(bodyText)
+    local textHeight = tab.detailDialoguesText.GetTextHeight and tab.detailDialoguesText:GetTextHeight()
+    local boxHeight = textHeight and (textHeight + 12) or EstimateWrappedTextHeight(bodyText)
+    boxHeight = math.max(24, boxHeight)
+    tab.detailDialoguesText:SetDimensions(495, boxHeight)
+    tab.detailDialoguesText:SetHidden(false)
+
+    return tab.detailDialoguesText, -25, 14, 38 + boxHeight
+end
+
+local function UpdateCompletionMessageSection(tab, selectedQuest, anchorControl, offsetX, offsetY)
+    local baseAnchor = anchorControl or tab.detailObjText
+    local baseOffsetX = offsetX or -25
+    local baseOffsetY = offsetY or 14
+
     if not tab.detailCompletionHeader or not tab.detailCompletionText then
-        return tab.detailObjText, -25, 14, 0
+        return baseAnchor, baseOffsetX, baseOffsetY, 0
     end
     local resolution = Addon.QuestRepository:GetQuestResolution(selectedQuest)
     local isCompleted = (resolution == "completed")
@@ -661,11 +729,11 @@ local function UpdateCompletionMessageSection(tab, selectedQuest)
         tab.detailCompletionHeader:SetHidden(true)
         tab.detailCompletionText:SetText("")
         tab.detailCompletionText:SetHidden(true)
-        return tab.detailObjText, -25, 14, 0
+        return baseAnchor, baseOffsetX, baseOffsetY, 0
     end
 
     tab.detailCompletionHeader:ClearAnchors()
-    tab.detailCompletionHeader:SetAnchor(TOPLEFT, tab.detailObjText, BOTTOMLEFT, -25, 14)
+    tab.detailCompletionHeader:SetAnchor(TOPLEFT, baseAnchor, BOTTOMLEFT, baseOffsetX, baseOffsetY)
     tab.detailCompletionHeader:SetHidden(false)
 
     tab.detailCompletionText:SetDimensions(495, 0)
@@ -842,6 +910,11 @@ local function RenderEmptyDetailPane(tab)
         tab.detailMissionText:SetText("")
         tab.detailMissionText:SetHidden(true)
     end
+    if tab.detailDialoguesHeader then tab.detailDialoguesHeader:SetHidden(true) end
+    if tab.detailDialoguesText then
+        tab.detailDialoguesText:SetText("")
+        tab.detailDialoguesText:SetHidden(true)
+    end
     if tab.detailCompletionHeader then tab.detailCompletionHeader:SetHidden(true) end
     if tab.detailCompletionText then
         tab.detailCompletionText:SetText("")
@@ -974,18 +1047,42 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
     tab.detailDescBody:SetText(descText)
 
     local objLines = BuildObjectiveLines(selectedQuest, isPrepared, isCurrentActive)
-    tab.detailObjText:SetDimensions(495, 0)
-    tab.detailObjText:SetText(table.concat(objLines, "\n"))
-    local textHeight = tab.detailObjText.GetTextHeight and tab.detailObjText:GetTextHeight()
-    local objHeight = textHeight and (textHeight + 16) or (#objLines * 24)
-    tab.detailObjText:SetDimensions(495, math.max(32, objHeight))
-    local completionAnchor, completionOffsetX, completionOffsetY, completionHeight = UpdateCompletionMessageSection(tab, selectedQuest)
+    local objAnchor, objOffsetX, objOffsetY, objHeight
+    if #objLines > 0 then
+        tab.detailObjHeader:SetHidden(false)
+        tab.detailObjText:SetDimensions(495, 0)
+        tab.detailObjText:SetText(table.concat(objLines, "\n"))
+        local textHeight = tab.detailObjText.GetTextHeight and tab.detailObjText:GetTextHeight()
+        objHeight = textHeight and (textHeight + 16) or (#objLines * 24)
+        tab.detailObjText:SetDimensions(495, math.max(32, objHeight))
+        tab.detailObjText:SetHidden(false)
+        objAnchor, objOffsetX, objOffsetY = tab.detailObjText, -25, 14
+    else
+        tab.detailObjHeader:SetHidden(true)
+        tab.detailObjText:SetText("")
+        tab.detailObjText:SetDimensions(495, 0)
+        tab.detailObjText:SetHidden(true)
+        objHeight = 0
+        if missionHeight > 0 and tab.detailMissionText then
+            objAnchor, objOffsetX, objOffsetY = tab.detailMissionText, -25, 14
+        else
+            objAnchor, objOffsetX, objOffsetY = tab.detailDivider, 0, 14
+        end
+    end
+
+    local isMasterSummary = isPrepared and not isCurrentActive
+    local dlgAnchor, dlgOffsetX, dlgOffsetY, dialoguesHeight = UpdateSpokenDialoguesSection(
+        tab, selectedQuest, isMasterSummary, bullet, objAnchor, objOffsetX, objOffsetY
+    )
+    local completionAnchor, completionOffsetX, completionOffsetY, completionHeight = UpdateCompletionMessageSection(
+        tab, selectedQuest, dlgAnchor, dlgOffsetX, dlgOffsetY
+    )
     local anchorControl, offsetX, offsetY, extraMapHeight = UpdateDetailMapControls(
         tab, selectedQuest, isOffered, isPrepared, isCurrentActive,
         completionAnchor, completionOffsetX, completionOffsetY
     )
     UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepared, anchorControl, offsetX, offsetY)
     if tab.detailScrollChild and tab.detailScrollChild.SetDimensions then
-        tab.detailScrollChild:SetDimensions(526, math.max(650, 715 + missionHeight + objHeight + completionHeight + math.max(0, statusHeight - 24) + extraMapHeight))
+        tab.detailScrollChild:SetDimensions(526, math.max(650, 715 + missionHeight + objHeight + dialoguesHeight + completionHeight + math.max(0, statusHeight - 24) + extraMapHeight))
     end
 end

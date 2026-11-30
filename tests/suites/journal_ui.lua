@@ -3006,7 +3006,7 @@ return function(T)
         AssertEqual(ZO_CheckButton_IsChecked(tab.chkDiscoverySequential), true, "Reopened editor syncs chkDiscoverySequential=true")
         AssertEqual(ZO_CheckButton_IsChecked(tab.chkDialogueRequired), true, "Reopened editor syncs chkDialogueRequired=true for dialogue #1")
 
-        -- Player view dialogue progress in JournalDetailPane (spoiler-free before execution, reveals spoken NPCs as executed)
+        -- Player view dialogue progress in JournalDetailPane (no X / Y counter; collapsible spoken dialogues section)
         repo:ResetDraft()
         repo:AddDraftDialogue("Secret Witness", 381, "Secret reply", "Ask secret")
         repo:AddDraftDialogue("Hidden Courier", 381, "Another reply", "Ask courier")
@@ -3017,22 +3017,92 @@ return function(T)
         tab:SelectQuest(rxDlg.id)
 
         local text0 = tab.detailObjText:GetText()
-        AssertTrue(text0:find("NPC Dialogues: 0 / 2", 1, true) ~= nil, "Detail pane shows 0 / 2 dialogue progress")
+        AssertEqual(text0:find("NPC Dialogues", 1, true), nil, "Detail pane hides X / Y dialogue progress counter")
         AssertEqual(text0:find("Secret Witness", 1, true), nil, "Spoiler-free: unexecuted NPC name hidden in received quest details")
         AssertEqual(text0:find("Secret reply", 1, true), nil, "Spoiler-free: NPC response hidden in quest details")
+        AssertEqual(tab.detailDialoguesHeader:IsHidden(), true, "Spoken dialogues section hidden when 0 dialogues executed")
+        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Spoken dialogues body hidden when 0 dialogues executed")
 
         repo:MarkDialogueTriggered(rxDlg.id, 1)
         tab:Refresh()
         local text1 = tab.detailObjText:GetText()
-        AssertTrue(text1:find("NPC Dialogues: 1 / 2", 1, true) ~= nil, "Detail pane updates to 1 / 2 dialogue progress")
-        AssertTrue(text1:find("Spoke with Secret Witness", 1, true) ~= nil, "Executed NPC appears in detail pane")
-        AssertEqual(text1:find("Hidden Courier", 1, true), nil, "Unexecuted NPC #2 remains hidden")
+        AssertEqual(text1:find("NPC Dialogues", 1, true), nil, "Detail pane still hides X / Y dialogue progress counter")
+        AssertEqual(text1:find("Secret Witness", 1, true), nil, "Spoken NPC is not duplicated in detailObjText")
+        AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Spoken dialogues header visible after 1 dialogue executed")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("SPOKEN DIALOGUES (1)", 1, true) ~= nil, "Header shows spoken count without total")
+        AssertEqual(tab.detailDialoguesHeader:GetText():find("/ 2", 1, true), nil, "Header does not reveal total dialogue count")
+        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Spoken dialogues section collapsed by default")
+
+        -- Expand collapsible section
+        local onClicked = tab.detailDialoguesHeader:GetHandler("OnClicked")
+        AssertTrue(type(onClicked) == "function", "Spoken dialogues header has OnClicked handler")
+        onClicked()
+        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Spoken dialogues body visible when expanded")
+        local spokenBody1 = tab.detailDialoguesText:GetText()
+        AssertTrue(spokenBody1:find("Secret Witness", 1, true) ~= nil, "Expanded section shows executed NPC name")
+        AssertTrue(spokenBody1:find("Secret reply", 1, true) ~= nil, "Expanded section shows executed NPC response")
+        AssertEqual(spokenBody1:find("Hidden Courier", 1, true), nil, "Unexecuted NPC #2 remains hidden")
+        AssertEqual(spokenBody1:find("Another reply", 1, true), nil, "Unexecuted NPC #2 response remains hidden")
+
+        -- Collapse again
+        onClicked()
+        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Spoken dialogues body collapses on second click")
 
         repo:MarkDialogueTriggered(rxDlg.id, 2)
         tab:Refresh()
-        local text2 = tab.detailObjText:GetText()
-        AssertTrue(text2:find("NPC Dialogues: 2 / 2", 1, true) ~= nil, "Detail pane shows 2 / 2 upon completion")
-        AssertTrue(text2:find("Spoke with Hidden Courier", 1, true) ~= nil, "Second executed NPC appears in detail pane")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("SPOKEN DIALOGUES (2)", 1, true) ~= nil, "Header updates spoken count to 2")
+        onClicked()
+        local spokenBody2 = tab.detailDialoguesText:GetText()
+        AssertTrue(spokenBody2:find("Hidden Courier", 1, true) ~= nil, "Second executed NPC appears when expanded")
+        AssertTrue(spokenBody2:find("Another reply", 1, true) ~= nil, "Second executed NPC response appears when expanded")
+    end)
+
+    RunTest("Issue #381: Test Quest hides dialogue X/Y counter while Master summary preserves author view", function()
+        RPQuest.Locale:Initialize("en")
+        RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
+        local repo = RPQuest.QuestRepository
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.detailDialoguesCollapsed = true
+
+        repo:ResetDraft()
+        repo:GetDraft().clue = "Speak with informants"
+        repo:AddDraftDialogue("Informant Alpha", 381, "Meet at midnight.", "Any news?")
+        repo:AddDraftDialogue("Informant Beta", 381, "", "Heard anything?")
+        repo:AddDraftDialogue("Informant Gamma", 381, "Stay quiet.", "Anything else?")
+        local prep = repo:SaveDraft("Test Dialogue Privacy", "Check tavern.")
+
+        -- Master summary (not testing) preserves author summary
+        tab:SelectQuest(prep.id)
+        local masterObjText = tab.detailObjText:GetText()
+        AssertTrue(masterObjText:find("Dialogue NPCs: 3 / 4", 1, true) ~= nil, "Master summary preserves Dialogue NPCs count")
+        AssertTrue(masterObjText:find("Clue: Speak with informants", 1, true) ~= nil, "Master summary preserves clue")
+        AssertEqual(tab.detailDialoguesHeader:IsHidden(), true, "Spoken dialogues section hidden in Master summary")
+
+        -- Test Quest (active prepared quest) hides X/Y and uses collapsible spoken dialogues section
+        repo:SetActiveQuest(prep.id)
+        tab:SelectQuest(prep.id)
+        local testObjText0 = tab.detailObjText:GetText()
+        AssertEqual(testObjText0:find("NPC Dialogues", 1, true), nil, "Test Quest hides X/Y dialogue counter")
+        AssertEqual(testObjText0:find("Informant Alpha", 1, true), nil, "Test Quest hides unspoken NPC name")
+        AssertEqual(tab.detailDialoguesHeader:IsHidden(), true, "Test Quest hides Spoken Dialogues when none executed")
+
+        repo:MarkDialogueTriggered(prep.id, 1)
+        repo:MarkDialogueTriggered(prep.id, 2)
+        tab:Refresh()
+        AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Test Quest shows Spoken Dialogues header after execution")
+        tab.detailDialoguesHeader:GetHandler("OnClicked")()
+        local testSpokenText = tab.detailDialoguesText:GetText()
+        AssertTrue(testSpokenText:find("Informant Alpha", 1, true) ~= nil, "Test Quest expanded shows Informant Alpha")
+        AssertTrue(testSpokenText:find("Meet at midnight.", 1, true) ~= nil, "Test Quest expanded shows Informant Alpha response")
+        AssertTrue(testSpokenText:find("Spoke with Informant Beta", 1, true) ~= nil, "Test Quest expanded falls back to DIALOGUE_SPOKEN_FORMAT when response is empty")
+        AssertEqual(testSpokenText:find("Informant Gamma", 1, true), nil, "Test Quest expanded hides unexecuted Informant Gamma")
+
+        -- Deactivating Test Quest restores Master summary
+        repo:SetActiveQuest(nil)
+        tab:SelectQuest(prep.id)
+        AssertTrue(tab.detailObjText:GetText():find("Dialogue NPCs: 3 / 4", 1, true) ~= nil, "Deactivating Test Quest restores Master summary")
+        AssertEqual(tab.detailDialoguesHeader:IsHidden(), true, "Spoken dialogues section hidden again when returning to Master summary")
     end)
 
     RunTest("Issue #346: JournalDetailPane free-form objective display, Complete button visibility, and failure alert", function()
