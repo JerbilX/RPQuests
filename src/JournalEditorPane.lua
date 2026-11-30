@@ -67,7 +67,7 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
-    local dialogueSec = EditorSections.CreateAccordionSection(tab, formParent, panelName, "dialogue", "LABEL_DIALOGUE_SECTION", 300)
+    local dialogueSec = EditorSections.CreateAccordionSection(tab, formParent, panelName, "dialogue", "LABEL_DIALOGUE_SECTION", 362)
     EditorSections.BuildDialogueControls(tab, dialogueSec.body, panelName)
     EditorSections.BuildDialogueInputs(tab, dialogueSec.body, panelName)
 
@@ -84,6 +84,7 @@ function EditorPane.Build(tab, parent)
         tab.discoveryMsgEdit,
         tab.clueEdit,
         tab.dlgResponseEdit,
+        tab.dlgAnnouncementEdit,
     }, tab.editorScroll)
 end
 
@@ -534,6 +535,18 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     local selectedDlg = tab.selectedDialogueIndex and dialogues[tab.selectedDialogueIndex] or nil
     SyncUnfocusedEdit(tab.clueEdit, selectedDlg and (selectedDlg.clue or "") or "")
     SyncUnfocusedEdit(tab.dlgResponseEdit, selectedDlg and (selectedDlg.response or "") or "")
+    if tab.dlgAnnouncementBg and tab.dlgAnnouncementEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgAnnouncementBg, tab.dlgAnnouncementEdit, selectedDlg ~= nil)
+    end
+    local dlgAnnText = ""
+    if selectedDlg then
+        if type(selectedDlg.announcementMessage) == "string" then
+            dlgAnnText = selectedDlg.announcementMessage
+        else
+            dlgAnnText = Addon.Locale:Get("CSA_DIALOGUE_PROGRESS", selectedDlg.npcName or "")
+        end
+    end
+    SyncUnfocusedEdit(tab.dlgAnnouncementEdit, dlgAnnText)
 
     if tab.lblSelectedNpc then
         if selectedDlg then
@@ -556,6 +569,9 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     if tab.lblDlgResponse then
         tab.lblDlgResponse:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_RESPONSE_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_DIALOGUE_RESPONSE"))
+    end
+    if tab.lblDlgAnnouncement then
+        tab.lblDlgAnnouncement:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_ANNOUNCEMENT_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_DIALOGUE_ANNOUNCEMENT"))
     end
 
     local showDlgSel = totalDlg > 0

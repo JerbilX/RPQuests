@@ -166,6 +166,9 @@ local function EncodeDialoguesList(dialogues)
             if d.required == true then
                 table.insert(parts, "1")
             end
+            if type(d.announcementMessage) == "string" then
+                table.insert(parts, "m:" .. EscapeField(d.announcementMessage))
+            end
             table.insert(items, table.concat(parts, "~"))
         end
     end
@@ -379,6 +382,16 @@ local function HasAnyFlagTrue(items, field)
     return false
 end
 
+local function HasAnyStringField(items, field)
+    if type(items) ~= "table" then return false end
+    for i = 1, #items do
+        if type(items[i]) == "table" and type(items[i][field]) == "string" then
+            return true
+        end
+    end
+    return false
+end
+
 local function HasAnyPoiFingerprint(items)
     if type(items) ~= "table" then return false end
     for i = 1, #items do
@@ -484,10 +497,11 @@ local function PackQuestBinary(quest)
     local seqDisc = (quest.sequentialDiscoveries == true)
     local hasDiscReq = HasAnyFlagTrue(discoveries, "required")
     local hasDlgReq = HasAnyFlagTrue(dialogues, "required")
+    local hasDlgAnnouncements = HasAnyStringField(dialogues, "announcementMessage")
     local hasPoiFingerprints = HasAnyPoiFingerprint(targets)
         or HasAnyPoiFingerprint(discoveries)
         or HasAnyPoiFingerprint(dialogues)
-    local hasExtFlags = isStealthRequired or hasIcon or seqDisc or hasDiscReq or hasDlgReq or hasPoiFingerprints
+    local hasExtFlags = isStealthRequired or hasIcon or seqDisc or hasDiscReq or hasDlgReq or hasPoiFingerprints or hasDlgAnnouncements
     local hasTrailing = hasCharNames or hasExtFlags
 
     if #dialogues > 0 then
@@ -506,6 +520,7 @@ local function PackQuestBinary(quest)
             + (hasDiscReq and 8 or 0)
             + (hasDlgReq and 16 or 0)
             + (hasPoiFingerprints and 32 or 0)
+            + (hasDlgAnnouncements and 64 or 0)
         BinaryCodec:WriteByte(buf, extFlags)
         if hasIcon then
             BinaryCodec:WriteStr(buf, questIcon)
@@ -520,6 +535,18 @@ local function PackQuestBinary(quest)
             PackPoiFingerprintBlock(buf, targets)
             PackPoiFingerprintBlock(buf, discoveries)
             PackPoiFingerprintBlock(buf, dialogues)
+        end
+        if hasDlgAnnouncements then
+            local msgBits = {}
+            for i = 1, #dialogues do
+                msgBits[i] = (type(dialogues[i].announcementMessage) == "string")
+            end
+            BinaryCodec:WriteBitset(buf, msgBits, #dialogues)
+            for i = 1, #dialogues do
+                if msgBits[i] then
+                    BinaryCodec:WriteStr(buf, dialogues[i].announcementMessage)
+                end
+            end
         end
     end
 
@@ -825,6 +852,23 @@ local function UnpackQuestBinary(data)
                 if not okPoi then return nil, pos end
                 okPoi, pos = UnpackPoiFingerprintBlock(data, pos, len, decodedDialogues)
                 if not okPoi then return nil, pos end
+            end
+            if floor(extFlags / 64) % 2 == 1 and #decodedDialogues > 0 then
+                local msgBits
+                msgBits, pos = BinaryCodec:ReadBitset(data, pos, len, #decodedDialogues)
+                if not msgBits then
+                    return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                end
+                for i = 1, #decodedDialogues do
+                    if msgBits[i] then
+                        local msg
+                        msg, pos = BinaryCodec:ReadStr(data, pos, len)
+                        if not msg then
+                            return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                        end
+                        decodedDialogues[i].announcementMessage = msg
+                    end
+                end
             end
         end
     end

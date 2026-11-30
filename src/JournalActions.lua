@@ -98,6 +98,12 @@ function JournalActions:SyncEditorInputsToDraft(tab)
         local dlgFields = {}
         if tab.clueEdit then dlgFields.clue = tab.clueEdit:GetText() end
         if tab.dlgResponseEdit then dlgFields.response = tab.dlgResponseEdit:GetText() end
+        if tab.dlgAnnouncementEdit then
+            dlgFields.announcementMessage = Addon.QuestDraftStore:ResolveDialogueAnnouncementInput(
+                draft.dialogues[dlgIdx].npcName,
+                tab.dlgAnnouncementEdit:GetText()
+            )
+        end
         Addon.QuestRepository:UpdateDraftDialogue(dlgIdx, dlgFields, true)
     end
     local discIdx = tab.selectedDiscoveryIndex
@@ -204,6 +210,7 @@ function JournalActions:ClearEditorInputs(tab)
     if tab.completionEdit then tab.completionEdit:SetText("") end
     if tab.discoveryMsgEdit then tab.discoveryMsgEdit:SetText("") end
     if tab.dlgResponseEdit then tab.dlgResponseEdit:SetText("") end
+    if tab.dlgAnnouncementEdit then tab.dlgAnnouncementEdit:SetText("") end
     tab.selectedDialogueIndex = nil
     tab.selectedDiscoveryIndex = nil
 end
@@ -220,6 +227,12 @@ function JournalActions:OnSaveDraftClicked(tab)
         local dlgFields = {}
         if tab.clueEdit then dlgFields.clue = tab.clueEdit:GetText() end
         if tab.dlgResponseEdit then dlgFields.response = tab.dlgResponseEdit:GetText() end
+        if tab.dlgAnnouncementEdit then
+            dlgFields.announcementMessage = Addon.QuestDraftStore:ResolveDialogueAnnouncementInput(
+                draft.dialogues[dlgIdx].npcName,
+                tab.dlgAnnouncementEdit:GetText()
+            )
+        end
         Addon.QuestRepository:UpdateDraftDialogue(dlgIdx, dlgFields, true)
     end
     local discIdx = tab.selectedDiscoveryIndex

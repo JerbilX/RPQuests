@@ -823,4 +823,31 @@ return function(T)
         AssertTrue(RPQuest.ShareCodec:ValidateCompletionForQuest(freeForm, ffComp), "Free-form RPQC1 completion validates against original")
     end)
 
+    RunTest("RPQ3 dialogue announcementMessage round-trip and backwards compatibility", function()
+        local questWithMsgs = {
+            title = "Whispered Clues",
+            description = "Check dialogue announcement encoding.",
+            mapId = 32,
+            zoneId = 381,
+            mapName = "Auridon",
+            dialogues = {
+                { npcName = "Merchant", zoneId = 381, clue = "C1", response = "R1", announcementMessage = nil },
+                { npcName = "Guard", zoneId = 381, clue = "C2", response = "R2", announcementMessage = "The merchant looks at you nervously" },
+                { npcName = "Scout", zoneId = 381, clue = "C3", response = "R3", announcementMessage = "" },
+            },
+        }
+        local code, err = RPQuest.ShareCodec:EncodeQuest(questWithMsgs)
+        AssertTrue(code ~= nil, "Quest with dialogue announcements encodes: " .. tostring(err))
+        local dec, decErr = RPQuest.ShareCodec:DecodeQuest(code)
+        AssertTrue(dec ~= nil, "Quest with dialogue announcements decodes: " .. tostring(decErr))
+        AssertEqual(#dec.dialogues, 3, "All 3 dialogues decoded")
+        AssertEqual(dec.dialogues[1].announcementMessage, nil, "Unset dialogue announcement remains nil")
+        AssertEqual(dec.dialogues[2].announcementMessage, "The merchant looks at you nervously", "Custom dialogue announcement preserved")
+        AssertEqual(dec.dialogues[3].announcementMessage, "", "Explicit empty dialogue announcement preserved as empty string")
+
+        local sigOrig = RPQuest.ShareCodec:ComputeQuestSignature(questWithMsgs)
+        local sigDec = RPQuest.ShareCodec:ComputeQuestSignature(dec)
+        AssertEqual(sigOrig, sigDec, "Canonical signature matches for dialogue announcementMessage")
+    end)
+
 end
