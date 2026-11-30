@@ -289,8 +289,10 @@ return function(T)
         mockState.playerY = imported.targets[1].areaCenterY
         RPQuest.CombatTracker:OnJusticeBountyUpdated(EVENT_JUSTICE_BOUNTY_PAYOFF_AMOUNT_UPDATED, 0, 150, true)
         AssertEqual(imported.wasDetected, false, "isInitialize bounty event does not mark detected")
-        RPQuest.CombatTracker:OnJusticeInfamyUpdated(EVENT_JUSTICE_INFAMY_UPDATED, 100, 100, 1, 1)
-        AssertEqual(imported.wasDetected, false, "Non-increasing infamy does not mark detected")
+        RPQuest.CombatTracker:OnJusticeBountyUpdated(EVENT_JUSTICE_BOUNTY_PAYOFF_AMOUNT_UPDATED, 100, 100, false)
+        AssertEqual(imported.wasDetected, false, "Equal bounty does not mark detected")
+        RPQuest.CombatTracker:OnJusticeBountyUpdated(EVENT_JUSTICE_BOUNTY_PAYOFF_AMOUNT_UPDATED, 100, 50, false)
+        AssertEqual(imported.wasDetected, false, "Decreasing bounty does not mark detected")
 
         -- 5. Justice bounty increase inside quest area marks wasDetected = true without blocking quest
         mockState.alerts = {}
@@ -331,14 +333,9 @@ return function(T)
         AssertEqual(okClean, true, "Completion code without detection is valid")
         AssertEqual(decodedClean.wasDetected, false, "Completion code records wasDetected = false")
 
-        -- 8. Pickpocket failed & Infamy increase also trigger detection
-        RPQuest.QuestRepository:ResetQuest(imported.id)
-        RPQuest.CombatTracker:OnJusticePickpocketFailed(EVENT_JUSTICE_PICKPOCKET_FAILED)
-        AssertEqual(imported.wasDetected, true, "Pickpocket failed inside quest area marks wasDetected = true")
-
-        RPQuest.QuestRepository:ResetQuest(imported.id)
-        RPQuest.CombatTracker:OnJusticeInfamyUpdated(EVENT_JUSTICE_INFAMY_UPDATED, 0, 50, 0, 1)
-        AssertEqual(imported.wasDetected, true, "Infamy increase inside quest area marks wasDetected = true")
+        -- 8. Infamy and pickpocket listeners are removed (trespassing without bounty does not trigger detection)
+        AssertEqual(RPQuest.CombatTracker.OnJusticeInfamyUpdated, nil, "OnJusticeInfamyUpdated handler is removed")
+        AssertEqual(RPQuest.CombatTracker.OnJusticePickpocketFailed, nil, "OnJusticePickpocketFailed handler is removed")
     end)
 
     RunTest("23b. Stealth mode 'required': detection immediately fails active quest and announces failure", function()
@@ -374,7 +371,11 @@ return function(T)
 
         mockState.playerX = imported.targets[1].areaCenterX
         mockState.playerY = imported.targets[1].areaCenterY
-        RPQuest.CombatTracker:OnJusticePickpocketFailed(EVENT_JUSTICE_PICKPOCKET_FAILED)
+        RPQuest.CombatTracker:OnJusticeBountyUpdated(EVENT_JUSTICE_BOUNTY_PAYOFF_AMOUNT_UPDATED, 0, 0, false)
+        AssertEqual(imported.wasDetected, false, "No bounty increase does not mark wasDetected")
+        AssertEqual(imported.failed, false, "Required stealth quest does not fail without bounty increase")
+
+        RPQuest.CombatTracker:OnJusticeBountyUpdated(EVENT_JUSTICE_BOUNTY_PAYOFF_AMOUNT_UPDATED, 0, 150, false)
 
         AssertEqual(imported.wasDetected, true, "Detection marks wasDetected = true")
         AssertEqual(imported.failed, true, "Required stealth marks quest failed = true on detection")
