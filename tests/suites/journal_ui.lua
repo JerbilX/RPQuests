@@ -383,6 +383,117 @@ return function(T)
         mockState.mapType = MAPTYPE_ZONE
     end)
 
+    RunTest("Issue #382: ShowQuestOnMap skips pan/zoom on subzone maps but pans on zone maps", function()
+        local subzoneQuest = {
+            id = "subzone-pan-test",
+            role = RPQuest.Constants.QUEST_ROLE.PREPARED,
+            title = "City Intrigue",
+            mapId = 200,
+            zoneId = 381,
+            targetX = 0.45,
+            targetY = 0.55,
+            areaCenterX = 0.46,
+            areaCenterY = 0.54,
+            areaRadius = RPQuest.Constants.AREA_RADIUS.MEDIUM,
+            targets = {
+                {
+                    targetName = "City Contact",
+                    mapId = 200,
+                    zoneId = 381,
+                    targetX = 0.45,
+                    targetY = 0.55,
+                    areaCenterX = 0.46,
+                    areaCenterY = 0.54,
+                    areaRadius = RPQuest.Constants.AREA_RADIUS.MEDIUM,
+                },
+            },
+        }
+        local zoneQuest = {
+            id = "zone-pan-test",
+            role = RPQuest.Constants.QUEST_ROLE.PREPARED,
+            title = "Zone Expedition",
+            mapId = 45,
+            zoneId = 104,
+            targetX = 0.62,
+            targetY = 0.38,
+            areaCenterX = 0.63,
+            areaCenterY = 0.39,
+            areaRadius = RPQuest.Constants.AREA_RADIUS.MEDIUM,
+            targets = {
+                {
+                    targetName = "Field Scout",
+                    mapId = 45,
+                    zoneId = 104,
+                    targetX = 0.62,
+                    targetY = 0.38,
+                    areaCenterX = 0.63,
+                    areaCenterY = 0.39,
+                    areaRadius = RPQuest.Constants.AREA_RADIUS.MEDIUM,
+                },
+            },
+        }
+
+        RPQuest.QuestRepository:Initialize({ quests = { subzoneQuest, zoneQuest } })
+        RPQuest.QuestRepository:SetSetting("showSearchAreas", true)
+        RPQuest.WorldMapArea:Initialize()
+
+        local mockPinManager = ZO_WorldMap_GetPinManager()
+
+        -- 1. Subzone/city map (MAPTYPE_SUBZONE): opens map and renders pins without panning
+        mockPinManager._createdPins = {}
+        mockState.lastPannedX = nil
+        mockState.lastPannedY = nil
+        mockState.mapType = MAPTYPE_SUBZONE
+        SCENE_MANAGER:Show("hud")
+
+        local subzoneShown = RPQuest.WorldMapArea:ShowQuestOnMap(subzoneQuest, 1)
+        mockState.mapType = MAPTYPE_ZONE
+        AssertEqual(subzoneShown, true, "ShowQuestOnMap succeeds on subzone map")
+        AssertEqual(mockState.mapId, 200, "ShowQuestOnMap switches to subzone mapId")
+        AssertEqual(mockState.lastPannedX, nil, "ShowQuestOnMap skips horizontal pan on subzone map")
+        AssertEqual(mockState.lastPannedY, nil, "ShowQuestOnMap skips vertical pan on subzone map")
+
+        local subzoneSearchPins, subzonePingPins = 0, 0
+        for _, p in ipairs(mockPinManager._createdPins) do
+            if p.pinTypeId == RPQuest.WorldMapArea.pinTypeId then
+                subzoneSearchPins = subzoneSearchPins + 1
+            elseif p.pinTypeId == RPQuest.WorldMapArea.targetPingPinTypeId then
+                subzonePingPins = subzonePingPins + 1
+            end
+        end
+        AssertEqual(subzoneSearchPins, 1, "Search area pin still renders on subzone map")
+        AssertEqual(subzonePingPins, 1, "Target ping pin still renders on subzone map")
+
+        -- 2. Zone map (MAPTYPE_ZONE): opens map, renders pins, and pans to target
+        mockPinManager._createdPins = {}
+        mockState.lastPannedX = nil
+        mockState.lastPannedY = nil
+        mockState.mapType = MAPTYPE_ZONE
+        SCENE_MANAGER:Show("hud")
+
+        local zoneShown = RPQuest.WorldMapArea:ShowQuestOnMap(zoneQuest, 1)
+        AssertEqual(zoneShown, true, "ShowQuestOnMap succeeds on zone map")
+        AssertEqual(mockState.mapId, 45, "ShowQuestOnMap switches to zone mapId")
+        AssertEqual(mockState.lastPannedX, 0.63, "ShowQuestOnMap pans horizontally on zone map")
+        AssertEqual(mockState.lastPannedY, 0.39, "ShowQuestOnMap pans vertically on zone map")
+
+        local zoneSearchPins, zonePingPins = 0, 0
+        for _, p in ipairs(mockPinManager._createdPins) do
+            if p.pinTypeId == RPQuest.WorldMapArea.pinTypeId then
+                zoneSearchPins = zoneSearchPins + 1
+            elseif p.pinTypeId == RPQuest.WorldMapArea.targetPingPinTypeId then
+                zonePingPins = zonePingPins + 1
+            end
+        end
+        AssertEqual(zoneSearchPins, 1, "Search area pin renders on zone map")
+        AssertEqual(zonePingPins, 1, "Target ping pin renders on zone map")
+
+        SCENE_MANAGER:Show("hud")
+        mockState.lastPannedX = nil
+        mockState.lastPannedY = nil
+        mockState.mapType = MAPTYPE_ZONE
+    end)
+
     RunTest("Editor Accordion Sections: default state, toggle layout, and auto-expand on edit", function()
         RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
         RPQuest.JournalTab:Initialize()
