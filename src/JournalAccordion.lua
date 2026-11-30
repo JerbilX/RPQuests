@@ -15,14 +15,14 @@ local ROW_HEIGHT = 28
 local ROW_STEP = 30
 local LIST_WIDTH = 320
 local LIST_VIEWPORT_HEIGHT = 506
-local QUEST_SECTIONS = { "pending", "missions", "completed", "preparing", "sent" }
+local QUEST_SECTIONS = { "missions", "pending", "preparing", "sent", "completed" }
 
 local SECTION_DEFINITIONS = {
+    { key = "missions", localeKey = "SECTION_ACTIVE_QUESTS", isCompleted = false, alwaysVisible = true },
     { key = "pending", localeKey = "SECTION_PENDING_QUESTS", isCompleted = false },
-    { key = "missions", localeKey = "SECTION_ACTIVE_QUESTS", isCompleted = false },
-    { key = "completed", localeKey = "SECTION_COMPLETED_QUESTS", isCompleted = true },
     { key = "preparing", localeKey = "SECTION_PREPARED_QUESTS", isCompleted = false },
     { key = "sent", localeKey = "SECTION_SENT_QUESTS", isCompleted = false },
+    { key = "completed", localeKey = "SECTION_COMPLETED_QUESTS", isCompleted = true },
 }
 
 local SENT_RESOLUTION_LOCALE_KEYS = {
@@ -74,7 +74,7 @@ function JournalAccordion:CreateSections(tab, listScrollChild)
             isOpen = isOpen,
             openPercentage = isOpen and 1 or 0,
             fullHeight = 0,
-            hasQuests = false,
+            isVisible = false,
             rowPool = {},
         }
     end
@@ -123,6 +123,20 @@ function JournalAccordion:FormatQuestRowText(tab, q, sectionKey, isCompleted, ac
     return prefix .. iconMarkup .. selColor .. (q.title or "") .. "|r", suffix
 end
 
+function JournalAccordion:EnsureSectionEmptyLabel(sectionKey, section)
+    if section.emptyLabel then
+        return section.emptyLabel
+    end
+    local label = WINDOW_MANAGER:CreateControl(PANEL_NAME .. "_SectionEmpty_" .. sectionKey, section.childContainer, CT_LABEL)
+    label:SetDimensions(LIST_WIDTH - 28, ROW_STEP * 2)
+    label:SetAnchor(TOPLEFT, section.childContainer, TOPLEFT, 24, 2)
+    if label.SetFont then label:SetFont("ZoFontGame") end
+    if label.SetColor then label:SetColor(0.75, 0.75, 0.75, 1) end
+    label:SetHidden(true)
+    section.emptyLabel = label
+    return label
+end
+
 function JournalAccordion:EnsureAccordionRow(tab, sectionKey, section, index)
     local rowBtn = section.rowPool[index]
     if rowBtn then
@@ -169,7 +183,7 @@ function JournalAccordion:UpdateAccordionLayout(tab)
     local y = 0
     for _, sectionKey in ipairs(QUEST_SECTIONS) do
         local section = tab.accordionSections[sectionKey]
-        if section and section.hasQuests then
+        if section and section.isVisible then
             section.headerBtn:ClearAnchors()
             section.headerBtn:SetAnchor(TOPLEFT, tab.listScrollChild, TOPLEFT, 0, y)
             section.headerBtn:SetHidden(false)

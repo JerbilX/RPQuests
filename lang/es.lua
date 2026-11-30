@@ -19,6 +19,7 @@ RPQuest.Locales["es"] = {
     SECTION_SENT_QUESTS = "ENVIADAS (%d)",
     SECTION_COMPLETED_QUESTS = "COMPLETADAS (%d)",
     EMPTY_QUEST_LIST = "No hay misiones aún. Recibe una por correo o pulsa '+ Nueva' para crearla.",
+    EMPTY_ACTIVE_QUESTS = "No hay misiones recibidas aún. Recibe una por correo del juego para empezar.",
 
     -- Buttons
     BTN_NEW_QUEST = "+ Nueva",
