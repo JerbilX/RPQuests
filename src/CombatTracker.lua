@@ -2,6 +2,7 @@
 -- Ref: docs/adr/0004-objetivos-multiples-inferidos-por-reticula.md
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0017-objetivos-duelo-jugadores-y-event-duel-finished.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -16,9 +17,18 @@ local LISTENER_JUSTICE_BOUNTY = "RPQuest_Justice_Bounty"
 local MAX_RECENT_KILLED_UNITS = 32
 
 local function IsAllowedKillSource(sourceType)
-    return sourceType == COMBAT_UNIT_TYPE_PLAYER
+    if sourceType == COMBAT_UNIT_TYPE_PLAYER
         or sourceType == COMBAT_UNIT_TYPE_PLAYER_PET
-        or sourceType == COMBAT_UNIT_TYPE_PLAYER_COMPANION
+        or sourceType == COMBAT_UNIT_TYPE_PLAYER_COMPANION then
+        return true, nil
+    end
+    if sourceType == COMBAT_UNIT_TYPE_GROUP and Addon.CoopTracker then
+        local hasCoop, coopPositions = Addon.CoopTracker:HasInRangeCoopMember()
+        if hasCoop then
+            return true, coopPositions
+        end
+    end
+    return false, nil
 end
 
 local function RegisterDeathFilter(listenerName, expectedResult, callback)
@@ -156,11 +166,29 @@ local function GetAreaContextIfNeeded(quest)
     return Addon.TargetCapture:GetPlayerMapContext(false, false)
 end
 
-local function BuildTargetPlayerContext(matchedTarget)
+local function BuildTargetPlayerContext(matchedTarget, coopPositions)
     if not Addon.QuestRepository:HasTargetLocation(matchedTarget) then
         return nil
     end
     local pZone, pWorldX, _, pWorldZ = GetUnitWorldPosition("player")
+    if Addon.QuestRepository:IsPlayerInsideTargetLocation(matchedTarget, pZone, pWorldX, pWorldZ) then
+        return {
+            worldZoneId = pZone,
+            worldX = pWorldX,
+            worldZ = pWorldZ,
+        }
+    end
+    if type(coopPositions) == "table" then
+        for _, pos in ipairs(coopPositions) do
+            if Addon.QuestRepository:IsPlayerInsideTargetLocation(matchedTarget, pos.zoneId, pos.worldX, pos.worldZ) then
+                return {
+                    worldZoneId = pos.zoneId,
+                    worldX = pos.worldX,
+                    worldZ = pos.worldZ,
+                }
+            end
+        end
+    end
     return {
         worldZoneId = pZone,
         worldX = pWorldX,
@@ -200,7 +228,8 @@ function CombatTracker:OnCombatEvent(_eventCode, result, isError, _abilityName, 
         return
     end
 
-    if not IsAllowedKillSource(sourceType) then
+    local allowedSource, coopPositions = IsAllowedKillSource(sourceType)
+    if not allowedSource then
         return
     end
 
@@ -213,7 +242,7 @@ function CombatTracker:OnCombatEvent(_eventCode, result, isError, _abilityName, 
         return
     end
 
-    local playerContext = BuildTargetPlayerContext(matchedTarget)
+    local playerContext = BuildTargetPlayerContext(matchedTarget, coopPositions)
     local recorded, updatedQuest, justCompleted, finalTarget, questFailed, customMsgText = Addon.QuestRepository:RecordTargetEliminated(
         targetName, playerContext, activeQuest, matchedTarget
     )

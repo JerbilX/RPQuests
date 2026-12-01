@@ -1,9 +1,9 @@
 ---
-status: deprecated
+status: superseded by ADR-0020
 date: 2026-11-21
 decision-makers: [JerbilX, Antigravity]
 supersedes: []
-superseded-by: []
+superseded-by: ["0020-comparticion-cooperativa-grupo-tether-y-atribucion.md"]
 ---
 
 # 0010 - Compartición de Misiones en Grupo y Registro de Objetivos Compartidos

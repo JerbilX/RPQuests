@@ -272,6 +272,14 @@ return function(T)
         AssertEqual(RPQuest.MailTransport.GetGroupMemberDisplayNames, nil, "MailTransport:GetGroupMemberDisplayNames removed")
 
         -- Simulate grouped player receiving and accepting quest via mail without /reloadui
+        local origIsUnitGrouped = _G.IsUnitGrouped
+        local origGetGroupSize = _G.GetGroupSize
+        local origGetGroupUnitTagByIndex = _G.GetGroupUnitTagByIndex
+        local origAreUnitsEqual = _G.AreUnitsEqual
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        local origGetMapPlayerPosition = _G.GetMapPlayerPosition
+        local origGetTimeStamp = _G.GetTimeStamp
+
         local isGrouped = true
         _G.IsUnitGrouped = function() return isGrouped end
         _G.GetGroupSize = function() return 2 end
@@ -335,6 +343,13 @@ return function(T)
         AssertEqual(#injectedOptions, 2, "DialogueInjector injects clue + goodbye immediately without /reloadui")
         AssertEqual(injectedOptions[1].text, "¿Qué sabes del bandido?", "Injected option has expected clue text")
         _G.GetUnitName = origUnitName
+        _G.IsUnitGrouped = origIsUnitGrouped
+        _G.GetGroupSize = origGetGroupSize
+        _G.GetGroupUnitTagByIndex = origGetGroupUnitTagByIndex
+        _G.AreUnitsEqual = origAreUnitsEqual
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+        _G.GetMapPlayerPosition = origGetMapPlayerPosition
+        _G.GetTimeStamp = origGetTimeStamp
     end)
 
     RunTest("Issue #345: MarkDialogueTriggered persistence, idempotency, dialogue-only auto-completion, and mixed/free-form rules", function()

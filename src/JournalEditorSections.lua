@@ -820,6 +820,15 @@ function EditorSections.BuildOptionsSection(tab, optBody, panelName)
         end
     )
     tab.chkHideMapArea:SetAnchor(TOPLEFT, optBody, TOPLEFT, 2, 154)
+
+    tab.chkAllowCoop = Addon.JournalWidgets.CreateCheckButton(
+        panelName .. "_ChkAllowCoop", optBody,
+        Addon.Locale:Get("OPT_ALLOW_COOP"),
+        function(isChecked)
+            Addon.QuestRepository:UpdateDraftFields({ allowCoop = isChecked })
+        end
+    )
+    tab.chkAllowCoop:SetAnchor(TOPLEFT, optBody, TOPLEFT, 2, 184)
 end
 
 function EditorSections.BuildFooterButtons(tab, pane, panelName)

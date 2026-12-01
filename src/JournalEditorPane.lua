@@ -56,7 +56,7 @@ function EditorPane.Build(tab, parent)
     local headerSec = EditorSections.CreateAccordionSection(tab, formParent, panelName, "header", "LABEL_HEADER_SECTION", 284)
     EditorSections.BuildBaseFields(tab, headerSec.body, panelName)
 
-    local optionsSec = EditorSections.CreateAccordionSection(tab, formParent, panelName, "options", "LABEL_OPTIONS_SECTION", 186)
+    local optionsSec = EditorSections.CreateAccordionSection(tab, formParent, panelName, "options", "LABEL_OPTIONS_SECTION", 218)
     EditorSections.BuildOptionsSection(tab, optionsSec.body, panelName)
 
     local targetSec = EditorSections.CreateAccordionSection(tab, formParent, panelName, "target", "LABEL_TARGET_SECTION", 364)
@@ -115,7 +115,7 @@ local function GetSectionBadge(draft, key)
     elseif key == "options" then
         local modes = Addon.Constants.STEALTH_MODE
         local stealthMode = draft.stealthMode or modes.DISABLED
-        if (draft.completionMessage or "") ~= "" or stealthMode ~= modes.DISABLED or draft.recommendHideMapAreas == false then
+        if (draft.completionMessage or "") ~= "" or stealthMode ~= modes.DISABLED or draft.recommendHideMapAreas == false or draft.allowCoop == true then
             return "  |c33FF33[*]|r"
         end
         return ""
@@ -612,6 +612,9 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     if tab.chkHideMapArea then
         local recHide = (draft.recommendHideMapAreas ~= nil) and (draft.recommendHideMapAreas == true) or (draft.hideMapArea == true)
         ZO_CheckButton_SetCheckState(tab.chkHideMapArea, recHide)
+    end
+    if tab.chkAllowCoop then
+        ZO_CheckButton_SetCheckState(tab.chkAllowCoop, draft.allowCoop == true)
     end
 end
 

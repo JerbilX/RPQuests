@@ -6,6 +6,7 @@
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0015-separacion-ciclo-de-vida-y-estado-de-resolucion.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -182,6 +183,12 @@ function QuestRecord:BuildQuestRecord(repo, id, title, description, targets, dat
         worldY = data.worldY,
         worldZ = data.worldZ,
         recommendHideMapAreas = ResolveRecommendHideMapAreas(data),
+        allowCoop = (data.allowCoop == true),
+        isCoopCopy = (data.isCoopCopy == true),
+        sharedByAccount = (type(data.sharedByAccount) == "string" and data.sharedByAccount ~= "") and repo:NormalizeAccountName(data.sharedByAccount) or nil,
+        sharedByCharacterName = (type(data.sharedByCharacterName) == "string" and data.sharedByCharacterName ~= "") and repo:NormalizeCharacterName(data.sharedByCharacterName) or nil,
+        coopDetached = (data.coopDetached == true),
+        coopPartners = type(data.coopPartners) == "table" and data.coopPartners or nil,
         stealthMode = Addon.QuestDraftStore:NormalizeStealthMode(data.stealthMode, data.requireUndetected),
         icon = Addon.QuestDraftStore:NormalizeQuestIcon(data.icon),
         wasDetected = false,
@@ -231,6 +238,7 @@ local function ClonePreparedQuestRecord(repo, source)
         targetX = source.targetX,
         targetY = source.targetY,
         recommendHideMapAreas = (source.recommendHideMapAreas ~= false),
+        allowCoop = (source.allowCoop == true),
         stealthMode = Addon.QuestDraftStore:NormalizeStealthMode(source.stealthMode, source.requireUndetected),
         icon = Addon.QuestDraftStore:NormalizeQuestIcon(source.icon),
     }

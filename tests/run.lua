@@ -73,6 +73,8 @@ MAIL_SEND_RESULT_RECIPIENT_NOT_FOUND = 15
 GetDisplayName = GetDisplayName or function() return mockState.displayName or "@TestPlayer" end
 EVENT_CHATTER_BEGIN = 131400
 EVENT_GROUP_UPDATE = 131500
+EVENT_GROUP_MEMBER_LEFT = 131501
+EVENT_GROUP_MEMBER_CONNECTED_STATUS = 131502
 MODIFY_TEXT_TYPE_UPPERCASE = 1
 SI_NOTIFYTEXT_QUEST_ACCEPT = SI_NOTIFYTEXT_QUEST_ACCEPT or "Quest Accepted: <<1>>"
 UI_ALERT_CATEGORY_ALERT = 0
@@ -175,12 +177,65 @@ DoesUnitExist = function(tag)
 end
 
 GetTimeStamp = function()
-    return os.time()
+    return mockState.now or os.time()
 end
 
 GetUnitName = function(tag)
     if tag == "reticleover" then return mockState.reticleName end
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        return mockState.groupUnits[tag].characterName or tag
+    end
     return mockState.playerName or "Jugador"
+end
+
+GetUnitDisplayName = function(tag)
+    if tag == "player" then
+        return GetDisplayName()
+    end
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        return mockState.groupUnits[tag].displayName or ""
+    end
+    return ""
+end
+
+GetGroupSize = function()
+    if type(mockState.groupUnitOrder) == "table" then
+        return #mockState.groupUnitOrder
+    end
+    return 0
+end
+
+GetGroupUnitTagByIndex = function(index)
+    if type(mockState.groupUnitOrder) == "table" then
+        return mockState.groupUnitOrder[index]
+    end
+    return nil
+end
+
+IsGroupCompanionUnitTag = function(tag)
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        return mockState.groupUnits[tag].isCompanion == true
+    end
+    return false
+end
+
+IsUnitOnline = function(tag)
+    if tag == "player" then return true end
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        if mockState.groupUnits[tag].online ~= nil then
+            return mockState.groupUnits[tag].online == true
+        end
+    end
+    return true
+end
+
+IsGroupMemberInSameInstanceAsPlayer = function(tag)
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        if mockState.groupUnits[tag].sameInstance ~= nil then
+            return mockState.groupUnits[tag].sameInstance == true
+        end
+    end
+    return true
 end
 
 GetNumZones = function()
@@ -372,6 +427,10 @@ GetMapPlayerPosition = function(unitTag)
 end
 
 GetUnitWorldPosition = function(unitTag)
+    if unitTag ~= "player" and type(mockState.groupUnits) == "table" and mockState.groupUnits[unitTag] then
+        local u = mockState.groupUnits[unitTag]
+        return u.zoneId or mockState.zoneId, u.worldX or mockState.worldX, u.worldY or mockState.worldY, u.worldZ or mockState.worldZ
+    end
     return mockState.zoneId, mockState.worldX, mockState.worldY, mockState.worldZ
 end
 
@@ -617,6 +676,7 @@ dofile("src/QuestRepository.lua")
 dofile("src/TutorialQuest.lua")
 dofile("src/Announcements.lua")
 dofile("src/TargetCapture.lua")
+dofile("src/CoopTracker.lua")
 dofile("src/CombatTracker.lua")
 dofile("src/DiscoveryTracker.lua")
 dofile("src/DialogueInjector.lua")
@@ -686,6 +746,7 @@ local suitePaths = {
     "tests/suites/mail_lifecycle.lua",
     "tests/suites/world_profile.lua",
     "tests/suites/tutorial.lua",
+    "tests/suites/coop.lua",
 }
 
 local origTutorialInit = RPQuest.TutorialQuest.InitializeForRepository
