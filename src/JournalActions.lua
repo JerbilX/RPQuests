@@ -5,6 +5,7 @@
 -- Ref: docs/adr/0006-puntos-de-descubrimiento-ocultos.md
 -- Ref: docs/adr/0007-dialogos-inyectados-en-npcs-nativos.md
 -- Ref: docs/adr/0015-separacion-ciclo-de-vida-y-estado-de-resolucion.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -343,6 +344,25 @@ function JournalActions:OnCompleteQuestClicked(tab)
     elseif ok and resolvedQuest then
         Addon.Announcements:AnnounceQuestCompleted(resolvedQuest)
     end
+end
+
+function JournalActions:ShareSelectedQuestWithGroup(tab)
+    if not tab.selectedQuestId or not Addon.MailTransport then return false end
+    local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
+    if not q then return false end
+
+    local ok, errKey, extra = Addon.MailTransport:SendCoopQuestToGroup(q)
+    if not ok then
+        local errMsg
+        if errKey == "ERR_COOP_PARTNER_OUT_OF_RANGE" then
+            errMsg = Addon.Locale:Get(errKey, (type(extra) == "string" and extra ~= "") and extra or "?")
+        else
+            errMsg = Addon.Locale:Get(errKey or "ERR_INVALID_CODE")
+        end
+        Addon.Announcements:ShowAlert(errMsg, true)
+        return false
+    end
+    return true
 end
 
 function JournalActions:ConfirmAbandonQuest(_tab, questId)

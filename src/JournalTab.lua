@@ -61,6 +61,7 @@ BindDelegates(Addon.JournalActions, {
     "MigrateSelectedQuest",
     "OnToggleActiveClicked",
     "OnCompleteQuestClicked",
+    "ShareSelectedQuestWithGroup",
     "ConfirmAbandonQuest",
 })
 

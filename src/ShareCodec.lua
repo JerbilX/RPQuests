@@ -9,6 +9,7 @@
 -- Ref: docs/adr/0017-objetivos-duelo-jugadores-y-event-duel-finished.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -257,10 +258,14 @@ local function BuildQuestPayloadString(quest)
 
     local questIcon = Addon.QuestDraftStore and Addon.QuestDraftStore:NormalizeQuestIcon(quest.icon) or nil
     local seqDisc = (quest.sequentialDiscoveries == true)
-    if questIcon or seqDisc then
+    local allowCoop = (quest.allowCoop == true)
+    if questIcon or seqDisc or allowCoop then
         table.insert(fields, questIcon and EscapeField(questIcon) or "")
     end
-    if seqDisc then
+    if seqDisc or allowCoop then
+        table.insert(fields, seqDisc and "1" or "0")
+    end
+    if allowCoop then
         table.insert(fields, "1")
     end
 
@@ -501,7 +506,10 @@ local function PackQuestBinary(quest)
     local hasPoiFingerprints = HasAnyPoiFingerprint(targets)
         or HasAnyPoiFingerprint(discoveries)
         or HasAnyPoiFingerprint(dialogues)
-    local hasExtFlags = isStealthRequired or hasIcon or seqDisc or hasDiscReq or hasDlgReq or hasPoiFingerprints or hasDlgAnnouncements
+    local allowCoop = (quest.allowCoop == true)
+    local extFlags2 = (allowCoop and 1 or 0)
+    local hasExtFlags2 = (extFlags2 > 0)
+    local hasExtFlags = isStealthRequired or hasIcon or seqDisc or hasDiscReq or hasDlgReq or hasPoiFingerprints or hasDlgAnnouncements or hasExtFlags2
     local hasTrailing = hasCharNames or hasExtFlags
 
     if #dialogues > 0 then
@@ -521,6 +529,7 @@ local function PackQuestBinary(quest)
             + (hasDlgReq and 16 or 0)
             + (hasPoiFingerprints and 32 or 0)
             + (hasDlgAnnouncements and 64 or 0)
+            + (hasExtFlags2 and 128 or 0)
         BinaryCodec:WriteByte(buf, extFlags)
         if hasIcon then
             BinaryCodec:WriteStr(buf, questIcon)
@@ -547,6 +556,9 @@ local function PackQuestBinary(quest)
                     BinaryCodec:WriteStr(buf, dialogues[i].announcementMessage)
                 end
             end
+        end
+        if hasExtFlags2 then
+            BinaryCodec:WriteByte(buf, extFlags2)
         end
     end
 
@@ -806,6 +818,7 @@ local function UnpackQuestBinary(data)
     local stealthMode = requireUndetected and modes.OPTIONAL or modes.DISABLED
     local icon = nil
     local sequentialDiscoveries = false
+    local allowCoop = false
     if pos <= len then
         local extFlags, nextPos = BinaryCodec:ReadByte(data, pos, len)
         pos = nextPos or (pos + 1)
@@ -870,6 +883,15 @@ local function UnpackQuestBinary(data)
                     end
                 end
             end
+            if floor(extFlags / 128) % 2 == 1 then
+                local extFlags2 = BinaryCodec:ReadByte(data, pos, len)
+                if not extFlags2 then
+                    return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                end
+                if (extFlags2 % 2) == 1 then
+                    allowCoop = true
+                end
+            end
         end
     end
 
@@ -898,6 +920,7 @@ local function UnpackQuestBinary(data)
         targetX = (#decodedTargets > 0) and (targetsResult.targetX or areaCenterX) or nil,
         targetY = (#decodedTargets > 0) and (targetsResult.targetY or areaCenterY) or nil,
         recommendHideMapAreas = hideMapArea,
+        allowCoop = allowCoop,
         stealthMode = stealthMode,
         icon = icon,
         language = (sourceLanguage ~= "" and sourceLanguage) or nil,
@@ -1062,14 +1085,32 @@ local function EncodeResultCode(quest, characterName, timestamp, resultType)
     elseif kind == "failed" then
         resultFlag = "3"
     end
-    local rawPayload = table.concat({
+    local coopItems = {}
+    if (kind == "completed" or kind == "failed") and type(quest.coopPartners) == "table" then
+        local seenPartners = {}
+        for _, p in ipairs(quest.coopPartners) do
+            if type(p) == "table" and p.detached ~= true and type(p.characterName) == "string" then
+                local pName = p.characterName:gsub("^%s+", ""):gsub("%s+$", "")
+                local pKey = pName:lower()
+                if pName ~= "" and not seenPartners[pKey] then
+                    seenPartners[pKey] = true
+                    table.insert(coopItems, EscapeField(pName))
+                end
+            end
+        end
+    end
+    local payloadFields = {
         signature,
         EscapeField(cleanName),
         resultFlag,
         tostring(ts),
         stealthFlag,
         optionalFlag,
-    }, "|")
+    }
+    if #coopItems > 0 then
+        table.insert(payloadFields, table.concat(coopItems, ";"))
+    end
+    local rawPayload = table.concat(payloadFields, "|")
 
     local prefix = Addon.Constants.SHARE_CODEC.COMPLETION_PREFIX
     local checksum = ComputeChecksum16(rawPayload)
@@ -1155,6 +1196,20 @@ function ShareCodec:DecodeCompletion(codeString)
             optionalTargets[i] = (string.sub(rawOpt, i, i) == "1")
         end
     end
+    local coopPartnerNames = nil
+    local rawCoop = fields[7]
+    if type(rawCoop) == "string" and rawCoop ~= "" then
+        local parsedCoop = {}
+        for _, rawToken in ipairs(SplitByChar(rawCoop, ";")) do
+            local pName = UnescapeField(rawToken):gsub("^%s+", ""):gsub("%s+$", "")
+            if pName ~= "" then
+                table.insert(parsedCoop, pName)
+            end
+        end
+        if #parsedCoop > 0 then
+            coopPartnerNames = parsedCoop
+        end
+    end
 
     if not questSignature or not string.match(questSignature, "^[0-9A-Fa-f]+$") or #questSignature ~= 8 then
         return nil, "VALIDATE_ERR_INVALID_CODE"
@@ -1174,6 +1229,7 @@ function ShareCodec:DecodeCompletion(codeString)
         completedAt = math.max(0, math.floor(completedAt)),
         wasDetected = wasDetected,
         optionalTargets = optionalTargets,
+        coopPartnerNames = coopPartnerNames,
     }
 end
 

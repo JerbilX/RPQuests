@@ -5,6 +5,7 @@
 -- Ref: docs/adr/0015-separacion-ciclo-de-vida-y-estado-de-resolucion.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -107,6 +108,7 @@ end
 
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 function QuestLifecycle:AreAllObjectivesCompleted(_repo, questOrTargets, discoveriesArg, dialoguesArg)
     local targets, discoveries, dialogues
     if discoveriesArg == nil and dialoguesArg == nil and CheckQuestTable(questOrTargets) then
@@ -140,6 +142,7 @@ end
 
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 function QuestLifecycle:CanManuallyCompleteQuest(repo, quest)
     if not quest or quest.completed or quest.failed or repo:IsOfferedQuest(quest) then
         return false
@@ -336,6 +339,31 @@ function QuestLifecycle:HasPlayableObjectives(_repo, quest)
     return type(quest) == "table"
 end
 
+function QuestLifecycle:CanShareQuestCoop(repo, quest)
+    if type(quest) ~= "table" then
+        return false, "ERR_INVALID_CODE"
+    end
+    if repo:IsPreparedQuest(quest) or quest.isTutorial == true then
+        return false, "ERR_COOP_NOT_ALLOWED"
+    end
+    if repo:IsOfferedQuest(quest) then
+        return false, "ERR_COOP_MUST_ACCEPT_FIRST"
+    end
+    if quest.isCoopCopy == true or quest.allowCoop ~= true then
+        return false, "ERR_COOP_NOT_ALLOWED"
+    end
+    if quest.completed or quest.failed then
+        return false, "ERR_COOP_NOT_ALLOWED"
+    end
+    if quest.wasDetected == true then
+        return false, "ERR_COOP_STEALTH_DETECTED"
+    end
+    if type(quest.coopPartners) == "table" and #quest.coopPartners > 0 then
+        return false, "ERR_COOP_ALREADY_SHARED"
+    end
+    return true, nil
+end
+
 function QuestLifecycle:HasMissingDiscoveryMessage(_repo, quest)
     if type(quest) ~= "table" or type(quest.discoveries) ~= "table" or #quest.discoveries == 0 then
         return false
@@ -402,6 +430,8 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
     q.wasDetected = false
     q.completionReported = false
     q.failureReported = false
+    q.coopPartners = nil
+    q.coopDetached = false
     if repo:GetQuestLifecycle(q) == Addon.Constants.QUEST_LIFECYCLE.RECEIVED and not repo:IsOfferedQuest(q) then
         q.resolution = Addon.Constants.QUEST_RESOLUTION.ACCEPTED
     end

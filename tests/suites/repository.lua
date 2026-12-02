@@ -938,10 +938,10 @@ return function(T)
 
         local q1 = repo:GetQuestById(1)
         local q2 = repo:GetQuestById(2)
-        AssertEqual(q1.schemaVersion, 6, "Quest 1 upgraded to current schema v6")
+        AssertEqual(q1.schemaVersion, 7, "Quest 1 upgraded to current schema v7")
         AssertEqual(q1.stealthMode, "optional", "requireUndetected = true migrated to stealthMode = optional")
         AssertEqual(q1.requireUndetected, nil, "Legacy requireUndetected cleared on q1")
-        AssertEqual(q2.schemaVersion, 6, "Quest 2 upgraded to current schema v6")
+        AssertEqual(q2.schemaVersion, 7, "Quest 2 upgraded to current schema v7")
         AssertEqual(q2.stealthMode, "disabled", "requireUndetected = false migrated to stealthMode = disabled")
         AssertEqual(q2.requireUndetected, nil, "Legacy requireUndetected cleared on q2")
 
@@ -1073,7 +1073,7 @@ return function(T)
 
         local q1 = repo:GetQuestById(1)
         local q2 = repo:GetQuestById(2)
-        AssertEqual(q1.schemaVersion, 6, "v2 quest 1 migrated to schema v6")
+        AssertEqual(q1.schemaVersion, 7, "v2 quest 1 migrated to schema v7")
         AssertEqual(q1.recommendHideMapAreas, true, "v2 hideMapArea=true preserved in recommendHideMapAreas")
         AssertEqual(q1.hideMapArea, nil, "Legacy hideMapArea cleared on q1")
         AssertEqual(q1.areaCenterX, nil, "Legacy quest-level areaCenterX cleared on q1")
@@ -1085,9 +1085,9 @@ return function(T)
         AssertEqual(q1.targets[1].customMessageInLocation, "", "Target 1 initializes customMessageInLocation")
         AssertEqual(q1.targets[1].customMessageOutsideLocation, nil, "Target 1 clears legacy customMessageOutsideLocation")
 
-        AssertEqual(q2.schemaVersion, 6, "v2 quest 2 migrated to schema v6")
+        AssertEqual(q2.schemaVersion, 7, "v2 quest 2 migrated to schema v7")
 
-        -- v4 -> v5 -> v6 migration: consolidate customMessageOutsideLocation into customMessage and clean legacy field
+        -- v4 -> v5 -> v6 -> v7 migration: consolidate customMessageOutsideLocation into customMessage and clean legacy field
         local svV4 = {
             quests = {
                 {
@@ -1103,7 +1103,7 @@ return function(T)
         }
         repo:Initialize(svV4)
         local qV4 = repo:GetQuestById(10)
-        AssertEqual(qV4.schemaVersion, 6, "v4 quest migrated to schema v6")
+        AssertEqual(qV4.schemaVersion, 7, "v4 quest migrated to schema v7")
         AssertEqual(qV4.targets[1].customMessage, "Legacy outside", "Empty customMessage adopts customMessageOutsideLocation")
         AssertEqual(qV4.targets[1].customMessageInLocation, "In loc", "customMessageInLocation preserved")
         AssertEqual(qV4.targets[1].customMessageOutsideLocation, nil, "Target 1 legacy customMessageOutsideLocation removed")
@@ -1171,7 +1171,7 @@ return function(T)
         local q8 = repo:GetQuestById(8)
         local q9 = repo:GetQuestById(9)
 
-        AssertEqual(q1.schemaVersion, 6, "v3 quests migrated to v6")
+        AssertEqual(q1.schemaVersion, 7, "v3 quests migrated to v7")
         AssertEqual(repo:GetQuestLifecycle(q1), "draft", "q1 lifecycle=draft")
         AssertEqual(repo:GetQuestResolution(q1), nil, "q1 resolution=nil")
         AssertEqual(repo:GetQuestLifecycle(q2), "sent", "q2 lifecycle=sent")
@@ -1412,7 +1412,7 @@ return function(T)
         })
 
         local q1 = repo:GetQuestById(1)
-        AssertEqual(q1.schemaVersion, 6, "v4 quest upgraded to v6")
+        AssertEqual(q1.schemaVersion, 7, "v4 quest upgraded to v7")
         AssertEqual(q1.sequentialDiscoveries, false, "v4 quest sequentialDiscoveries defaults to false")
         AssertEqual(q1.discoveries[1].discovered, true, "v4 discovery discovered=true preserved")
         AssertEqual(q1.discoveries[1].required, false, "v4 discovery required initialized to false")
@@ -1420,7 +1420,7 @@ return function(T)
         AssertEqual(q1.dialogues[1].executed, false, "v4 dialogue executed initialized to false")
 
         local q2 = repo:GetQuestById(2)
-        AssertEqual(q2.schemaVersion, 6, "v5 quest upgraded to v6")
+        AssertEqual(q2.schemaVersion, 7, "v5 quest upgraded to v7")
         AssertEqual(q2.sequentialDiscoveries, true, "v5 sequentialDiscoveries=true preserved")
         AssertEqual(q2.discoveries[1].required, true, "v5 discovery[1].required=true preserved")
         AssertEqual(q2.discoveries[2].required, false, "v5 discovery[2].required initialized to false")

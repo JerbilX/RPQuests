@@ -10,6 +10,7 @@
 -- Ref: docs/adr/0015-separacion-ciclo-de-vida-y-estado-de-resolucion.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -156,7 +157,7 @@ BindDelegates(Addon.QuestLifecycle, {
     "AreAllObjectivesCompleted", "CanManuallyCompleteQuest", "CompleteQuest",
     "GetQuestLifecycle", "GetQuestResolution", "IsPreparedQuest", "IsOfferedQuest",
     "AcceptOfferedQuest", "RejectOfferedQuest",
-    "GetActiveQuest", "HasPlayableObjectives", "HasMissingDiscoveryMessage",
+    "GetActiveQuest", "HasPlayableObjectives", "CanShareQuestCoop", "HasMissingDiscoveryMessage",
     "SetActiveQuest", "ResetQuest",
 })
 
@@ -167,6 +168,7 @@ BindDelegates(Addon.QuestExchange, {
     "ExportAcceptanceCode", "ExportFailureCode", "ValidateResultCode",
     "RecordMailDelivery", "MarkPreparedQuestSent",
     "MarkCompletionReported", "MarkFailureReported",
+    "RecordCoopPartners", "DetachCoopPartner", "MarkCoopCopyDetached",
     "SaveWorldProfile", "GetWorldProfile",
 })
 

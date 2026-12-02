@@ -33,7 +33,13 @@ Usage:
 - Incoming quests appear automatically in Pending (Accept or Reject), and
   Accepted, Rejected, Completed, and Failed results are reported back to the
   Quest Master automatically via mail (separately from Draft/Sent/Received
-  lifecycle). "Auto-open RPQuests journal when receiving a new quest" is
+  lifecycle). When "Allow co-op group sharing" is enabled by the author (off
+  by default), the recipient can click "Share with Group" in a 2-4 player
+  group within 60m: tethered teammates share combat/discovery progress within
+  60m (15s grace warning before strict failure if separated while online in
+  the group; individual continuation if leaving/disconnecting), and the
+  recipient's final report attributes tethered teammates to the Quest Master.
+  "Auto-open RPQuests journal when receiving a new quest" is
   enabled by default (skipped in combat) and can be toggled off at the
   bottom of the quest list panel.
 - In the quest details pane, view any Master map-hiding recommendation notice,

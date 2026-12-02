@@ -7,6 +7,7 @@
 -- Ref: docs/adr/0016-limites-texto-y-entidades-presupuesto-correo.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -19,7 +20,14 @@ Addon.Constants = {
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {
-        CURRENT_VERSION = 6,
+        CURRENT_VERSION = 7,
+    },
+    COOP = {
+        MAX_GROUP_SIZE = 4,
+        MAX_PARTNERS = 3,
+        MAX_DISTANCE_UNITS = 6000,
+        GRACE_SECONDS = 15,
+        POLL_INTERVAL_MS = 1000,
     },
     STEALTH_MODE = {
         DISABLED = "disabled",

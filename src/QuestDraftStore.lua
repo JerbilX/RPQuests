@@ -7,6 +7,7 @@
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0016-limites-texto-y-entidades-presupuesto-correo.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -96,6 +97,7 @@ function QuestDraftStore:CreateDefaultDraft()
         areaCenterY = nil,
         areaRadius = Addon.Constants.AREA_RADIUS.MEDIUM,
         recommendHideMapAreas = true,
+        allowCoop = false,
         stealthMode = Addon.Constants.STEALTH_MODE.DISABLED,
     }
 end
@@ -108,6 +110,7 @@ function QuestDraftStore:EnsureDraft(draft)
     draft.discoveries = draft.discoveries or {}
     draft.dialogues = draft.dialogues or {}
     draft.sequentialDiscoveries = (draft.sequentialDiscoveries == true)
+    draft.allowCoop = (draft.allowCoop == true)
     for _, d in ipairs(draft.discoveries) do
         if type(d) == "table" then
             d.required = (d.required == true)
@@ -568,6 +571,7 @@ function QuestDraftStore:LoadQuestIntoDraft(repo, questId)
         areaCenterY = (quest.targets and quest.targets[1] and quest.targets[1].areaCenterY) or quest.areaCenterY,
         areaRadius = (quest.targets and quest.targets[1] and quest.targets[1].areaRadius) or quest.areaRadius or Addon.Constants.AREA_RADIUS.MEDIUM,
         recommendHideMapAreas = (quest.recommendHideMapAreas ~= nil) and (quest.recommendHideMapAreas == true) or (quest.hideMapArea == true),
+        allowCoop = (quest.allowCoop == true),
         stealthMode = self:NormalizeStealthMode(quest.stealthMode, quest.requireUndetected),
         icon = self:NormalizeQuestIcon(quest.icon),
     }
@@ -597,6 +601,9 @@ function QuestDraftStore:UpdateDraftFields(repo, fields, silent)
     if fields.discoveryMessage ~= nil then draft.discoveryMessage = tostring(fields.discoveryMessage) end
     if fields.sequentialDiscoveries ~= nil then
         draft.sequentialDiscoveries = (fields.sequentialDiscoveries == true)
+    end
+    if fields.allowCoop ~= nil then
+        draft.allowCoop = (fields.allowCoop == true)
     end
     if fields.discoveryRadius ~= nil then
         local newDiscRadius = tonumber(fields.discoveryRadius)
@@ -878,6 +885,7 @@ local function ApplyDraftFieldsToQuest(store, repo, existing, draft, fields)
     existing.areaRadius = nil
     existing.hideMapArea = nil
     existing.recommendHideMapAreas = (draft.recommendHideMapAreas ~= false)
+    existing.allowCoop = (draft.allowCoop == true)
     local stealthMode = store:NormalizeStealthMode(draft.stealthMode)
     existing.stealthMode = stealthMode
     existing.icon = store:NormalizeQuestIcon(draft.icon)
@@ -973,6 +981,7 @@ local function CreateQuestFromDraft(store, repo, targetId, draft, fields)
         worldY = draft.worldY,
         worldZ = draft.worldZ,
         recommendHideMapAreas = (draft.recommendHideMapAreas ~= false),
+        allowCoop = (draft.allowCoop == true),
         stealthMode = store:NormalizeStealthMode(draft.stealthMode),
         icon = store:NormalizeQuestIcon(draft.icon),
     }

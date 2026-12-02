@@ -23,6 +23,7 @@ src/QuestRepository.lua
 src/TutorialQuest.lua
 src/Announcements.lua
 src/TargetCapture.lua
+src/CoopTracker.lua
 src/CombatTracker.lua
 src/DiscoveryTracker.lua
 src/DialogueInjector.lua

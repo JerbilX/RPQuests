@@ -3,6 +3,7 @@
 -- Ref: docs/adr/0011-flujo-solo-correo-1-a-1-y-eliminacion-codigos-manuales.md
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0015-separacion-ciclo-de-vida-y-estado-de-resolucion.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -211,6 +212,12 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
     tab.btnComplete:SetAnchor(TOPLEFT, tab.btnActivate, TOPRIGHT, 12, 0)
     tab.btnComplete:SetHidden(true)
 
+    tab.btnShareCoop = CreateStyledButton(panelName .. "_BtnShareCoop", contentParent, 160, 32, Addon.Locale:Get("BTN_SHARE_COOP"), function()
+        tab:ShareSelectedQuestWithGroup()
+    end)
+    tab.btnShareCoop:SetAnchor(TOPLEFT, tab.btnActivate, TOPRIGHT, 12, 0)
+    tab.btnShareCoop:SetHidden(true)
+
     tab.btnEdit = CreateStyledButton(panelName .. "_BtnEdit", contentParent, 160, 32, Addon.Locale:Get("BTN_EDIT"), function()
         tab:OpenEditEditor(tab.selectedQuestId)
     end)
@@ -385,6 +392,10 @@ local function FormatPreparedStatusText(quest)
     elseif resolution == "completed" and type(pInfo) == "table" then
         local who = (pInfo.senderDisplayName and pInfo.senderDisplayName ~= "") and pInfo.senderDisplayName or recLabel
         local charPart = (pInfo.characterName and pInfo.characterName ~= "") and (" (" .. pInfo.characterName .. ")") or ""
+        local actorLabel = who .. charPart
+        if type(pInfo.coopPartnerNames) == "table" and #pInfo.coopPartnerNames > 0 then
+            actorLabel = Addon.Locale:Get("COOP_ATTRIBUTION_FORMAT", actorLabel, table.concat(pInfo.coopPartnerNames, ", "))
+        end
         local stealthPart = ""
         if pInfo.wasDetected == false then
             stealthPart = " " .. Addon.Locale:Get("VALIDATE_STEALTH_UNDETECTED")
@@ -412,12 +423,16 @@ local function FormatPreparedStatusText(quest)
                 optionalPart = Addon.Locale:Get("VALIDATE_OPTIONAL_NONE", totalOpt)
             end
         end
-        return Addon.Locale:Get("PREPARED_STATUS_COMPLETED", who .. charPart .. stealthPart .. optionalPart)
+        return Addon.Locale:Get("PREPARED_STATUS_COMPLETED", actorLabel .. stealthPart .. optionalPart)
     elseif resolution == "failed" and type(pInfo) == "table" then
         local who = (pInfo.senderDisplayName and pInfo.senderDisplayName ~= "") and pInfo.senderDisplayName or recLabel
         local charPart = (pInfo.characterName and pInfo.characterName ~= "") and (" (" .. pInfo.characterName .. ")") or ""
+        local actorLabel = who .. charPart
+        if type(pInfo.coopPartnerNames) == "table" and #pInfo.coopPartnerNames > 0 then
+            actorLabel = Addon.Locale:Get("COOP_ATTRIBUTION_FORMAT", actorLabel, table.concat(pInfo.coopPartnerNames, ", "))
+        end
         local stealthPart = (pInfo.wasDetected == true) and (" " .. Addon.Locale:Get("VALIDATE_STEALTH_DETECTED")) or ""
-        return Addon.Locale:Get("PREPARED_STATUS_FAILED", who .. charPart .. stealthPart)
+        return Addon.Locale:Get("PREPARED_STATUS_FAILED", actorLabel .. stealthPart)
     elseif resolution == "accepted" and type(pInfo) == "table" then
         local who = (pInfo.senderDisplayName and pInfo.senderDisplayName ~= "") and pInfo.senderDisplayName or recLabel
         local charPart = (pInfo.characterName and pInfo.characterName ~= "") and (" (" .. pInfo.characterName .. ")") or ""
@@ -559,6 +574,33 @@ local function BuildMissionDetailLines(selectedQuest, bullet)
     if stealthKey then
         table.insert(lines, bullet .. Addon.Locale:Get(stealthKey))
     end
+    if type(selectedQuest.coopPartners) == "table" and #selectedQuest.coopPartners > 0 then
+        local activeNames = {}
+        for _, p in ipairs(selectedQuest.coopPartners) do
+            if type(p) == "table" and p.detached ~= true then
+                local pName = (type(p.characterName) == "string" and p.characterName ~= "") and p.characterName or p.accountName
+                if type(pName) == "string" and pName ~= "" then
+                    table.insert(activeNames, pName)
+                end
+            end
+        end
+        if #activeNames > 0 then
+            table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_COOP_PARTNERS", table.concat(activeNames, ", ")))
+        else
+            table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_COOP_INDIVIDUAL"))
+        end
+    elseif selectedQuest.isCoopCopy == true then
+        if selectedQuest.coopDetached == true then
+            table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_COOP_INDIVIDUAL"))
+        else
+            local hostLabel = (type(selectedQuest.sharedByCharacterName) == "string" and selectedQuest.sharedByCharacterName ~= "")
+                and selectedQuest.sharedByCharacterName
+                or (selectedQuest.sharedByAccount or "?")
+            table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_COOP_SHARED_BY", hostLabel))
+        end
+    elseif selectedQuest.allowCoop == true and not Addon.QuestRepository:IsPreparedQuest(selectedQuest) then
+        table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_COOP_ALLOWED"))
+    end
     return lines
 end
 
@@ -610,6 +652,9 @@ local function AppendExtraObjectiveLines(objLines, selectedQuest, isMasterSummar
         local mapRecKey = hideRecommended and "MASTER_MAP_MARKERS_HIDE" or "MASTER_MAP_MARKERS_SHOW"
         local mapRecLine = Addon.Locale:Get(mapRecKey):gsub("^•%s*", bullet)
         table.insert(objLines, mapRecLine)
+        if selectedQuest.allowCoop == true then
+            table.insert(objLines, bullet .. Addon.Locale:Get("MASTER_COOP_ALLOWED"))
+        end
     end
 end
 
@@ -826,6 +871,7 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
     if tab.btnSendDirect then tab.btnSendDirect:SetHidden((not isPrepared) or needsMigration) end
     if tab.btnCopy then tab.btnCopy:SetHidden(not canCopy) end
     if tab.btnMigrate then tab.btnMigrate:SetHidden(not needsMigration) end
+    if tab.btnShareCoop then tab.btnShareCoop:SetHidden(true) end
 
     if isOffered then
         tab.btnActivate:SetHidden(true)
@@ -859,10 +905,20 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
         local showFailed = selectedQuest.failed and true or false
         local showReset = showFailed or isTutorial
         local canManualComplete = Addon.QuestRepository:CanManuallyCompleteQuest(selectedQuest)
+        local canShareCoop = Addon.QuestRepository:CanShareQuestCoop(selectedQuest)
         tab.btnActivate:SetHidden(showCompletion or showFailed)
         if tab.btnComplete then tab.btnComplete:SetHidden(not canManualComplete) end
         tab.btnEdit:SetHidden(true)
         tab.btnReset:SetHidden(not showReset)
+        if tab.btnShareCoop and canShareCoop then
+            tab.btnShareCoop:ClearAnchors()
+            if canManualComplete then
+                tab.btnShareCoop:SetAnchor(TOPLEFT, tab.btnActivate, BOTTOMLEFT, 0, 10)
+            else
+                tab.btnShareCoop:SetAnchor(TOPLEFT, tab.btnActivate, TOPRIGHT, 12, 0)
+            end
+            tab.btnShareCoop:SetHidden(false)
+        end
         if showReset then
             tab.btnReset:ClearAnchors()
             if showCompletion or showFailed then
@@ -926,6 +982,7 @@ local function RenderEmptyDetailPane(tab)
     if tab.mapMarkerDiscoveryRow then tab.mapMarkerDiscoveryRow:SetHidden(true) end
     tab.btnActivate:SetHidden(true)
     if tab.btnComplete then tab.btnComplete:SetHidden(true) end
+    if tab.btnShareCoop then tab.btnShareCoop:SetHidden(true) end
     if tab.btnAcceptOffered then tab.btnAcceptOffered:SetHidden(true) end
     if tab.btnRejectOffered then tab.btnRejectOffered:SetHidden(true) end
     tab.selectedQuestId = nil

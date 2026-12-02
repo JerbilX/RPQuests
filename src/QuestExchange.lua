@@ -3,6 +3,7 @@
 -- Ref: docs/adr/0012-savedvars-account-wide-y-migracion-por-personaje.md
 -- Ref: docs/adr/0015-separacion-ciclo-de-vida-y-estado-de-resolucion.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -74,15 +75,24 @@ end
 
 function QuestExchange:ApplyImportedSenderMetadata(repo, decoded, senderDisplayName, options)
     local cleanSender = repo:NormalizeAccountName(senderDisplayName)
-    if cleanSender ~= "" then
-        decoded.senderDisplayName = cleanSender
-    end
     local cleanPayloadChar = repo:NormalizeCharacterName(decoded.senderCharacterName)
-    if cleanPayloadChar ~= "" then
-        decoded.senderCharacterName = cleanPayloadChar
+    local cleanMailChar = repo:NormalizeCharacterName(options.senderCharacterName)
+    if options.isCoopCopy == true then
+        decoded.isCoopCopy = true
+        decoded.allowCoop = false
+        decoded.coopDetached = false
+        decoded.sharedByAccount = (cleanSender ~= "") and cleanSender or nil
+        decoded.sharedByCharacterName = (cleanMailChar ~= "" and cleanMailChar)
+            or ((cleanSender ~= "") and cleanSender or nil)
+        decoded.senderDisplayName = nil
+        decoded.senderCharacterName = (cleanPayloadChar ~= "") and cleanPayloadChar or decoded.sharedByCharacterName
     else
-        local cleanMailChar = repo:NormalizeCharacterName(options.senderCharacterName)
-        if cleanMailChar ~= "" then
+        if cleanSender ~= "" then
+            decoded.senderDisplayName = cleanSender
+        end
+        if cleanPayloadChar ~= "" then
+            decoded.senderCharacterName = cleanPayloadChar
+        elseif cleanMailChar ~= "" then
             decoded.senderCharacterName = cleanMailChar
         else
             decoded.senderCharacterName = nil
@@ -263,6 +273,7 @@ function QuestExchange:RecordMailDelivery(repo, questId, senderDisplayName, vali
         completedAt = tonumber(validationResult.completedAt) or 0,
         wasDetected = validationResult.wasDetected,
         optionalTargets = validationResult.optionalTargets,
+        coopPartnerNames = type(validationResult.coopPartnerNames) == "table" and validationResult.coopPartnerNames or nil,
         status = status,
     }
     for _, existing in ipairs(quest.deliveries) do
@@ -315,6 +326,90 @@ function QuestExchange:MarkFailureReported(repo, questId)
     if not quest then return false end
     quest.failureReported = true
     repo:NotifyListeners("FAILURE_REPORTED", quest)
+    return true
+end
+
+function QuestExchange:RecordCoopPartners(repo, questId, partners)
+    local quest = repo:GetQuestById(questId)
+    if not quest or type(partners) ~= "table" or #partners == 0 then
+        return false
+    end
+
+    local normalized = {}
+    local seen = {}
+    for _, p in ipairs(partners) do
+        if type(p) == "table" then
+            local acc = repo:NormalizeAccountName(p.accountName)
+            local charName = repo:NormalizeCharacterName(p.characterName)
+            local key = acc:lower()
+            if acc ~= "" and not seen[key] then
+                seen[key] = true
+                table.insert(normalized, {
+                    accountName = acc,
+                    characterName = (charName ~= "") and charName or acc,
+                    detached = false,
+                })
+            end
+        end
+    end
+    if #normalized == 0 then
+        return false
+    end
+
+    for _, t in ipairs(quest.targets or {}) do
+        t.currentCount = 0
+    end
+    for _, d in ipairs(quest.discoveries or {}) do
+        d.discovered = false
+    end
+    for _, dlg in ipairs(quest.dialogues or {}) do
+        dlg.executed = false
+    end
+
+    quest.coopPartners = normalized
+    if repo._completionCodeCache then
+        repo._completionCodeCache[questId] = nil
+    end
+    if repo.savedVars then
+        repo.savedVars.activeQuestId = quest.id
+    end
+    repo:InvalidateActiveTargetCache()
+    repo:NotifyListeners("QUEST_COOP_SHARED", quest)
+    return true
+end
+
+function QuestExchange:DetachCoopPartner(repo, questId, accountName)
+    local quest = repo:GetQuestById(questId)
+    if not quest or type(quest.coopPartners) ~= "table" then
+        return false
+    end
+    local normAcc = repo:NormalizeAccountName(accountName):lower()
+    if normAcc == "" then
+        return false
+    end
+    local changed = false
+    for _, p in ipairs(quest.coopPartners) do
+        if type(p) == "table" and (p.accountName or ""):lower() == normAcc and p.detached ~= true then
+            p.detached = true
+            changed = true
+        end
+    end
+    if changed then
+        if repo._completionCodeCache then
+            repo._completionCodeCache[questId] = nil
+        end
+        repo:NotifyListeners("QUEST_COOP_UPDATED", quest)
+    end
+    return changed
+end
+
+function QuestExchange:MarkCoopCopyDetached(repo, questId)
+    local quest = repo:GetQuestById(questId)
+    if not quest or quest.isCoopCopy ~= true or quest.coopDetached == true then
+        return false
+    end
+    quest.coopDetached = true
+    repo:NotifyListeners("QUEST_COOP_UPDATED", quest)
     return true
 end
 
