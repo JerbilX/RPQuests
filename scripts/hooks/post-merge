@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$ROOT_DIR"
+
+CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+if [[ "$CURRENT_BRANCH" != "dev" ]]; then
+  exit 0
+fi
+
+if ! git rev-parse --verify ORIG_HEAD >/dev/null 2>&1; then
+  exit 0
+fi
+
+ORIG_SHA="$(git rev-parse ORIG_HEAD)"
+HEAD_SHA="$(git rev-parse HEAD)"
+if [[ "$ORIG_SHA" == "$HEAD_SHA" ]]; then
+  exit 0
+fi
+
+RANGE="${ORIG_SHA}..${HEAD_SHA}"
+
+# Skip re-bumping if all merged commits are already version-bump commits
+NON_BUMP_COMMITS="$(git log "$RANGE" --no-merges --pretty=format:"%s" | grep -cvE '^chore\(release\):' || true)"
+if [[ "$NON_BUMP_COMMITS" -eq 0 ]]; then
+  if ./scripts/bump-version.sh --has-package-changes "$RANGE"; then
+    ./scripts/package.sh
+  fi
+  exit 0
+fi
+
+if ! ./scripts/bump-version.sh --has-package-changes "$RANGE"; then
+  echo "[post-merge] No packaged addon files changed in $RANGE; skipping dev version bump and zip."
+  exit 0
+fi
+
+./scripts/bump-version.sh --dev --range "$RANGE"
+./scripts/package.sh
+
+NEW_VERSION="$(awk -F': *' '/^## Version:/{print $2; exit}' RPQuest.txt | tr -d '\r')"
+if git diff --cached --quiet; then
+  git add RPQuest.txt src/Constants.lua README.md README.es.md
+  if ! git diff --cached --quiet; then
+    git commit -m "chore(release): bump dev version to ${NEW_VERSION}"
+    echo "[post-merge] Committed dev version bump (${NEW_VERSION}) on dev. Run 'git push origin dev' to sync."
+  fi
+else
+  echo "[post-merge] Staged changes detected; skipping auto-commit of dev version bump (${NEW_VERSION})."
+fi
