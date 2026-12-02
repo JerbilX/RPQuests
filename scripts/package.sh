@@ -15,7 +15,7 @@ fi
 
 # Auto-compute AddOnVersion (monotonically increasing integer from git commit count)
 # and Version from exact SemVer tag (e.g. v1.0.0 -> 1.0.0) on releases,
-# falling back to manifest Version on dev/working branches.
+# falling back to manifest Version with -dev suffix on dev/working branches.
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   ADDON_VERSION="$(git rev-list --count HEAD)"
   EXACT_TAG="$(git describe --tags --exact-match 2>/dev/null || true)"
@@ -23,6 +23,9 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     DISPLAY_VERSION="${EXACT_TAG#v}"
   else
     DISPLAY_VERSION="$(awk -F': *' '/^## Version:/{print $2; exit}' "$MANIFEST_FILE" | tr -d '\r')"
+    if [[ "$DISPLAY_VERSION" != *-dev ]]; then
+      DISPLAY_VERSION="${DISPLAY_VERSION%%-*}-dev"
+    fi
   fi
 else
   ADDON_VERSION="$(awk -F': *' '/^## AddOnVersion:/{print $2; exit}' "$MANIFEST_FILE" | tr -d '\r')"
