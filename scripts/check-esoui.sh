@@ -125,7 +125,14 @@ else
   pass "Public documentation contains no retired feature terms."
 fi
 
-# 8. Package build must succeed cleanly (unless --skip-package is passed, e.g. in CI)
+# 8. docs/esoui-description.bbcode and readme.txt must be pure ASCII (ESOUI renders UTF-8 as Latin-1/Windows-1252)
+if LC_ALL=C grep -n '[^ -~]' "$BBCODE_FILE" readme.txt; then
+  fail "$BBCODE_FILE or readme.txt contains non-ASCII bytes (use plain ASCII punctuation instead)."
+else
+  pass "$BBCODE_FILE and readme.txt contain only ASCII characters."
+fi
+
+# 9. Package build must succeed cleanly (unless --skip-package is passed, e.g. in CI)
 if [[ "$SKIP_PACKAGE" -eq 0 ]]; then
   if ./scripts/package.sh >/dev/null; then
     pass "./scripts/package.sh built cleanly."
