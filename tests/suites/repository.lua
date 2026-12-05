@@ -1820,4 +1820,69 @@ return function(T)
         AssertEqual(dup.parchmentMedium, "bloody_yellowed_paper", "DuplicateQuest preserves parchmentMedium")
     end)
 
+    RunTest("Issue #402: schema v9 migration, dialogue parchment draft/save/load/dup, and unlock/reset lifecycle", function()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local sv = {
+            nextId = 3,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = 8,
+                    title = "V8 Quest",
+                    description = "Legacy v8 dialogue",
+                    role = roles.RECEIVED,
+                    dialogues = {
+                        { npcName = "Scout", zoneId = 381, clue = "Report", response = "Here is a note." },
+                        { npcName = "Scribe", zoneId = 381, clue = "Ask", response = "Take this.", parchmentEnabled = true, parchmentTitle = "Note", parchmentBody = "Secret", parchmentMedium = "bad_medium" },
+                    },
+                },
+            },
+        }
+        repo:Initialize(sv)
+
+        local q1 = repo:GetQuestById(1)
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v8 quest migrated to v9")
+        AssertEqual(q1.dialogues[1].parchmentEnabled, false, "v8 dialogue defaults parchmentEnabled to false")
+        AssertEqual(q1.dialogues[1].parchmentTitle, "", "v8 dialogue defaults parchmentTitle to empty")
+        AssertEqual(q1.dialogues[1].parchmentBody, "", "v8 dialogue defaults parchmentBody to empty")
+        AssertEqual(q1.dialogues[1].parchmentMedium, "scroll", "v8 dialogue defaults parchmentMedium to scroll")
+        AssertEqual(q1.dialogues[1].parchmentUnlocked, false, "v8 dialogue defaults parchmentUnlocked to false")
+        AssertEqual(q1.dialogues[2].parchmentEnabled, true, "v8 dialogue parchmentEnabled preserved")
+        AssertEqual(q1.dialogues[2].parchmentMedium, "scroll", "v8 invalid dialogue parchmentMedium normalized to scroll")
+
+        repo:ResetDraft()
+        repo:UpdateDraftFields({ title = "Spy Trail", description = "Find the cipher." })
+        local _, idx = repo:AddDraftDialogue("Informant", 381, "Take this cipher.", "Ask about cipher")
+        repo:UpdateDraftDialogue(idx, {
+            parchmentEnabled = true,
+            parchmentTitle = "Cipher Key",
+            parchmentBody = "Meet at the lighthouse at dusk.",
+            parchmentMedium = "elven_scroll",
+        })
+        local saved = repo:SaveDraft()
+        AssertEqual(saved.dialogues[1].parchmentEnabled, true, "SaveDraft persists dialogue parchmentEnabled")
+        AssertEqual(saved.dialogues[1].parchmentTitle, "Cipher Key", "SaveDraft persists dialogue parchmentTitle")
+        AssertEqual(saved.dialogues[1].parchmentBody, "Meet at the lighthouse at dusk.", "SaveDraft persists dialogue parchmentBody")
+        AssertEqual(saved.dialogues[1].parchmentMedium, "elven_scroll", "SaveDraft persists dialogue parchmentMedium")
+        AssertEqual(saved.dialogues[1].parchmentUnlocked, false, "SaveDraft initializes parchmentUnlocked=false")
+
+        local loaded = repo:LoadQuestIntoDraft(saved.id)
+        AssertEqual(loaded.dialogues[1].parchmentTitle, "Cipher Key", "LoadQuestIntoDraft restores dialogue parchmentTitle")
+        AssertEqual(loaded.dialogues[1].parchmentMedium, "elven_scroll", "LoadQuestIntoDraft restores dialogue parchmentMedium")
+
+        local dup = repo:DuplicateQuest(saved.id)
+        AssertEqual(dup.dialogues[1].parchmentEnabled, true, "DuplicateQuest preserves dialogue parchmentEnabled")
+        AssertEqual(dup.dialogues[1].parchmentBody, "Meet at the lighthouse at dusk.", "DuplicateQuest preserves dialogue parchmentBody")
+
+        repo:SetActiveQuest(saved.id)
+        local ok, unlockedQuest, _, triggeredDlg = repo:MarkDialogueTriggered(saved.id, 1)
+        AssertEqual(ok, true, "MarkDialogueTriggered succeeds")
+        AssertEqual(unlockedQuest.dialogues[1].parchmentUnlocked, true, "MarkDialogueTriggered unlocks dialogue parchment")
+        AssertEqual(triggeredDlg.parchmentUnlocked, true, "Returned dialogue has parchmentUnlocked=true")
+
+        repo:ResetQuest(saved.id)
+        AssertEqual(saved.dialogues[1].parchmentUnlocked, false, "ResetQuest resets parchmentUnlocked to false")
+    end)
+
 end

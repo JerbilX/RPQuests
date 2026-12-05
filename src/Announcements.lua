@@ -2,6 +2,7 @@
 -- Ref: docs/adr/0004-objetivos-multiples-inferidos-por-reticula.md
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
+-- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -80,6 +81,30 @@ function Announcements:ShowQuestParchment(quest, options)
     local body = (type(quest.description) == "string") and quest.description or ""
     local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
         and Addon.QuestDraftStore:GetParchmentMediumConstant(quest.parchmentMedium)
+        or BOOK_MEDIUM_SCROLL
+    LORE_READER:Show(title, body, medium, true)
+    return true
+end
+
+function Announcements:ShowDialogueParchment(quest, dialogue, options)
+    if type(dialogue) ~= "table" or dialogue.parchmentEnabled ~= true then
+        return false
+    end
+    local autoOpen = (type(options) == "table" and options.autoOpen == true)
+    local allowDuringInteraction = (type(options) == "table" and options.allowDuringInteraction == true)
+    if autoOpen then
+        if IsUnitInCombat("player") or ZO_Dialogs_IsShowingDialog() or (not allowDuringInteraction and IsInteracting()) then
+            return false
+        end
+    end
+
+    local title = (type(dialogue.parchmentTitle) == "string" and dialogue.parchmentTitle ~= "")
+        and dialogue.parchmentTitle
+        or ((type(dialogue.npcName) == "string" and dialogue.npcName ~= "") and dialogue.npcName
+            or (type(quest) == "table" and type(quest.title) == "string" and quest.title or ""))
+    local body = (type(dialogue.parchmentBody) == "string") and dialogue.parchmentBody or ""
+    local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
+        and Addon.QuestDraftStore:GetParchmentMediumConstant(dialogue.parchmentMedium)
         or BOOK_MEDIUM_SCROLL
     LORE_READER:Show(title, body, medium, true)
     return true

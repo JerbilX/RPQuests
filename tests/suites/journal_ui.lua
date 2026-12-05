@@ -3478,4 +3478,91 @@ return function(T)
         mockState.showingDialog = false
     end)
 
+    RunTest("Issue #402: Editor dialogue parchment controls and JournalDetailPane unlocked parchment re-read buttons", function()
+        mockState.language = "en"
+        mockState.loreReaderCalls = {}
+        RPQuest.Locale:Initialize()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+
+        repo:Initialize({
+            nextId = 2,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Agent Notes",
+                    description = "Gather intelligence.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    dialogues = {
+                        {
+                            npcName = "Locked Contact",
+                            zoneId = 381,
+                            clue = "Ask",
+                            response = "Here.",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Hidden Ledger",
+                            parchmentBody = "Should stay hidden until unlocked.",
+                            parchmentMedium = "letter",
+                            parchmentUnlocked = false,
+                        },
+                        {
+                            npcName = "Unlocked Contact",
+                            zoneId = 381,
+                            clue = "Ask",
+                            response = "Take this.",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Decrypted Orders",
+                            parchmentBody = "Strike the warehouse at dawn.",
+                            parchmentMedium = "stone_tablet",
+                            parchmentUnlocked = true,
+                        },
+                    },
+                },
+            },
+        })
+
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        -- 1. Editor controls update selected dialogue parchment fields
+        tab:OpenCreateEditor()
+        repo:AddDraftDialogue("Broker", 381, "Here is the deed.", "Ask for deed")
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+
+        AssertTrue(tab.chkDlgParchmentEnabled ~= nil, "chkDlgParchmentEnabled created")
+        AssertTrue(tab.dlgParchmentTitleEdit ~= nil, "dlgParchmentTitleEdit created")
+        AssertTrue(tab.dlgParchmentBodyEdit ~= nil, "dlgParchmentBodyEdit created")
+        AssertTrue(tab.dlgParchmentMediumComboBox ~= nil, "dlgParchmentMediumComboBox created")
+
+        ZO_CheckButton_SetCheckState(tab.chkDlgParchmentEnabled, true)
+        tab.chkDlgParchmentEnabled.toggleFunction(tab.chkDlgParchmentEnabled, true)
+        tab.dlgParchmentTitleEdit:SetText("Harbor Deed")
+        tab.dlgParchmentTitleEdit:GetHandler("OnTextChanged")(tab.dlgParchmentTitleEdit)
+        tab.dlgParchmentBodyEdit:SetText("Signed by the guildmaster.")
+        tab.dlgParchmentBodyEdit:GetHandler("OnTextChanged")(tab.dlgParchmentBodyEdit)
+
+        local dlg = repo:GetDraft().dialogues[1]
+        AssertEqual(dlg.parchmentEnabled, true, "Editor enables dialogue parchment")
+        AssertEqual(dlg.parchmentTitle, "Harbor Deed", "Editor updates dialogue parchmentTitle")
+        AssertEqual(dlg.parchmentBody, "Signed by the guildmaster.", "Editor updates dialogue parchmentBody")
+
+        -- 2. JournalDetailPane shows only unlocked dialogue parchments and opens LORE_READER on click
+        tab:SelectQuest(1)
+        AssertEqual(tab.detailDlgParchmentsHeader:IsHidden(), false, "Unlocked parchments header visible")
+        AssertEqual(tab.detailDlgParchmentButtons[1]:IsHidden(), false, "Unlocked parchment button 1 visible")
+        AssertEqual(tab.detailDlgParchmentButtons[1]:GetText(), "Decrypted Orders", "Only unlocked parchment appears")
+        AssertEqual(tab.detailDlgParchmentButtons[2]:IsHidden(), true, "Locked parchment not shown in button 2")
+
+        tab.detailDlgParchmentButtons[1]:GetHandler("OnClicked")()
+        AssertEqual(#mockState.loreReaderCalls, 1, "Clicking unlocked parchment button opens LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Decrypted Orders", "Re-read opens correct title")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Strike the warehouse at dawn.", "Re-read opens correct body")
+        AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_STONE_TABLET, "Re-read opens correct medium")
+    end)
+
 end

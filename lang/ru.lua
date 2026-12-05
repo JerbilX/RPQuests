@@ -376,4 +376,8 @@ RPQuest.Locales["ru"] = {
     PARCHMENT_MEDIUM_METAL_TABLET = "Металлическая табличка",
     PARCHMENT_MEDIUM_RUBBING_PAPER = "Бумага для оттиска",
     PARCHMENT_MEDIUM_METAL = "Металлическая пластина",
+    OPT_DIALOGUE_PARCHMENT_ENABLED = "Выдать пергамент в диалоге",
+    LABEL_DIALOGUE_PARCHMENT_TITLE = "Заголовок пергамента",
+    LABEL_DIALOGUE_PARCHMENT_BODY = "Текст пергамента",
+    LABEL_UNLOCKED_PARCHMENTS_HEADER = "ОТКРЫТЫЕ ПЕРГАМЕНТЫ",
 }

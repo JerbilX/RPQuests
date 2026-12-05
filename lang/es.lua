@@ -376,4 +376,8 @@ RPQuest.Locales["es"] = {
     PARCHMENT_MEDIUM_METAL_TABLET = "Tablilla de metal",
     PARCHMENT_MEDIUM_RUBBING_PAPER = "Papel de calco",
     PARCHMENT_MEDIUM_METAL = "Placa metálica",
+    OPT_DIALOGUE_PARCHMENT_ENABLED = "Entregar pergamino al hablar",
+    LABEL_DIALOGUE_PARCHMENT_TITLE = "Título del pergamino",
+    LABEL_DIALOGUE_PARCHMENT_BODY = "Texto del pergamino",
+    LABEL_UNLOCKED_PARCHMENTS_HEADER = "PERGAMINOS DESBLOQUEADOS",
 }

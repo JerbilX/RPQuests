@@ -9,6 +9,7 @@
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
+-- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -219,6 +220,11 @@ function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExe
                     announcementMessage = type(d.announcementMessage) == "string" and d.announcementMessage or nil,
                     required = (d.required == true),
                     executed = preserveExecuted and (d.executed == true) or false,
+                    parchmentEnabled = (d.parchmentEnabled == true),
+                    parchmentTitle = type(d.parchmentTitle) == "string" and d.parchmentTitle or "",
+                    parchmentBody = type(d.parchmentBody) == "string" and d.parchmentBody or "",
+                    parchmentMedium = self:NormalizeParchmentMedium(d.parchmentMedium),
+                    parchmentUnlocked = preserveExecuted and (d.parchmentUnlocked == true) or false,
                     poiIndex = dPoi,
                     masterPoiCompleted = dPoiDone,
                 })
@@ -523,6 +529,11 @@ function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, c
         announcementMessage = type(announcementMessage) == "string" and announcementMessage or nil,
         required = (required == true),
         executed = false,
+        parchmentEnabled = false,
+        parchmentTitle = "",
+        parchmentBody = "",
+        parchmentMedium = self:NormalizeParchmentMedium(nil),
+        parchmentUnlocked = false,
         poiIndex = pIdx,
         masterPoiCompleted = pDone,
     })
@@ -568,6 +579,18 @@ function QuestDraftStore:UpdateDraftDialogue(repo, index, fields, silent)
     end
     if fields.required ~= nil then
         entry.required = (fields.required == true)
+    end
+    if fields.parchmentEnabled ~= nil then
+        entry.parchmentEnabled = (fields.parchmentEnabled == true)
+    end
+    if fields.parchmentTitle ~= nil then
+        entry.parchmentTitle = tostring(fields.parchmentTitle)
+    end
+    if fields.parchmentBody ~= nil then
+        entry.parchmentBody = tostring(fields.parchmentBody)
+    end
+    if fields.parchmentMedium ~= nil then
+        entry.parchmentMedium = self:NormalizeParchmentMedium(fields.parchmentMedium)
     end
     if not silent then
         repo:NotifyListeners("DRAFT_UPDATED", draft)

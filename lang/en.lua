@@ -376,4 +376,8 @@ RPQuest.Locales["en"] = {
     PARCHMENT_MEDIUM_METAL_TABLET = "Metal Tablet",
     PARCHMENT_MEDIUM_RUBBING_PAPER = "Rubbing Paper",
     PARCHMENT_MEDIUM_METAL = "Metal Plate",
+    OPT_DIALOGUE_PARCHMENT_ENABLED = "Deliver parchment note on dialogue",
+    LABEL_DIALOGUE_PARCHMENT_TITLE = "Parchment Title",
+    LABEL_DIALOGUE_PARCHMENT_BODY = "Parchment Text",
+    LABEL_UNLOCKED_PARCHMENTS_HEADER = "UNLOCKED PARCHMENTS",
 }

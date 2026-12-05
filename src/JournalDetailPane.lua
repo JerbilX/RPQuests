@@ -5,6 +5,7 @@
 -- Ref: docs/adr/0015-separacion-ciclo-de-vida-y-estado-de-resolucion.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
+-- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -183,6 +184,30 @@ local function BuildDetailMapControls(tab, contentParent, panelName)
     mapHeader:SetText(Addon.Locale:Get("LABEL_MAP_MARKERS_HEADER"))
     mapHeader:SetHidden(true)
     tab.detailMapMarkersHeader = mapHeader
+
+    local dlgParchHeader = CreateDetailLabel(contentParent, panelName .. "_DetailDlgParchmentsHeader", 500, 24, "ZoFontWinH3", objText, BOTTOMLEFT, -25, 14)
+    if dlgParchHeader.SetColor then dlgParchHeader:SetColor(1, 1, 1, 1) end
+    if dlgParchHeader.SetModifyTextType then dlgParchHeader:SetModifyTextType(MODIFY_TEXT_TYPE_UPPERCASE) end
+    dlgParchHeader:SetText(Addon.Locale:Get("LABEL_UNLOCKED_PARCHMENTS_HEADER"))
+    dlgParchHeader:SetHidden(true)
+    tab.detailDlgParchmentsHeader = dlgParchHeader
+
+    tab.detailDlgParchmentButtons = {}
+    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
+    for i = 1, maxNpcs do
+        local btn
+        btn = Addon.JournalWidgets.CreateStyledButton(panelName .. "_BtnDlgParchment" .. i, contentParent, 280, 28, "", function()
+            if not tab.selectedQuestId then return end
+            local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
+            local dlgIdx = btn._rpqDialogueIndex
+            local dlg = q and q.dialogues and dlgIdx and q.dialogues[dlgIdx]
+            if q and dlg and dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true and Addon.Announcements and Addon.Announcements.ShowDialogueParchment then
+                Addon.Announcements:ShowDialogueParchment(q, dlg, { autoOpen = false })
+            end
+        end)
+        btn:SetHidden(true)
+        tab.detailDlgParchmentButtons[i] = btn
+    end
 
     tab.mapMarkerSearchRow = CreateMapMarkerRow(
         tab, contentParent, panelName .. "_MapMarkerSearchRow",
@@ -766,6 +791,61 @@ local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary,
     return tab.detailDialoguesText, -25, 14, 38 + boxHeight
 end
 
+local function UpdateUnlockedParchmentsSection(tab, selectedQuest, isMasterSummary, anchorControl, offsetX, offsetY)
+    local baseAnchor = anchorControl or tab.detailObjText
+    local baseOffsetX = offsetX or -25
+    local baseOffsetY = offsetY or 14
+
+    if not tab.detailDlgParchmentsHeader or type(tab.detailDlgParchmentButtons) ~= "table" then
+        return baseAnchor, baseOffsetX, baseOffsetY, 0
+    end
+
+    local unlocked = {}
+    if not isMasterSummary then
+        for idx, dlg in ipairs(selectedQuest.dialogues or {}) do
+            if dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true then
+                table.insert(unlocked, { index = idx, dialogue = dlg })
+            end
+        end
+    end
+
+    for _, btn in ipairs(tab.detailDlgParchmentButtons) do
+        btn._rpqDialogueIndex = nil
+        btn:SetHidden(true)
+    end
+
+    if #unlocked == 0 then
+        tab.detailDlgParchmentsHeader:SetHidden(true)
+        return baseAnchor, baseOffsetX, baseOffsetY, 0
+    end
+
+    tab.detailDlgParchmentsHeader:ClearAnchors()
+    tab.detailDlgParchmentsHeader:SetAnchor(TOPLEFT, baseAnchor, BOTTOMLEFT, baseOffsetX, baseOffsetY)
+    tab.detailDlgParchmentsHeader:SetHidden(false)
+
+    local prevControl = tab.detailDlgParchmentsHeader
+    for i, entry in ipairs(unlocked) do
+        local btn = tab.detailDlgParchmentButtons[i]
+        if not btn then break end
+        local dlg = entry.dialogue
+        local label = (type(dlg.parchmentTitle) == "string" and dlg.parchmentTitle ~= "")
+            and dlg.parchmentTitle
+            or (dlg.npcName or Addon.Locale:Get("BTN_READ_PARCHMENT"))
+        btn._rpqDialogueIndex = entry.index
+        btn:SetText(label)
+        btn:ClearAnchors()
+        if i == 1 then
+            btn:SetAnchor(TOPLEFT, tab.detailDlgParchmentsHeader, BOTTOMLEFT, 25, 8)
+        else
+            btn:SetAnchor(TOPLEFT, prevControl, BOTTOMLEFT, 0, 6)
+        end
+        btn:SetHidden(false)
+        prevControl = btn
+    end
+
+    return prevControl, -25, 14, 38 + (#unlocked * 34)
+end
+
 local function UpdateCompletionMessageSection(tab, selectedQuest, anchorControl, offsetX, offsetY)
     local baseAnchor = anchorControl or tab.detailObjText
     local baseOffsetX = offsetX or -25
@@ -1180,8 +1260,11 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
     local dlgAnchor, dlgOffsetX, dlgOffsetY, dialoguesHeight = UpdateSpokenDialoguesSection(
         tab, selectedQuest, isMasterSummary, bullet, objAnchor, objOffsetX, objOffsetY
     )
+    local parchAnchor, parchOffsetX, parchOffsetY, parchmentsHeight = UpdateUnlockedParchmentsSection(
+        tab, selectedQuest, isMasterSummary, dlgAnchor, dlgOffsetX, dlgOffsetY
+    )
     local completionAnchor, completionOffsetX, completionOffsetY, completionHeight = UpdateCompletionMessageSection(
-        tab, selectedQuest, dlgAnchor, dlgOffsetX, dlgOffsetY
+        tab, selectedQuest, parchAnchor, parchOffsetX, parchOffsetY
     )
     local anchorControl, offsetX, offsetY, extraMapHeight = UpdateDetailMapControls(
         tab, selectedQuest, isOffered, isPrepared, isCurrentActive,
@@ -1189,6 +1272,6 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
     )
     UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepared, anchorControl, offsetX, offsetY)
     if tab.detailScrollChild and tab.detailScrollChild.SetDimensions then
-        tab.detailScrollChild:SetDimensions(526, math.max(650, 715 + missionHeight + objHeight + dialoguesHeight + completionHeight + math.max(0, statusHeight - 24) + extraMapHeight))
+        tab.detailScrollChild:SetDimensions(526, math.max(650, 715 + missionHeight + objHeight + dialoguesHeight + parchmentsHeight + completionHeight + math.max(0, statusHeight - 24) + extraMapHeight))
     end
 end

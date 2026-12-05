@@ -565,4 +565,95 @@ return function(T)
         AssertEqual(mockState.soundsPlayed[1], SOUNDS.QUEST_OBJECTIVE_INCREMENT, "Received quest empty plays sound")
     end)
 
+    RunTest("Issue #402: DialogueInjector unlocks and auto-opens dialogue parchment via LORE_READER even while interacting", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize()
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        RPQuest.QuestRepository:Initialize({
+            nextId = 902,
+            quests = {
+                {
+                    id = 901,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Parchment Dialogue Quest",
+                    description = "Talk to the informant.",
+                    role = roles.RECEIVED,
+                    lifecycle = RPQuest.Constants.QUEST_LIFECYCLE.RECEIVED,
+                    resolution = RPQuest.Constants.QUEST_RESOLUTION.ACCEPTED,
+                    status = statuses.ACTIVE,
+                    dialogues = {
+                        {
+                            npcName = "Informant",
+                            zoneId = 381,
+                            clue = "Hand over the note",
+                            response = "Read it before anyone sees.",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Informant's Note",
+                            parchmentBody = "Meet at the ruined tower.",
+                            parchmentMedium = "note",
+                            parchmentUnlocked = false,
+                        },
+                    },
+                },
+            },
+        })
+        RPQuest.DialogueInjector:Initialize()
+        local q = RPQuest.QuestRepository:GetQuestById(901)
+        RPQuest.QuestRepository:SetActiveQuest(q.id)
+
+        local origGetUnitName = _G.GetUnitName
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        local origZOInteraction = _G.ZO_Interaction
+
+        _G.GetUnitName = function(unit)
+            if unit == "interact" then return "Informant" end
+            return "Player"
+        end
+        _G.GetUnitWorldPosition = function() return 381, 0, 0, 0 end
+
+        local populatedOptions = {}
+        local MockInteraction = {
+            control = { GetNamedChild = function() return nil end },
+            optionControls = {},
+            PopulateChatterOption = function(_, controlID, optionIndex, optionText, optionType)
+                table.insert(populatedOptions, {
+                    controlID = controlID,
+                    optionIndex = optionIndex,
+                    optionText = optionText,
+                    optionType = optionType,
+                })
+            end,
+            FinalizeChatterOptions = function(_, optionCount) return optionCount end,
+            PopulateChatterOptions = function(selfObj)
+                selfObj:PopulateChatterOption(1, function() end, "Goodbye", CHATTER_GOODBYE)
+                selfObj:FinalizeChatterOptions(1)
+                return 1, {}
+            end,
+        }
+        _G.ZO_Interaction = MockInteraction
+        RPQuest.DialogueInjector:InstallHooks()
+
+        mockState.isInteracting = true
+        mockState.playerInCombat = false
+        mockState.showingDialog = false
+        mockState.loreReaderCalls = {}
+
+        MockInteraction:PopulateChatterOptions(0)
+        AssertEqual(#populatedOptions, 2, "Injected dialogue option + goodbye")
+        populatedOptions[1].optionIndex()
+
+        AssertEqual(q.dialogues[1].executed, true, "Dialogue marked executed")
+        AssertEqual(q.dialogues[1].parchmentUnlocked, true, "Dialogue parchment unlocked")
+        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER opened automatically during NPC interaction")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Informant's Note", "LORE_READER receives dialogue parchmentTitle")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Meet at the ruined tower.", "LORE_READER receives dialogue parchmentBody")
+        AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_NOTE, "LORE_READER receives BOOK_MEDIUM_NOTE")
+
+        mockState.isInteracting = false
+        _G.GetUnitName = origGetUnitName
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+        _G.ZO_Interaction = origZOInteraction
+    end)
+
 end

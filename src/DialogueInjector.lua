@@ -1,4 +1,5 @@
 -- Ref: docs/adr/0007-dialogos-inyectados-en-npcs-nativos.md
+-- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -89,6 +90,9 @@ local function HookInteractionClass(cls)
                         Addon.Announcements:AnnounceQuestCompleted(quest)
                     else
                         Addon.Announcements:AnnounceDialogueProgress(quest, triggeredDialogue)
+                    end
+                    if not questFailed and triggeredDialogue and triggeredDialogue.parchmentEnabled == true and Addon.Announcements.ShowDialogueParchment then
+                        Addon.Announcements:ShowDialogueParchment(quest, triggeredDialogue, { autoOpen = true, allowDuringInteraction = true })
                     end
                 end
             end

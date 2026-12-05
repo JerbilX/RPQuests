@@ -67,7 +67,7 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
-    local dialogueSec = EditorSections.CreateAccordionSection(tab, formParent, panelName, "dialogue", "LABEL_DIALOGUE_SECTION", 362)
+    local dialogueSec = EditorSections.CreateAccordionSection(tab, formParent, panelName, "dialogue", "LABEL_DIALOGUE_SECTION", 594)
     EditorSections.BuildDialogueControls(tab, dialogueSec.body, panelName)
     EditorSections.BuildDialogueInputs(tab, dialogueSec.body, panelName)
 
@@ -85,6 +85,8 @@ function EditorPane.Build(tab, parent)
         tab.clueEdit,
         tab.dlgResponseEdit,
         tab.dlgAnnouncementEdit,
+        tab.dlgParchmentTitleEdit,
+        tab.dlgParchmentBodyEdit,
     }, tab.editorScroll)
 end
 
@@ -563,6 +565,28 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     if tab.chkDialogueRequired then
         ZO_CheckButton_SetCheckState(tab.chkDialogueRequired, selectedDlg and selectedDlg.required == true or false)
         ZO_CheckButton_SetEnableState(tab.chkDialogueRequired, selectedDlg ~= nil)
+    end
+    local dlgParchEnabled = (selectedDlg ~= nil and selectedDlg.parchmentEnabled == true)
+    if tab.chkDlgParchmentEnabled then
+        ZO_CheckButton_SetCheckState(tab.chkDlgParchmentEnabled, dlgParchEnabled)
+        ZO_CheckButton_SetEnableState(tab.chkDlgParchmentEnabled, selectedDlg ~= nil)
+    end
+    if tab.dlgParchmentTitleBg and tab.dlgParchmentTitleEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgParchmentTitleBg, tab.dlgParchmentTitleEdit, dlgParchEnabled)
+    end
+    SyncUnfocusedEdit(tab.dlgParchmentTitleEdit, selectedDlg and (selectedDlg.parchmentTitle or "") or "")
+    if tab.dlgParchmentBodyBg and tab.dlgParchmentBodyEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgParchmentBodyBg, tab.dlgParchmentBodyEdit, dlgParchEnabled)
+    end
+    SyncUnfocusedEdit(tab.dlgParchmentBodyEdit, selectedDlg and (selectedDlg.parchmentBody or "") or "")
+    if tab.dlgParchmentMediumComboBox then
+        local targetDlgMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(selectedDlg and selectedDlg.parchmentMedium)
+        local selectedItem = tab.dlgParchmentMediumComboBox:GetSelectedItemData()
+        if not selectedItem or selectedItem.parchmentMedium ~= targetDlgMedium then
+            tab.dlgParchmentMediumComboBox:SetSelectedItemByEval(function(item)
+                return item.parchmentMedium == targetDlgMedium
+            end, true)
+        end
     end
     if tab.lblInputClue then
         tab.lblInputClue:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_OPTION_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_INPUT_CLUE"))

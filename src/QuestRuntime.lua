@@ -5,6 +5,7 @@
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
+-- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -230,6 +231,7 @@ end
 
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
+-- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex)
     local quest = repo:GetQuestById(questId)
     if not quest or quest.completed or quest.failed or type(quest.dialogues) ~= "table" then
@@ -241,6 +243,9 @@ function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex)
     end
 
     dialogue.executed = true
+    if dialogue.parchmentEnabled == true then
+        dialogue.parchmentUnlocked = true
+    end
 
     if repo:AreAllObjectivesCompleted(quest) then
         local _, questFailed, failReason = Addon.QuestLifecycle:ResolveQuestCompletion(repo, quest)
