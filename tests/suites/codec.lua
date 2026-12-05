@@ -896,4 +896,65 @@ return function(T)
         AssertEqual(plainDec.parchmentMedium, "scroll", "Disabled parchment defaults to scroll on decode")
     end)
 
+    RunTest("Issue #402: ShareCodec RPQ3 round-trip preserves NPC dialogue parchment fields alongside quest parchment", function()
+        local quest = {
+            title = "Courier Intercept",
+            description = "Intercept the courier.",
+            mapId = 32,
+            zoneId = 381,
+            mapName = "Auridon",
+            parchmentEnabled = true,
+            parchmentMedium = "letter",
+            dialogues = {
+                {
+                    npcName = "Dockmaster",
+                    zoneId = 381,
+                    clue = "Ask about cargo",
+                    response = "Here is the manifest.",
+                    parchmentEnabled = true,
+                    parchmentTitle = "Cargo Manifest",
+                    parchmentBody = "Three crates bound for Daggerfall.",
+                    parchmentMedium = "yellowed_paper",
+                },
+                {
+                    npcName = "Guard",
+                    zoneId = 381,
+                    clue = "Bribe",
+                    response = "Move along.",
+                    parchmentEnabled = false,
+                },
+                {
+                    npcName = "Informant",
+                    zoneId = 381,
+                    clue = "Whispers",
+                    response = "Read this carefully.",
+                    parchmentEnabled = true,
+                    parchmentTitle = "Encoded Note",
+                    parchmentBody = "The captain sails at midnight.",
+                    parchmentMedium = "bloody_yellowed_paper",
+                },
+            },
+        }
+
+        local code, err = RPQuest.ShareCodec:EncodeQuest(quest)
+        AssertTrue(code ~= nil, "Quest with dialogue parchments encodes: " .. tostring(err))
+        local dec, decErr = RPQuest.ShareCodec:DecodeQuest(code)
+        AssertTrue(dec ~= nil, "Quest with dialogue parchments decodes: " .. tostring(decErr))
+        AssertEqual(dec.parchmentEnabled, true, "Quest parchmentEnabled preserved")
+        AssertEqual(dec.parchmentMedium, "letter", "Quest parchmentMedium preserved")
+        AssertEqual(#dec.dialogues, 3, "All 3 dialogues decoded")
+
+        AssertEqual(dec.dialogues[1].parchmentEnabled, true, "Dialogue 1 parchmentEnabled=true")
+        AssertEqual(dec.dialogues[1].parchmentTitle, "Cargo Manifest", "Dialogue 1 parchmentTitle preserved")
+        AssertEqual(dec.dialogues[1].parchmentBody, "Three crates bound for Daggerfall.", "Dialogue 1 parchmentBody preserved")
+        AssertEqual(dec.dialogues[1].parchmentMedium, "yellowed_paper", "Dialogue 1 parchmentMedium preserved")
+
+        AssertEqual(dec.dialogues[2].parchmentEnabled, false, "Dialogue 2 parchmentEnabled=false preserved")
+
+        AssertEqual(dec.dialogues[3].parchmentEnabled, true, "Dialogue 3 parchmentEnabled=true")
+        AssertEqual(dec.dialogues[3].parchmentTitle, "Encoded Note", "Dialogue 3 parchmentTitle preserved")
+        AssertEqual(dec.dialogues[3].parchmentBody, "The captain sails at midnight.", "Dialogue 3 parchmentBody preserved")
+        AssertEqual(dec.dialogues[3].parchmentMedium, "bloody_yellowed_paper", "Dialogue 3 parchmentMedium preserved")
+    end)
+
 end

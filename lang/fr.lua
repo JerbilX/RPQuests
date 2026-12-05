@@ -376,4 +376,8 @@ RPQuest.Locales["fr"] = {
     PARCHMENT_MEDIUM_METAL_TABLET = "Tablette de métal",
     PARCHMENT_MEDIUM_RUBBING_PAPER = "Papier de frottage",
     PARCHMENT_MEDIUM_METAL = "Plaque métallique",
+    OPT_DIALOGUE_PARCHMENT_ENABLED = "Remettre un parchemin lors du dialogue",
+    LABEL_DIALOGUE_PARCHMENT_TITLE = "Titre du parchemin",
+    LABEL_DIALOGUE_PARCHMENT_BODY = "Texte du parchemin",
+    LABEL_UNLOCKED_PARCHMENTS_HEADER = "PARCHEMINS DÉBLOQUÉS",
 }

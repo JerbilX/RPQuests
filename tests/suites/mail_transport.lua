@@ -573,6 +573,10 @@ return function(T)
                 clue = RandomAscii(limits.DIALOGUE_OPTION),
                 response = RandomAscii(limits.DIALOGUE_RESPONSE),
                 required = true,
+                parchmentEnabled = (i == 1),
+                parchmentTitle = (i == 1) and RandomAscii(limits.DIALOGUE_PARCHMENT_TITLE) or "",
+                parchmentBody = (i == 1) and RandomAscii(limits.DIALOGUE_PARCHMENT_BODY) or "",
+                parchmentMedium = (i == 1) and "stone_tablet" or "scroll",
             }
         end
 

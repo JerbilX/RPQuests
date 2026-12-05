@@ -424,6 +424,7 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
     end
     for _, dlg in ipairs(q.dialogues or {}) do
         dlg.executed = false
+        dlg.parchmentUnlocked = false
     end
     q.completed = false
     q.failed = false

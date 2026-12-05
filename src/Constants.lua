@@ -9,6 +9,7 @@
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
+-- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -21,7 +22,7 @@ Addon.Constants = {
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {
-        CURRENT_VERSION = 8,
+        CURRENT_VERSION = 9,
     },
     COOP = {
         MAX_GROUP_SIZE = 4,
@@ -93,6 +94,8 @@ Addon.Constants = {
         SHORT_MESSAGE = 100,
         DIALOGUE_OPTION = 60,
         DIALOGUE_RESPONSE = 150,
+        DIALOGUE_PARCHMENT_TITLE = 60,
+        DIALOGUE_PARCHMENT_BODY = 200,
         MAIL_ROLE_MESSAGE = 300,
     },
     QUEST_ROLE = {
