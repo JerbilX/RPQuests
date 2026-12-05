@@ -10,6 +10,7 @@
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
+-- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -259,14 +260,22 @@ local function BuildQuestPayloadString(quest)
     local questIcon = Addon.QuestDraftStore and Addon.QuestDraftStore:NormalizeQuestIcon(quest.icon) or nil
     local seqDisc = (quest.sequentialDiscoveries == true)
     local allowCoop = (quest.allowCoop == true)
-    if questIcon or seqDisc or allowCoop then
+    local parchmentEnabled = (quest.parchmentEnabled == true)
+    local parchmentMedium = parchmentEnabled
+        and (Addon.QuestDraftStore and Addon.QuestDraftStore:NormalizeParchmentMedium(quest.parchmentMedium) or "scroll")
+        or nil
+    if questIcon or seqDisc or allowCoop or parchmentEnabled then
         table.insert(fields, questIcon and EscapeField(questIcon) or "")
     end
-    if seqDisc or allowCoop then
+    if seqDisc or allowCoop or parchmentEnabled then
         table.insert(fields, seqDisc and "1" or "0")
     end
-    if allowCoop then
+    if allowCoop or parchmentEnabled then
+        table.insert(fields, allowCoop and "1" or "0")
+    end
+    if parchmentEnabled then
         table.insert(fields, "1")
+        table.insert(fields, EscapeField(parchmentMedium))
     end
 
     return table.concat(fields, "|")
@@ -507,7 +516,9 @@ local function PackQuestBinary(quest)
         or HasAnyPoiFingerprint(discoveries)
         or HasAnyPoiFingerprint(dialogues)
     local allowCoop = (quest.allowCoop == true)
+    local parchmentEnabled = (quest.parchmentEnabled == true)
     local extFlags2 = (allowCoop and 1 or 0)
+        + (parchmentEnabled and 2 or 0)
     local hasExtFlags2 = (extFlags2 > 0)
     local hasExtFlags = isStealthRequired or hasIcon or seqDisc or hasDiscReq or hasDlgReq or hasPoiFingerprints or hasDlgAnnouncements or hasExtFlags2
     local hasTrailing = hasCharNames or hasExtFlags
@@ -559,6 +570,10 @@ local function PackQuestBinary(quest)
         end
         if hasExtFlags2 then
             BinaryCodec:WriteByte(buf, extFlags2)
+            if parchmentEnabled then
+                local wireId = Addon.QuestDraftStore and Addon.QuestDraftStore:GetParchmentMediumWireId(quest.parchmentMedium) or 1
+                BinaryCodec:WriteByte(buf, wireId)
+            end
         end
     end
 
@@ -819,6 +834,8 @@ local function UnpackQuestBinary(data)
     local icon = nil
     local sequentialDiscoveries = false
     local allowCoop = false
+    local parchmentEnabled = false
+    local parchmentMedium = Addon.QuestDraftStore and Addon.QuestDraftStore:NormalizeParchmentMedium(nil) or "scroll"
     if pos <= len then
         local extFlags, nextPos = BinaryCodec:ReadByte(data, pos, len)
         pos = nextPos or (pos + 1)
@@ -884,12 +901,23 @@ local function UnpackQuestBinary(data)
                 end
             end
             if floor(extFlags / 128) % 2 == 1 then
-                local extFlags2 = BinaryCodec:ReadByte(data, pos, len)
+                local extFlags2
+                extFlags2, pos = BinaryCodec:ReadByte(data, pos, len)
                 if not extFlags2 then
                     return nil, "ERR_IMPORT_INCOMPLETE_DATA"
                 end
                 if (extFlags2 % 2) == 1 then
                     allowCoop = true
+                end
+                if floor(extFlags2 / 2) % 2 == 1 then
+                    parchmentEnabled = true
+                    local wireId = BinaryCodec:ReadByte(data, pos, len)
+                    if not wireId then
+                        return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                    end
+                    if Addon.QuestDraftStore and Addon.QuestDraftStore.ResolveParchmentMediumByWireId then
+                        parchmentMedium = Addon.QuestDraftStore:ResolveParchmentMediumByWireId(wireId)
+                    end
                 end
             end
         end
@@ -921,6 +949,8 @@ local function UnpackQuestBinary(data)
         targetY = (#decodedTargets > 0) and (targetsResult.targetY or areaCenterY) or nil,
         recommendHideMapAreas = hideMapArea,
         allowCoop = allowCoop,
+        parchmentEnabled = parchmentEnabled,
+        parchmentMedium = parchmentMedium,
         stealthMode = stealthMode,
         icon = icon,
         language = (sourceLanguage ~= "" and sourceLanguage) or nil,

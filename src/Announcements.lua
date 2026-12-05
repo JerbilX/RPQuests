@@ -1,6 +1,7 @@
 -- Ref: docs/adr/0003-integracion-nativa-ui-diario-mapa-y-hud.md
 -- Ref: docs/adr/0004-objetivos-multiples-inferidos-por-reticula.md
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
+-- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -64,12 +65,33 @@ local function emitLargeBanner(mainText, subText, soundId, csaType)
     CENTER_SCREEN_ANNOUNCE:AddMessageWithParams(params)
 end
 
+function Announcements:ShowQuestParchment(quest, options)
+    if type(quest) ~= "table" or quest.parchmentEnabled ~= true then
+        return false
+    end
+    local autoOpen = (type(options) == "table" and options.autoOpen == true)
+    if autoOpen then
+        if IsUnitInCombat("player") or IsInteracting() or ZO_Dialogs_IsShowingDialog() then
+            return false
+        end
+    end
+
+    local title = (type(quest.title) == "string") and quest.title or ""
+    local body = (type(quest.description) == "string") and quest.description or ""
+    local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
+        and Addon.QuestDraftStore:GetParchmentMediumConstant(quest.parchmentMedium)
+        or BOOK_MEDIUM_SCROLL
+    LORE_READER:Show(title, body, medium, true)
+    return true
+end
+
 function Announcements:AnnounceQuestAccepted(quest)
     if not quest then return end
 
     local questTitle = quest.title or ""
     local mainText = zo_strformat(SI_NOTIFYTEXT_QUEST_ACCEPT, questTitle)
     emitLargeBanner(mainText, nil, SOUNDS.QUEST_ACCEPTED, CENTER_SCREEN_ANNOUNCE_TYPE_QUEST_ADDED)
+    self:ShowQuestParchment(quest, { autoOpen = true })
 end
 
 function Announcements:AnnounceQuestReceived(quest)
@@ -79,6 +101,7 @@ function Announcements:AnnounceQuestReceived(quest)
     local subText = (type(quest.title) == "string" and quest.title ~= "") and quest.title or nil
     local soundId = SOUNDS.QUEST_OBJECTIVE_INCREMENT or SOUNDS.BOOK_PAGE_TURN
     emitLargeBanner(mainText, subText, soundId, CENTER_SCREEN_ANNOUNCE_TYPE_QUEST_ADDED)
+    self:ShowQuestParchment(quest, { autoOpen = true })
 end
 
 function Announcements:AnnounceQuestCompleted(quest, _matchedTarget)

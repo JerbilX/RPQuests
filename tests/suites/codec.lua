@@ -469,7 +469,7 @@ return function(T)
 
         local decoded, decErr = RPQuest.ShareCodec:DecodeQuest(code)
         AssertTrue(decoded ~= nil, "v3 quest decoded cleanly: " .. tostring(decErr))
-        AssertEqual(decoded.schemaVersion, 7, "Decoded quest has schemaVersion = 7")
+        AssertEqual(decoded.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "Decoded quest has current schemaVersion")
         AssertEqual(decoded.recommendHideMapAreas, false, "recommendHideMapAreas = false preserved")
         AssertEqual(decoded.showSearchAreas, nil, "Local preference showSearchAreas never serialized")
         AssertEqual(decoded.showLocationAreas, nil, "Local preference showLocationAreas never serialized")
@@ -514,7 +514,7 @@ return function(T)
         local legacyCode = RPQuest.ShareCodec:EncodeQuest(legacyV2Payload)
         local legacyDecoded = RPQuest.ShareCodec:DecodeQuest(legacyCode)
         AssertTrue(legacyDecoded ~= nil, "Older RPQ3-style payload decodes cleanly")
-        AssertEqual(legacyDecoded.schemaVersion, 7, "Decoded older RPQ3 payload upgraded to schema v7")
+        AssertEqual(legacyDecoded.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "Decoded older RPQ3 payload upgraded to current schema")
         AssertEqual(legacyDecoded.recommendHideMapAreas, true, "Older hideMapArea bit mapped to recommendHideMapAreas")
         AssertTrue(math.abs(legacyDecoded.targets[1].areaCenterX - 0.42) < 0.001, "Target inherits header areaCenterX")
         AssertTrue(math.abs(legacyDecoded.targets[1].areaCenterY - 0.58) < 0.001, "Target inherits header areaCenterY")
@@ -734,7 +734,7 @@ return function(T)
         AssertTrue(code ~= nil and code:sub(1, 5) == "RPQ3:", "v6 quest encodes to RPQ3: " .. tostring(encErr))
         local decoded, decErr = RPQuest.ShareCodec:DecodeQuest(code)
         AssertTrue(decoded ~= nil, "v6 quest decodes cleanly: " .. tostring(decErr))
-        AssertEqual(decoded.schemaVersion, 7, "Decoded quest is schema v7")
+        AssertEqual(decoded.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "Decoded quest is current schema")
         AssertEqual(decoded.icon, "search", "Icon preserved alongside extended flags")
         AssertEqual(decoded.stealthMode, RPQuest.Constants.STEALTH_MODE.REQUIRED, "Stealth required preserved")
         AssertEqual(decoded.sequentialDiscoveries, true, "sequentialDiscoveries=true preserved")
@@ -848,6 +848,52 @@ return function(T)
         local sigOrig = RPQuest.ShareCodec:ComputeQuestSignature(questWithMsgs)
         local sigDec = RPQuest.ShareCodec:ComputeQuestSignature(dec)
         AssertEqual(sigOrig, sigDec, "Canonical signature matches for dialogue announcementMessage")
+    end)
+
+    RunTest("Issue #401: ShareCodec round-trips parchmentEnabled and BOOK_MEDIUM_* catalog alongside allowCoop", function()
+        local mediums = RPQuest.Constants.PARCHMENT_MEDIUMS
+        AssertTrue(type(mediums) == "table" and #mediums >= 6, "PARCHMENT_MEDIUMS catalog populated")
+
+        for _, entry in ipairs(mediums) do
+            local quest = {
+                title = "Parchment " .. entry.id,
+                description = "A sealed dispatch written in " .. entry.id .. " style.",
+                mapId = 32,
+                zoneId = 381,
+                mapName = "Auridon",
+                allowCoop = (entry.wireId % 2 == 0),
+                parchmentEnabled = true,
+                parchmentMedium = entry.id,
+                targets = {
+                    { name = "Courier", requiredCount = 1, zoneId = 381, worldX = 1000, worldZ = 2000, radius = 2350, areaCenterX = 0.5, areaCenterY = 0.5, areaRadius = 0.039 },
+                },
+            }
+            local code, err = RPQuest.ShareCodec:EncodeQuest(quest)
+            AssertTrue(code ~= nil, "Parchment quest encodes (" .. entry.id .. "): " .. tostring(err))
+            local dec, decErr = RPQuest.ShareCodec:DecodeQuest(code)
+            AssertTrue(dec ~= nil, "Parchment quest decodes (" .. entry.id .. "): " .. tostring(decErr))
+            AssertEqual(dec.parchmentEnabled, true, "parchmentEnabled preserved for " .. entry.id)
+            AssertEqual(dec.parchmentMedium, entry.id, "parchmentMedium preserved for " .. entry.id)
+            AssertEqual(dec.allowCoop, quest.allowCoop, "allowCoop preserved alongside parchment for " .. entry.id)
+            AssertEqual(RPQuest.ShareCodec:ComputeQuestSignature(quest), RPQuest.ShareCodec:ComputeQuestSignature(dec), "Signature matches for " .. entry.id)
+        end
+
+        local disabledQuest = {
+            title = "Plain Quest",
+            description = "No parchment configured.",
+            mapId = 32,
+            zoneId = 381,
+            mapName = "Auridon",
+            parchmentEnabled = false,
+            parchmentMedium = "stone_tablet",
+            targets = {
+                { name = "Bandit", requiredCount = 1, zoneId = 381, worldX = 1000, worldZ = 2000, radius = 2350, areaCenterX = 0.5, areaCenterY = 0.5, areaRadius = 0.039 },
+            },
+        }
+        local plainCode = RPQuest.ShareCodec:EncodeQuest(disabledQuest)
+        local plainDec = RPQuest.ShareCodec:DecodeQuest(plainCode)
+        AssertEqual(plainDec.parchmentEnabled, false, "parchmentEnabled=false preserved")
+        AssertEqual(plainDec.parchmentMedium, "scroll", "Disabled parchment defaults to scroll on decode")
     end)
 
 end
