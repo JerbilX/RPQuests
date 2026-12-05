@@ -5,6 +5,7 @@
 -- Ref: docs/adr/0007-dialogos-inyectados-en-npcs-nativos.md
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0016-limites-texto-y-entidades-presupuesto-correo.md
+-- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -829,6 +830,46 @@ function EditorSections.BuildOptionsSection(tab, optBody, panelName)
         end
     )
     tab.chkAllowCoop:SetAnchor(TOPLEFT, optBody, TOPLEFT, 2, 184)
+
+    local optDivider3 = WINDOW_MANAGER:CreateControl(panelName .. "_OptionsDivider3", optBody, CT_TEXTURE)
+    optDivider3:SetDimensions(510, 4)
+    optDivider3:SetAnchor(TOPLEFT, optBody, TOPLEFT, 0, 214)
+    optDivider3:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
+    if optDivider3.SetAlpha then optDivider3:SetAlpha(0.5) end
+    tab.optionsDivider3 = optDivider3
+
+    tab.chkParchmentEnabled = Addon.JournalWidgets.CreateCheckButton(
+        panelName .. "_ChkParchmentEnabled", optBody,
+        Addon.Locale:Get("OPT_PARCHMENT_ENABLED"),
+        function(isChecked)
+            Addon.QuestRepository:UpdateDraftFields({ parchmentEnabled = isChecked })
+        end
+    )
+    tab.chkParchmentEnabled:SetAnchor(TOPLEFT, optBody, TOPLEFT, 2, 228)
+
+    local lblParchment = WINDOW_MANAGER:CreateControl(panelName .. "_LblParchmentMedium", optBody, CT_LABEL)
+    lblParchment:SetAnchor(TOPLEFT, optBody, TOPLEFT, 0, 258)
+    if lblParchment.SetFont then lblParchment:SetFont("ZoFontGameBold") end
+    lblParchment:SetText(Addon.Locale:Get("LABEL_PARCHMENT_MEDIUM"))
+    tab.lblParchmentMedium = lblParchment
+
+    local parchmentDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_ParchmentMediumDropdown", optBody, "ZO_ComboBox")
+    parchmentDropdown:SetDimensions(510, 28)
+    parchmentDropdown:SetAnchor(TOPLEFT, optBody, TOPLEFT, 0, 280)
+    tab.parchmentMediumDropdown = parchmentDropdown
+
+    local parchmentCombo = ZO_ComboBox_ObjectFromContainer(parchmentDropdown)
+    if parchmentCombo then
+        parchmentCombo:SetSortsItems(false)
+        for _, opt in ipairs(Addon.Constants.PARCHMENT_MEDIUMS or {}) do
+            local entry = parchmentCombo:CreateItemEntry(Addon.Locale:Get(opt.localeKey), function()
+                Addon.QuestRepository:UpdateDraftFields({ parchmentMedium = opt.id })
+            end)
+            entry.parchmentMedium = opt.id
+            parchmentCombo:AddItem(entry)
+        end
+        tab.parchmentMediumComboBox = parchmentCombo
+    end
 end
 
 function EditorSections.BuildFooterButtons(tab, pane, panelName)

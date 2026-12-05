@@ -8,6 +8,7 @@
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
+-- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -20,7 +21,7 @@ Addon.Constants = {
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {
-        CURRENT_VERSION = 7,
+        CURRENT_VERSION = 8,
     },
     COOP = {
         MAX_GROUP_SIZE = 4,
@@ -50,6 +51,19 @@ Addon.Constants = {
             localeKey = "QUEST_ICON_STEAL",
             texture = "/esoui/art/inventory/inventory_stolenitem_icon.dds",
         },
+    },
+    PARCHMENT_MEDIUMS = {
+        { id = "scroll", wireId = 1, localeKey = "PARCHMENT_MEDIUM_SCROLL", medium = BOOK_MEDIUM_SCROLL },
+        { id = "letter", wireId = 2, localeKey = "PARCHMENT_MEDIUM_LETTER", medium = BOOK_MEDIUM_LETTER },
+        { id = "note", wireId = 3, localeKey = "PARCHMENT_MEDIUM_NOTE", medium = BOOK_MEDIUM_NOTE },
+        { id = "yellowed_paper", wireId = 4, localeKey = "PARCHMENT_MEDIUM_YELLOWED_PAPER", medium = BOOK_MEDIUM_YELLOWED_PAPER },
+        { id = "bloody_yellowed_paper", wireId = 5, localeKey = "PARCHMENT_MEDIUM_BLOODY_YELLOWED_PAPER", medium = BOOK_MEDIUM_BLOODY_YELLOWED_PAPER },
+        { id = "stone_tablet", wireId = 6, localeKey = "PARCHMENT_MEDIUM_STONE_TABLET", medium = BOOK_MEDIUM_STONE_TABLET },
+        { id = "elven_scroll", wireId = 7, localeKey = "PARCHMENT_MEDIUM_ELVEN_SCROLL", medium = BOOK_MEDIUM_ELVEN_SCROLL },
+        { id = "animal_skin", wireId = 8, localeKey = "PARCHMENT_MEDIUM_ANIMAL_SKIN", medium = BOOK_MEDIUM_ANIMAL_SKIN },
+        { id = "metal_tablet", wireId = 9, localeKey = "PARCHMENT_MEDIUM_METAL_TABLET", medium = BOOK_MEDIUM_METAL_TABLET },
+        { id = "rubbing_paper", wireId = 10, localeKey = "PARCHMENT_MEDIUM_RUBBING_PAPER", medium = BOOK_MEDIUM_RUBBING_PAPER },
+        { id = "metal", wireId = 11, localeKey = "PARCHMENT_MEDIUM_METAL", medium = BOOK_MEDIUM_METAL },
     },
     SAVED_VARS = {
         NAME = "RPQuest_SavedVariables",

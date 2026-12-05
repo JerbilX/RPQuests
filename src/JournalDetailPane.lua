@@ -4,6 +4,7 @@
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0015-separacion-ciclo-de-vida-y-estado-de-resolucion.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
+-- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -267,6 +268,16 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
     end)
     tab.btnRejectOffered:SetAnchor(TOPLEFT, tab.btnAcceptOffered, TOPRIGHT, 12, 0)
     tab.btnRejectOffered:SetHidden(true)
+
+    tab.btnReadParchment = CreateStyledButton(panelName .. "_BtnReadParchment", contentParent, 160, 32, Addon.Locale:Get("BTN_READ_PARCHMENT"), function()
+        if not tab.selectedQuestId then return end
+        local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
+        if q and Addon.Announcements and Addon.Announcements.ShowQuestParchment then
+            Addon.Announcements:ShowQuestParchment(q, { autoOpen = false })
+        end
+    end)
+    tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
+    tab.btnReadParchment:SetHidden(true)
 end
 
 local function ResolveShowOnMapTarget(tab, detailMode, editorMode)
@@ -866,12 +877,14 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
     local needsMigration = isPrepared and (selectedQuest.needsMigration == true)
     local isTutorial = (selectedQuest.isTutorial == true)
     local canCopy = (isPrepared and not needsMigration) or isTutorial
+    local canReadParchment = (not needsMigration) and (selectedQuest.parchmentEnabled == true)
     if tab.btnAcceptOffered then tab.btnAcceptOffered:SetHidden(not isOffered) end
     if tab.btnRejectOffered then tab.btnRejectOffered:SetHidden((not isOffered) or isTutorial) end
     if tab.btnSendDirect then tab.btnSendDirect:SetHidden((not isPrepared) or needsMigration) end
     if tab.btnCopy then tab.btnCopy:SetHidden(not canCopy) end
     if tab.btnMigrate then tab.btnMigrate:SetHidden(not needsMigration) end
     if tab.btnShareCoop then tab.btnShareCoop:SetHidden(true) end
+    if tab.btnReadParchment then tab.btnReadParchment:SetHidden(not canReadParchment) end
 
     if isOffered then
         tab.btnActivate:SetHidden(true)
@@ -881,6 +894,14 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
         if tab.btnCopy and canCopy then
             tab.btnCopy:ClearAnchors()
             tab.btnCopy:SetAnchor(TOPLEFT, tab.btnAcceptOffered, BOTTOMLEFT, 0, 10)
+        end
+        if tab.btnReadParchment and canReadParchment then
+            tab.btnReadParchment:ClearAnchors()
+            if tab.btnCopy and canCopy then
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnCopy, TOPRIGHT, 12, 0)
+            else
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnAcceptOffered, BOTTOMLEFT, 0, 10)
+            end
         end
     elseif needsMigration then
         tab.btnActivate:SetHidden(true)
@@ -899,6 +920,14 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
         if tab.btnCopy then
             tab.btnCopy:ClearAnchors()
             tab.btnCopy:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
+        end
+        if tab.btnReadParchment and canReadParchment then
+            tab.btnReadParchment:ClearAnchors()
+            if tab.btnCopy and canCopy then
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnCopy, TOPRIGHT, 12, 0)
+            else
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
+            end
         end
     else
         local showCompletion = selectedQuest.completed and true or false
@@ -935,6 +964,26 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
                 tab.btnCopy:SetAnchor(TOPLEFT, anchorControl, BOTTOMLEFT, offsetX, offsetY)
             else
                 tab.btnCopy:SetAnchor(TOPLEFT, tab.btnActivate, BOTTOMLEFT, 0, 10)
+            end
+        end
+        if tab.btnReadParchment and canReadParchment then
+            tab.btnReadParchment:ClearAnchors()
+            if showCompletion or showFailed then
+                if showReset then
+                    tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnReset, TOPRIGHT, 12, 0)
+                elseif tab.btnCopy and canCopy then
+                    tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnCopy, TOPRIGHT, 12, 0)
+                else
+                    tab.btnReadParchment:SetAnchor(TOPLEFT, anchorControl, BOTTOMLEFT, offsetX, offsetY)
+                end
+            elseif tab.btnCopy and canCopy then
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnCopy, TOPRIGHT, 12, 0)
+            elseif showReset then
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnReset, TOPRIGHT, 12, 0)
+            elseif canShareCoop and canManualComplete then
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnShareCoop, TOPRIGHT, 12, 0)
+            else
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnActivate, BOTTOMLEFT, 0, 10)
             end
         end
     end

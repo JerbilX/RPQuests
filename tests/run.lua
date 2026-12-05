@@ -124,6 +124,32 @@ SOUNDS.DEFAULT_CLICK = "Default_Click"
 SOUNDS.EDIT_CLICK = "Edit_Click"
 ESO_Dialogs = ESO_Dialogs or {}
 ZO_Dialogs_ShowDialog = ZO_Dialogs_ShowDialog or function() end
+ZO_Dialogs_IsShowingDialog = ZO_Dialogs_IsShowingDialog or function()
+    return mockState.showingDialog == true
+end
+BOOK_MEDIUM_NONE = BOOK_MEDIUM_NONE or 0
+BOOK_MEDIUM_ANIMAL_SKIN = BOOK_MEDIUM_ANIMAL_SKIN or 1
+BOOK_MEDIUM_BLOODY_YELLOWED_PAPER = BOOK_MEDIUM_BLOODY_YELLOWED_PAPER or 2
+BOOK_MEDIUM_ELVEN_SCROLL = BOOK_MEDIUM_ELVEN_SCROLL or 3
+BOOK_MEDIUM_LETTER = BOOK_MEDIUM_LETTER or 4
+BOOK_MEDIUM_METAL = BOOK_MEDIUM_METAL or 5
+BOOK_MEDIUM_METAL_TABLET = BOOK_MEDIUM_METAL_TABLET or 6
+BOOK_MEDIUM_NOTE = BOOK_MEDIUM_NOTE or 7
+BOOK_MEDIUM_RUBBING_PAPER = BOOK_MEDIUM_RUBBING_PAPER or 8
+BOOK_MEDIUM_SCROLL = BOOK_MEDIUM_SCROLL or 9
+BOOK_MEDIUM_STONE_TABLET = BOOK_MEDIUM_STONE_TABLET or 10
+BOOK_MEDIUM_YELLOWED_PAPER = BOOK_MEDIUM_YELLOWED_PAPER or 11
+LORE_READER = LORE_READER or {
+    Show = function(_self, title, body, medium, showTitle)
+        mockState.loreReaderCalls = mockState.loreReaderCalls or {}
+        table.insert(mockState.loreReaderCalls, {
+            title = title,
+            body = body,
+            medium = medium,
+            showTitle = showTitle,
+        })
+    end,
+}
 KEYBIND_STRIP = KEYBIND_STRIP or {
     UpdateKeybindButtonGroup = function() end,
     AddKeybindButtonGroup = function() end,
@@ -324,6 +350,10 @@ end
 IsUnitInCombat = function(tag)
     if tag == "player" then return mockState.playerInCombat == true end
     return false
+end
+
+IsInteracting = function()
+    return mockState.isInteracting == true
 end
 
 IsUnitAttackable = function(tag)

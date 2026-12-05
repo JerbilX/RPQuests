@@ -8,6 +8,7 @@
 -- Ref: docs/adr/0016-limites-texto-y-entidades-presupuesto-correo.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
+-- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -69,6 +70,62 @@ function QuestDraftStore:GetQuestIconTexture(iconId)
     return entry and entry.texture or nil
 end
 
+function QuestDraftStore:GetParchmentMediumEntry(mediumId)
+    if type(mediumId) ~= "string" or mediumId == "" then
+        return nil
+    end
+    local catalog = Addon.Constants and Addon.Constants.PARCHMENT_MEDIUMS
+    if type(catalog) ~= "table" then
+        return nil
+    end
+    for _, entry in ipairs(catalog) do
+        if entry.id == mediumId then
+            return entry
+        end
+    end
+    return nil
+end
+
+function QuestDraftStore:NormalizeParchmentMedium(value)
+    local entry = self:GetParchmentMediumEntry(value)
+    if entry then
+        return entry.id
+    end
+    local catalog = Addon.Constants and Addon.Constants.PARCHMENT_MEDIUMS
+    return (catalog and catalog[1] and catalog[1].id) or "scroll"
+end
+
+function QuestDraftStore:GetParchmentMediumWireId(mediumId)
+    local entry = self:GetParchmentMediumEntry(mediumId)
+    if entry and entry.wireId then
+        return entry.wireId
+    end
+    local catalog = Addon.Constants and Addon.Constants.PARCHMENT_MEDIUMS
+    return (catalog and catalog[1] and catalog[1].wireId) or 1
+end
+
+function QuestDraftStore:ResolveParchmentMediumByWireId(wireId)
+    local num = tonumber(wireId)
+    local catalog = Addon.Constants and Addon.Constants.PARCHMENT_MEDIUMS
+    if num and type(catalog) == "table" then
+        for _, entry in ipairs(catalog) do
+            if entry.wireId == num then
+                return entry.id
+            end
+        end
+    end
+    return self:NormalizeParchmentMedium(nil)
+end
+
+function QuestDraftStore:GetParchmentMediumConstant(mediumId)
+    local entry = self:GetParchmentMediumEntry(mediumId)
+    if entry and entry.medium ~= nil then
+        return entry.medium
+    end
+    local catalog = Addon.Constants and Addon.Constants.PARCHMENT_MEDIUMS
+    return (catalog and catalog[1] and catalog[1].medium) or BOOK_MEDIUM_SCROLL
+end
+
 function QuestDraftStore:CreateDefaultDraft()
     return {
         editingQuestId = nil,
@@ -98,6 +155,8 @@ function QuestDraftStore:CreateDefaultDraft()
         areaRadius = Addon.Constants.AREA_RADIUS.MEDIUM,
         recommendHideMapAreas = true,
         allowCoop = false,
+        parchmentEnabled = false,
+        parchmentMedium = "scroll",
         stealthMode = Addon.Constants.STEALTH_MODE.DISABLED,
     }
 end
@@ -111,6 +170,8 @@ function QuestDraftStore:EnsureDraft(draft)
     draft.dialogues = draft.dialogues or {}
     draft.sequentialDiscoveries = (draft.sequentialDiscoveries == true)
     draft.allowCoop = (draft.allowCoop == true)
+    draft.parchmentEnabled = (draft.parchmentEnabled == true)
+    draft.parchmentMedium = self:NormalizeParchmentMedium(draft.parchmentMedium)
     for _, d in ipairs(draft.discoveries) do
         if type(d) == "table" then
             d.required = (d.required == true)
@@ -572,6 +633,8 @@ function QuestDraftStore:LoadQuestIntoDraft(repo, questId)
         areaRadius = (quest.targets and quest.targets[1] and quest.targets[1].areaRadius) or quest.areaRadius or Addon.Constants.AREA_RADIUS.MEDIUM,
         recommendHideMapAreas = (quest.recommendHideMapAreas ~= nil) and (quest.recommendHideMapAreas == true) or (quest.hideMapArea == true),
         allowCoop = (quest.allowCoop == true),
+        parchmentEnabled = (quest.parchmentEnabled == true),
+        parchmentMedium = self:NormalizeParchmentMedium(quest.parchmentMedium),
         stealthMode = self:NormalizeStealthMode(quest.stealthMode, quest.requireUndetected),
         icon = self:NormalizeQuestIcon(quest.icon),
     }
@@ -604,6 +667,12 @@ function QuestDraftStore:UpdateDraftFields(repo, fields, silent)
     end
     if fields.allowCoop ~= nil then
         draft.allowCoop = (fields.allowCoop == true)
+    end
+    if fields.parchmentEnabled ~= nil then
+        draft.parchmentEnabled = (fields.parchmentEnabled == true)
+    end
+    if fields.parchmentMedium ~= nil then
+        draft.parchmentMedium = self:NormalizeParchmentMedium(fields.parchmentMedium)
     end
     if fields.discoveryRadius ~= nil then
         local newDiscRadius = tonumber(fields.discoveryRadius)
@@ -886,6 +955,8 @@ local function ApplyDraftFieldsToQuest(store, repo, existing, draft, fields)
     existing.hideMapArea = nil
     existing.recommendHideMapAreas = (draft.recommendHideMapAreas ~= false)
     existing.allowCoop = (draft.allowCoop == true)
+    existing.parchmentEnabled = (draft.parchmentEnabled == true)
+    existing.parchmentMedium = store:NormalizeParchmentMedium(draft.parchmentMedium)
     local stealthMode = store:NormalizeStealthMode(draft.stealthMode)
     existing.stealthMode = stealthMode
     existing.icon = store:NormalizeQuestIcon(draft.icon)
@@ -982,6 +1053,8 @@ local function CreateQuestFromDraft(store, repo, targetId, draft, fields)
         worldZ = draft.worldZ,
         recommendHideMapAreas = (draft.recommendHideMapAreas ~= false),
         allowCoop = (draft.allowCoop == true),
+        parchmentEnabled = (draft.parchmentEnabled == true),
+        parchmentMedium = store:NormalizeParchmentMedium(draft.parchmentMedium),
         stealthMode = store:NormalizeStealthMode(draft.stealthMode),
         icon = store:NormalizeQuestIcon(draft.icon),
     }

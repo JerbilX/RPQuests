@@ -240,6 +240,12 @@ function MailInbox:UpsertReceivedEntry(entry)
             self._notifiedMailIds[entry.idKey] = true
             local imported, _, _, isDuplicate = self:IngestReceivedMail(entry.idKey)
             if imported and not isDuplicate then
+                if Addon.QuestRepository and Addon.QuestRepository:GetSetting("autoOpenJournalOnReceive")
+                    and not IsUnitInCombat("player")
+                    and Addon.JournalTab then
+                    Addon.JournalTab:OpenTab()
+                    Addon.JournalTab:SelectQuest(imported.id)
+                end
                 if Addon.Announcements then
                     if Addon.QuestRepository:GetSetting("autoAcceptMail") then
                         Addon.QuestRepository:NotifyListeners("QUEST_ACCEPTED", imported)
@@ -257,12 +263,6 @@ function MailInbox:UpsertReceivedEntry(entry)
                             Addon.Announcements:ShowAlert(Addon.Locale:Get("ALERT_MAIL_QUEST_OFFERED", imported.title or entry.title or "", who), false)
                         end
                     end
-                end
-                if Addon.QuestRepository and Addon.QuestRepository:GetSetting("autoOpenJournalOnReceive")
-                    and not IsUnitInCombat("player")
-                    and Addon.JournalTab then
-                    Addon.JournalTab:OpenTab()
-                    Addon.JournalTab:SelectQuest(imported.id)
                 end
             end
         end

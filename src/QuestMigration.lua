@@ -4,6 +4,7 @@
 -- Ref: docs/adr/0015-separacion-ciclo-de-vida-y-estado-de-resolucion.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
+-- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -210,6 +211,20 @@ QuestMigration.SCHEMA_MIGRATORS[6] = function(quest)
     end
     quest.allowCoop = (quest.allowCoop == true)
     quest.isCoopCopy = (quest.isCoopCopy == true)
+    return true
+end
+
+QuestMigration.SCHEMA_MIGRATORS[7] = function(quest)
+    if type(quest) ~= "table" then
+        return true
+    end
+    quest.parchmentEnabled = (quest.parchmentEnabled == true)
+    local store = Addon.QuestDraftStore
+    if store and store.NormalizeParchmentMedium then
+        quest.parchmentMedium = store:NormalizeParchmentMedium(quest.parchmentMedium)
+    elseif type(quest.parchmentMedium) ~= "string" or quest.parchmentMedium == "" then
+        quest.parchmentMedium = "scroll"
+    end
     return true
 end
 

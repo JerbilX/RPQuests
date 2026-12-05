@@ -3384,4 +3384,98 @@ return function(T)
         end
     end)
 
+    RunTest("Issue #401: Parchment editor controls, JournalDetailPane button, and LORE_READER auto-open guards", function()
+        mockState.language = "en"
+        mockState.playerInCombat = false
+        mockState.isInteracting = false
+        mockState.showingDialog = false
+        mockState.loreReaderCalls = {}
+        RPQuest.Locale:Initialize()
+
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        repo:Initialize({
+            nextId = 3,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Sealed Contract",
+                    description = "Eliminate the target silently.",
+                    role = roles.RECEIVED,
+                    status = statuses.OFFERED,
+                    parchmentEnabled = true,
+                    parchmentMedium = "letter",
+                    targets = { { name = "Target", requiredCount = 1, currentCount = 0 } },
+                },
+                {
+                    id = 2,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Plain Contract",
+                    description = "Normal journal quest.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    parchmentEnabled = false,
+                    parchmentMedium = "scroll",
+                    targets = { { name = "Guard", requiredCount = 1, currentCount = 0 } },
+                },
+            },
+        })
+
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        -- 1. Editor controls update draft
+        tab:OpenCreateEditor()
+        AssertTrue(tab.chkParchmentEnabled ~= nil, "chkParchmentEnabled created in editor")
+        AssertTrue(tab.parchmentMediumComboBox ~= nil, "parchmentMediumComboBox created in editor")
+        ZO_CheckButton_SetCheckState(tab.chkParchmentEnabled, true)
+        tab.chkParchmentEnabled.toggleFunction(tab.chkParchmentEnabled, true)
+        AssertEqual(repo:GetDraft().parchmentEnabled, true, "Editor checkbox enables parchment on draft")
+
+        -- 2. JournalDetailPane button visibility and manual click
+        tab:SelectQuest(2)
+        AssertEqual(tab.btnReadParchment:IsHidden(), true, "btnReadParchment hidden when parchmentEnabled=false")
+
+        tab:SelectQuest(1)
+        AssertEqual(tab.btnReadParchment:IsHidden(), false, "btnReadParchment visible when parchmentEnabled=true")
+        tab.btnReadParchment:GetHandler("OnClicked")()
+        AssertEqual(#mockState.loreReaderCalls, 1, "Manual click opens LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Sealed Contract", "LORE_READER receives quest title")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Eliminate the target silently.", "LORE_READER receives quest description")
+        AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_LETTER, "LORE_READER receives mapped BOOK_MEDIUM_LETTER")
+        AssertEqual(mockState.loreReaderCalls[1].showTitle, true, "LORE_READER showTitle=true")
+
+        -- 3. Auto-open on accept/receive skips when in combat, interacting, or modal dialog open
+        mockState.loreReaderCalls = {}
+        mockState.playerInCombat = true
+        RPQuest.Announcements:AnnounceQuestAccepted(repo:GetQuestById(1))
+        AssertEqual(#mockState.loreReaderCalls, 0, "Auto-open skipped when player is in combat")
+
+        mockState.playerInCombat = false
+        mockState.isInteracting = true
+        RPQuest.Announcements:AnnounceQuestReceived(repo:GetQuestById(1))
+        AssertEqual(#mockState.loreReaderCalls, 0, "Auto-open skipped when player is interacting")
+
+        mockState.isInteracting = false
+        mockState.showingDialog = true
+        RPQuest.Announcements:AnnounceQuestAccepted(repo:GetQuestById(1))
+        AssertEqual(#mockState.loreReaderCalls, 0, "Auto-open skipped when a modal dialog is open")
+
+        mockState.showingDialog = false
+        RPQuest.Announcements:AnnounceQuestAccepted(repo:GetQuestById(1))
+        AssertEqual(#mockState.loreReaderCalls, 1, "Auto-open triggers LORE_READER when out of combat and no modal/interaction")
+
+        -- Manual button still works even in combat
+        mockState.playerInCombat = true
+        tab.btnReadParchment:GetHandler("OnClicked")()
+        AssertEqual(#mockState.loreReaderCalls, 2, "Manual btnReadParchment still opens LORE_READER in combat")
+
+        mockState.playerInCombat = false
+        mockState.isInteracting = false
+        mockState.showingDialog = false
+    end)
+
 end
