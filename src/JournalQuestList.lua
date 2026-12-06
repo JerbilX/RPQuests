@@ -15,10 +15,8 @@ local CreateStyledButton = Addon.JournalWidgets.CreateStyledButton
 local Accordion = Addon.JournalAccordion
 local QUEST_SECTIONS = Accordion.QUEST_SECTIONS
 local SECTION_DEFINITIONS = Accordion.SECTION_DEFINITIONS
-local MAX_VISIBLE_ROWS = Accordion.MAX_VISIBLE_ROWS
 local ROW_STEP = Accordion.ROW_STEP
 local LIST_WIDTH = Accordion.LIST_WIDTH
-local LIST_VIEWPORT_HEIGHT = Accordion.LIST_VIEWPORT_HEIGHT
 
 function JournalQuestList:IsValidSectionKey(sectionKey)
     if not sectionKey then return false end
@@ -190,12 +188,9 @@ end
 
 function JournalQuestList:BuildLeftColumn(tab, panel)
     local leftCol = WINDOW_MANAGER:CreateControl(PANEL_NAME .. "_LeftCol", panel, CT_CONTROL)
-    leftCol:SetDimensions(335, 620)
+    leftCol:SetDimensions(340, 620)
     leftCol:SetAnchor(TOPLEFT, panel, TOPLEFT, 5, 7)
-    leftCol:SetMouseEnabled(true)
-    leftCol:SetHandler("OnMouseWheel", function(_, delta)
-        tab:ScrollQuestList(-delta)
-    end)
+    leftCol:SetAnchor(BOTTOMLEFT, panel, BOTTOMLEFT, 5, -25)
     tab.leftCol = leftCol
 
     tab.newBtn = CreateStyledButton(
@@ -229,38 +224,18 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
 
     tab.rowBindings = {}
 
-    local listViewport = WINDOW_MANAGER:CreateControl(PANEL_NAME .. "_ListViewport", leftCol, CT_SCROLL)
-    listViewport:SetDimensions(LIST_WIDTH + 5, LIST_VIEWPORT_HEIGHT)
-    listViewport:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 0, 42)
-    listViewport:SetHidden(true)
-    tab.listViewport = listViewport
+    local listScroll = WINDOW_MANAGER:CreateControlFromVirtual(PANEL_NAME .. "_ListScroll", leftCol, "ZO_ScrollContainer")
+    listScroll:SetDimensions(340, 560)
+    listScroll:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 0, 42)
+    listScroll:SetAnchor(BOTTOMRIGHT, leftCol, BOTTOMRIGHT, 0, -44)
+    listScroll:SetHidden(true)
+    tab.listScroll = listScroll
 
-    local listScrollChild = WINDOW_MANAGER:CreateControl(PANEL_NAME .. "_ListScrollChild", listViewport, CT_CONTROL)
+    local listScrollChild = (listScroll.GetNamedChild and listScroll:GetNamedChild("ScrollChild")) or listScroll
     listScrollChild:SetDimensions(LIST_WIDTH, 1)
-    listScrollChild:SetAnchor(TOPLEFT, listViewport, TOPLEFT, 0, 0)
     tab.listScrollChild = listScrollChild
 
     Accordion:CreateSections(tab, listScrollChild)
-
-    tab.btnListPrev = CreateStyledButton(PANEL_NAME .. "_ListPrevBtn", leftCol, 60, 26, "<", function()
-        tab:ScrollQuestList(-1)
-    end)
-    tab.btnListPrev:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 0, 554)
-    tab.btnListPrev:SetHidden(true)
-
-    local scrollInfoLabel = WINDOW_MANAGER:CreateControl(PANEL_NAME .. "_ListScrollInfo", leftCol, CT_LABEL)
-    scrollInfoLabel:SetDimensions(180, 26)
-    scrollInfoLabel:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 66, 558)
-    if scrollInfoLabel.SetFont then scrollInfoLabel:SetFont("ZoFontGame") end
-    if scrollInfoLabel.SetColor then scrollInfoLabel:SetColor(0.82, 0.82, 0.82, 1) end
-    scrollInfoLabel:SetHidden(true)
-    tab.scrollInfoLabel = scrollInfoLabel
-
-    tab.btnListNext = CreateStyledButton(PANEL_NAME .. "_ListNextBtn", leftCol, 60, 26, ">", function()
-        tab:ScrollQuestList(1)
-    end)
-    tab.btnListNext:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 250, 554)
-    tab.btnListNext:SetHidden(true)
 
     local chkAutoOpen = Addon.JournalWidgets.CreateCheckButton(
         PANEL_NAME .. "_ChkAutoOpenOnReceive",
@@ -272,10 +247,10 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
             end
         end
     )
-    chkAutoOpen:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 4, 590)
+    chkAutoOpen:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -10)
     local chkLabel = chkAutoOpen.GetNamedChild and chkAutoOpen:GetNamedChild("Label")
     if chkLabel and chkLabel.SetWidth then
-        chkLabel:SetWidth(295)
+        chkLabel:SetWidth(300)
     end
     ZO_CheckButton_SetCheckState(
         chkAutoOpen,
@@ -286,17 +261,6 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     EnsureShareWorldProfileDialog()
 end
 
-function JournalQuestList:ScrollQuestList(tab, step)
-    local delta = tonumber(step) or 0
-    if delta == 0 then return end
-    local prevOffset = tab.listOffset or 0
-    local maxOffset = tab._maxListOffset or 0
-    local nextOffset = math.min(math.max(0, prevOffset + delta), maxOffset)
-    if nextOffset == prevOffset then return end
-    tab.listOffset = nextOffset
-    tab:RefreshQuestList()
-end
-
 function JournalQuestList:ToggleSection(tab, sectionKey)
     if not sectionKey or not tab.collapsedSections then return end
     if tab.collapsedSections[sectionKey] == false then
@@ -304,7 +268,6 @@ function JournalQuestList:ToggleSection(tab, sectionKey)
     end
     tab._userToggledSection = sectionKey
     self:ExpandOnlySection(tab, sectionKey)
-    tab.listOffset = 0
     tab:RefreshQuestList()
 end
 
@@ -315,8 +278,8 @@ function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
     activeQuest = activeQuest or Addon.QuestRepository:GetActiveQuest()
     tab.rowBindings = {}
 
-    if tab.listViewport then
-        tab.listViewport:SetHidden(false)
+    if tab.listScroll then
+        tab.listScroll:SetHidden(false)
     end
 
     local buckets = self:PartitionQuestsBySection(allQuests)
@@ -433,30 +396,6 @@ function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
         end
     end
 
-    local maxOffset = math.max(0, #displayRows - MAX_VISIBLE_ROWS)
-    tab._maxListOffset = maxOffset
-    tab.listOffset = math.min(math.max(0, tab.listOffset or 0), maxOffset)
-
-    for i = 1, MAX_VISIBLE_ROWS do
-        local rowData = displayRows[tab.listOffset + i]
-        if rowData then
-            tab.rowBindings[i] = rowData
-        end
-    end
-
+    tab.rowBindings = displayRows
     tab:UpdateAccordionLayout()
-
-    local needsScroll = (#displayRows > MAX_VISIBLE_ROWS)
-    if tab.btnListPrev then tab.btnListPrev:SetHidden(not needsScroll) end
-    if tab.btnListNext then tab.btnListNext:SetHidden(not needsScroll) end
-    if tab.scrollInfoLabel then
-        if needsScroll then
-            local firstRow = tab.listOffset + 1
-            local lastRow = math.min(#displayRows, tab.listOffset + MAX_VISIBLE_ROWS)
-            tab.scrollInfoLabel:SetText(string.format("%d-%d / %d", firstRow, lastRow, #displayRows))
-            tab.scrollInfoLabel:SetHidden(false)
-        else
-            tab.scrollInfoLabel:SetHidden(true)
-        end
-    end
 end

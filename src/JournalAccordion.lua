@@ -10,11 +10,9 @@ Addon.JournalAccordion = {}
 local JournalAccordion = Addon.JournalAccordion
 
 local PANEL_NAME = Addon.JournalWidgets.PANEL_NAME
-local MAX_VISIBLE_ROWS = 15
 local ROW_HEIGHT = 28
 local ROW_STEP = 30
 local LIST_WIDTH = 320
-local LIST_VIEWPORT_HEIGHT = 506
 local QUEST_SECTIONS = { "missions", "pending", "preparing", "sent", "completed" }
 
 local SECTION_DEFINITIONS = {
@@ -32,11 +30,9 @@ local SENT_RESOLUTION_LOCALE_KEYS = {
     failed = "LIST_SENT_STATUS_FAILED",
 }
 
-JournalAccordion.MAX_VISIBLE_ROWS = MAX_VISIBLE_ROWS
 JournalAccordion.ROW_HEIGHT = ROW_HEIGHT
 JournalAccordion.ROW_STEP = ROW_STEP
 JournalAccordion.LIST_WIDTH = LIST_WIDTH
-JournalAccordion.LIST_VIEWPORT_HEIGHT = LIST_VIEWPORT_HEIGHT
 JournalAccordion.QUEST_SECTIONS = QUEST_SECTIONS
 JournalAccordion.SECTION_DEFINITIONS = SECTION_DEFINITIONS
 
@@ -202,10 +198,6 @@ function JournalAccordion:UpdateAccordionLayout(tab)
         end
     end
     tab.listScrollChild:SetDimensions(LIST_WIDTH, math.max(1, y))
-    if tab.listViewport then
-        tab.listScrollChild:ClearAnchors()
-        tab.listScrollChild:SetAnchor(TOPLEFT, tab.listViewport, TOPLEFT, 0, -((tab.listOffset or 0) * ROW_STEP))
-    end
 end
 
 function JournalAccordion:SetSectionOpenPercentage(tab, sectionKey, openPercentage)
