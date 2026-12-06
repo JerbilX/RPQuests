@@ -588,6 +588,12 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
             end, true)
         end
     end
+    Addon.JournalWidgets.SetComboBoxEnabled(
+        tab.dlgParchmentMediumDropdown,
+        tab.dlgParchmentMediumComboBox,
+        tab.lblDlgParchmentMedium,
+        dlgParchEnabled
+    )
     if tab.lblInputClue then
         tab.lblInputClue:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_OPTION_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_INPUT_CLUE"))
     end
@@ -640,8 +646,9 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     if tab.chkAllowCoop then
         ZO_CheckButton_SetCheckState(tab.chkAllowCoop, draft.allowCoop == true)
     end
+    local questParchEnabled = (draft.parchmentEnabled == true)
     if tab.chkParchmentEnabled then
-        ZO_CheckButton_SetCheckState(tab.chkParchmentEnabled, draft.parchmentEnabled == true)
+        ZO_CheckButton_SetCheckState(tab.chkParchmentEnabled, questParchEnabled)
     end
     if tab.parchmentMediumComboBox then
         local targetMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(draft.parchmentMedium)
@@ -652,6 +659,12 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
             end, true)
         end
     end
+    Addon.JournalWidgets.SetComboBoxEnabled(
+        tab.parchmentMediumDropdown,
+        tab.parchmentMediumComboBox,
+        tab.lblParchmentMedium,
+        questParchEnabled
+    )
 end
 
 function EditorPane.RefreshWorldProfileStatus(tab, draft)
