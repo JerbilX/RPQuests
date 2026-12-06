@@ -178,6 +178,20 @@ function Widgets.SetEditBoxEnabled(bg, edit, enabled)
     end
 end
 
+function Widgets.SetComboBoxEnabled(dropdown, comboBox, label, enabled)
+    local isEnabled = (enabled ~= false)
+    if comboBox and comboBox.SetEnabled then
+        comboBox:SetEnabled(isEnabled)
+    end
+    if dropdown then
+        if dropdown.SetMouseEnabled then dropdown:SetMouseEnabled(isEnabled) end
+        if dropdown.SetAlpha then dropdown:SetAlpha(isEnabled and 1 or 0.45) end
+    end
+    if label and label.SetAlpha then
+        label:SetAlpha(isEnabled and 1 or 0.45)
+    end
+end
+
 local function IsControlOrAncestorHidden(ctrl)
     local current = ctrl
     while current do

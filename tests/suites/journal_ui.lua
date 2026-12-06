@@ -3577,4 +3577,67 @@ return function(T)
         AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_STONE_TABLET, "Re-read opens correct medium")
     end)
 
+    RunTest("Issue #406: Editor parchment dropdowns disabled when toggle is off or no dialogue selected", function()
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:OpenCreateEditor()
+
+        -- 1. Mission Settings: disabled when chkParchmentEnabled is unchecked
+        AssertEqual(tab.parchmentMediumComboBox:IsEnabled(), false, "parchmentMediumComboBox disabled initially")
+        AssertEqual(tab.parchmentMediumDropdown:IsMouseEnabled(), false, "parchmentMediumDropdown mouse disabled initially")
+        AssertTrue(tab.parchmentMediumDropdown:GetAlpha() < 1, "parchmentMediumDropdown dimmed when disabled")
+        AssertTrue(tab.lblParchmentMedium:GetAlpha() < 1, "lblParchmentMedium dimmed when disabled")
+
+        -- 2. Enable, select "letter", disable, re-enable and verify selection preserved
+        ZO_CheckButton_OnClicked(tab.chkParchmentEnabled)
+        AssertEqual(tab.parchmentMediumComboBox:IsEnabled(), true, "parchmentMediumComboBox enabled when checked")
+        AssertEqual(tab.parchmentMediumDropdown:IsMouseEnabled(), true, "parchmentMediumDropdown mouse enabled when checked")
+        AssertEqual(tab.parchmentMediumDropdown:GetAlpha(), 1, "parchmentMediumDropdown opaque when enabled")
+        AssertEqual(tab.lblParchmentMedium:GetAlpha(), 1, "lblParchmentMedium opaque when enabled")
+
+        tab.parchmentMediumComboBox:SetSelectedItemByEval(function(item) return item.parchmentMedium == "letter" end)
+        AssertEqual(repo:GetDraft().parchmentMedium, "letter", "Draft records selected parchmentMedium")
+
+        ZO_CheckButton_OnClicked(tab.chkParchmentEnabled)
+        AssertEqual(tab.parchmentMediumComboBox:IsEnabled(), false, "parchmentMediumComboBox disabled when unchecked")
+        AssertEqual(tab.parchmentMediumDropdown:IsMouseEnabled(), false, "parchmentMediumDropdown mouse disabled when unchecked")
+        AssertTrue(tab.lblParchmentMedium:GetAlpha() < 1, "lblParchmentMedium dimmed when unchecked")
+
+        ZO_CheckButton_OnClicked(tab.chkParchmentEnabled)
+        AssertEqual(tab.parchmentMediumComboBox:IsEnabled(), true, "parchmentMediumComboBox re-enabled")
+        AssertEqual(tab.parchmentMediumComboBox:GetSelectedItemData().parchmentMedium, "letter", "Previous parchmentMedium preserved")
+
+        -- 3. Dialogues: disabled when no dialogue selected
+        AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), false, "dlgParchmentMediumComboBox disabled without dialogue")
+        AssertEqual(tab.dlgParchmentMediumDropdown:IsMouseEnabled(), false, "dlgParchmentMediumDropdown mouse disabled without dialogue")
+        AssertTrue(tab.dlgParchmentMediumDropdown:GetAlpha() < 1, "dlgParchmentMediumDropdown dimmed without dialogue")
+        AssertTrue(tab.lblDlgParchmentMedium:GetAlpha() < 1, "lblDlgParchmentMedium dimmed without dialogue")
+
+        -- 4. Add dialogue: disabled while unchecked, enabled when checked, preserves selection across toggle
+        repo:AddDraftDialogue("Archivist", 381, "Read this.", "Ask")
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+        AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), false, "dlgParchmentMediumComboBox disabled when dialogue toggle off")
+
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), true, "dlgParchmentMediumComboBox enabled when dialogue toggle on")
+        AssertEqual(tab.dlgParchmentMediumDropdown:IsMouseEnabled(), true, "dlgParchmentMediumDropdown mouse enabled when dialogue toggle on")
+        AssertEqual(tab.dlgParchmentMediumDropdown:GetAlpha(), 1, "dlgParchmentMediumDropdown opaque when enabled")
+        AssertEqual(tab.lblDlgParchmentMedium:GetAlpha(), 1, "lblDlgParchmentMedium opaque when enabled")
+
+        tab.dlgParchmentMediumComboBox:SetSelectedItemByEval(function(item) return item.parchmentMedium == "stone_tablet" end)
+        AssertEqual(repo:GetDraft().dialogues[1].parchmentMedium, "stone_tablet", "Dialogue records selected parchmentMedium")
+
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), false, "dlgParchmentMediumComboBox disabled when dialogue toggle unchecked")
+        AssertTrue(tab.lblDlgParchmentMedium:GetAlpha() < 1, "lblDlgParchmentMedium dimmed when dialogue toggle unchecked")
+
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), true, "dlgParchmentMediumComboBox re-enabled")
+        AssertEqual(tab.dlgParchmentMediumComboBox:GetSelectedItemData().parchmentMedium, "stone_tablet", "Dialogue parchmentMedium preserved")
+    end)
+
 end
