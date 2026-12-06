@@ -10,6 +10,7 @@ RPQuest.Locales["es"] = {
     SI_KEYBINDINGS_CATEGORY_RPQUEST = "RPQuest - Misiones Personalizadas",
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Seleccionar Objetivo bajo Retícula (NPC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Abrir / Cerrar Pestaña de Misiones Custom",
+    SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Abrir / Ciclar Pergaminos de Misión",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",

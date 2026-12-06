@@ -110,6 +110,156 @@ function Announcements:ShowDialogueParchment(quest, dialogue, options)
     return true
 end
 
+local LORE_READER_SCENES = {
+    "loreReaderDefault",
+    "loreReaderCustomKeyboard",
+    "gamepad_loreReaderDefault",
+    "loreReaderCustomGamepad",
+}
+
+local LORE_READER_SCENE_LOOKUP = {
+    loreReaderDefault = true,
+    loreReaderCustomKeyboard = true,
+    gamepad_loreReaderDefault = true,
+    loreReaderCustomGamepad = true,
+}
+
+local function isLoreReaderShowing()
+    for _, sceneName in ipairs(LORE_READER_SCENES) do
+        if SCENE_MANAGER:IsShowing(sceneName) then
+            return true
+        end
+    end
+    return false
+end
+
+local function hideLoreReader()
+    for _, sceneName in ipairs(LORE_READER_SCENES) do
+        if SCENE_MANAGER:IsShowing(sceneName) then
+            SCENE_MANAGER:Hide(sceneName)
+        end
+    end
+end
+
+Announcements._parchmentCycle = Announcements._parchmentCycle or {
+    questId = nil,
+    index = 0,
+    openedFromJournal = false,
+}
+
+function Announcements:ResetParchmentCycle()
+    self._parchmentCycle.questId = nil
+    self._parchmentCycle.index = 0
+    self._parchmentCycle.openedFromJournal = false
+end
+
+local function ensureLoreReaderSceneHook(self)
+    if self._loreReaderHooked then
+        return
+    end
+    self._loreReaderHooked = true
+    SCENE_MANAGER:RegisterCallback("SceneStateChange", function(scene, _oldState, newState)
+        if newState ~= SCENE_HIDDEN or not scene then
+            return
+        end
+        local sceneName = scene.GetName and scene:GetName() or nil
+        if sceneName and LORE_READER_SCENE_LOOKUP[sceneName] and not isLoreReaderShowing() then
+            self:ResetParchmentCycle()
+        end
+    end)
+end
+
+local function resolveCycleTargetQuest(self, isOpen)
+    local repo = Addon.QuestRepository
+    if not repo then
+        return nil, false
+    end
+
+    local selectedId = Addon.JournalTab and Addon.JournalTab.selectedQuestId
+    if SCENE_MANAGER:IsShowing("questJournal") and selectedId then
+        local selected = repo:GetQuestById(selectedId)
+        if selected then
+            return selected, true
+        end
+    end
+
+    if isOpen and self._parchmentCycle.openedFromJournal and self._parchmentCycle.questId ~= nil then
+        local cycleQuest = repo:GetQuestById(self._parchmentCycle.questId)
+        if cycleQuest then
+            return cycleQuest, true
+        end
+    end
+
+    local activeQuest = repo:GetActiveQuest()
+    if activeQuest then
+        return activeQuest, false
+    end
+
+    if selectedId then
+        local selected = repo:GetQuestById(selectedId)
+        if selected then
+            return selected, false
+        end
+    end
+
+    return nil, false
+end
+
+function Announcements:GetAvailableParchments(quest)
+    local items = {}
+    if type(quest) ~= "table" then
+        return items
+    end
+    if quest.parchmentEnabled == true then
+        table.insert(items, { kind = "quest", quest = quest })
+    end
+    if type(quest.dialogues) == "table" then
+        for _, dlg in ipairs(quest.dialogues) do
+            if type(dlg) == "table" and dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true then
+                table.insert(items, { kind = "dialogue", quest = quest, dialogue = dlg })
+            end
+        end
+    end
+    return items
+end
+
+function Announcements:CycleQuestParchments()
+    ensureLoreReaderSceneHook(self)
+
+    local loreOpen = isLoreReaderShowing()
+    if not loreOpen then
+        self:ResetParchmentCycle()
+    end
+
+    local quest, openedFromJournal = resolveCycleTargetQuest(self, loreOpen)
+    local parchments = self:GetAvailableParchments(quest)
+    if #parchments == 0 then
+        self:ResetParchmentCycle()
+        return false
+    end
+
+    local cycle = self._parchmentCycle
+    if not loreOpen or cycle.index == 0 or cycle.questId ~= quest.id then
+        cycle.questId = quest.id
+        cycle.index = 1
+        cycle.openedFromJournal = openedFromJournal
+    else
+        local nextIndex = cycle.index + 1
+        if nextIndex > #parchments then
+            hideLoreReader()
+            self:ResetParchmentCycle()
+            return true
+        end
+        cycle.index = nextIndex
+    end
+
+    local entry = parchments[cycle.index]
+    if entry.kind == "quest" then
+        return self:ShowQuestParchment(entry.quest, { autoOpen = false })
+    end
+    return self:ShowDialogueParchment(entry.quest, entry.dialogue, { autoOpen = false })
+end
+
 function Announcements:AnnounceQuestAccepted(quest)
     if not quest then return end
 

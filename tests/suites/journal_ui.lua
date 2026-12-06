@@ -3640,4 +3640,167 @@ return function(T)
         AssertEqual(tab.dlgParchmentMediumComboBox:GetSelectedItemData().parchmentMedium, "stone_tablet", "Dialogue parchmentMedium preserved")
     end)
 
+    RunTest("Issue #407: RPQuest:OnCycleParchmentsKeybind cycles quest and unlocked dialogue parchments and resets cleanly", function()
+        mockState.language = "en"
+        mockState.loreReaderCalls = {}
+        SCENE_MANAGER:Hide("loreReaderDefault")
+        SCENE_MANAGER:Hide("loreReaderCustomKeyboard")
+        SCENE_MANAGER:Hide("questJournal")
+        RPQuest.Locale:Initialize("en")
+        RPQuest.Announcements:ResetParchmentCycle()
+
+        AssertTrue(type(_G["SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS"]) == "string" and _G["SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS"] ~= "", "Binding string registered")
+
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        local resolutions = RPQuest.Constants.QUEST_RESOLUTION
+        local tab = RPQuest.JournalTab
+        local schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION
+        repo:Initialize({
+            nextId = 4,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = schemaVersion,
+                    title = "Empty Parchments",
+                    description = "No main parchment.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    resolution = resolutions.ACCEPTED,
+                    parchmentEnabled = false,
+                    targets = { { name = "Target", requiredCount = 1, currentCount = 0 } },
+                    dialogues = {
+                        {
+                            npcName = "Scout",
+                            zoneId = 381,
+                            npcText = "Locked note",
+                            playerOption = "Read",
+                            parchmentEnabled = true,
+                            parchmentUnlocked = false,
+                            parchmentTitle = "Locked Note",
+                            parchmentBody = "Should not show",
+                            parchmentMedium = "note",
+                        },
+                    },
+                },
+                {
+                    id = 2,
+                    schemaVersion = schemaVersion,
+                    title = "Main Scroll",
+                    description = "Main quest narrative.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    resolution = resolutions.ACCEPTED,
+                    parchmentEnabled = true,
+                    parchmentMedium = "letter",
+                    targets = { { name = "Target", requiredCount = 1, currentCount = 0 } },
+                    dialogues = {
+                        {
+                            npcName = "Informant",
+                            zoneId = 381,
+                            npcText = "First clue",
+                            playerOption = "Take note",
+                            parchmentEnabled = true,
+                            parchmentUnlocked = true,
+                            parchmentTitle = "First Note",
+                            parchmentBody = "Clue 1",
+                            parchmentMedium = "note",
+                        },
+                        {
+                            npcName = "Hidden Contact",
+                            zoneId = 381,
+                            npcText = "Locked clue",
+                            playerOption = "Ask",
+                            parchmentEnabled = true,
+                            parchmentUnlocked = false,
+                            parchmentTitle = "Locked Clue",
+                            parchmentBody = "Hidden",
+                            parchmentMedium = "scroll",
+                        },
+                        {
+                            npcName = "Commander",
+                            zoneId = 381,
+                            npcText = "Final orders",
+                            playerOption = "Read orders",
+                            parchmentEnabled = true,
+                            parchmentUnlocked = true,
+                            parchmentTitle = "Final Orders",
+                            parchmentBody = "Clue 2",
+                            parchmentMedium = "stone_tablet",
+                        },
+                    },
+                },
+                {
+                    id = 3,
+                    schemaVersion = schemaVersion,
+                    title = "Single Note Quest",
+                    description = "Only one parchment.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    resolution = resolutions.ACCEPTED,
+                    parchmentEnabled = true,
+                    parchmentMedium = "scroll",
+                    targets = { { name = "Target", requiredCount = 1, currentCount = 0 } },
+                },
+            },
+        })
+
+        -- 1. Quest with no available parchments (locked dialogue parchment only) -> no-op
+        AssertEqual(repo:SetActiveQuest(1), true, "SetActiveQuest(1) succeeds")
+        local okEmpty = RPQuest:OnCycleParchmentsKeybind()
+        AssertEqual(okEmpty, false, "Keybind does nothing when no parchments are available")
+        AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER not opened when no parchments available")
+
+        -- 2. Quest with main parchment + 2 unlocked + 1 locked dialogue parchment
+        AssertEqual(repo:SetActiveQuest(2), true, "SetActiveQuest(2) succeeds")
+
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Press 1 opens main parchment")
+        AssertEqual(#mockState.loreReaderCalls, 1, "Press 1 triggers LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Main Scroll", "Press 1 shows main quest parchment")
+        AssertEqual(SCENE_MANAGER:IsShowing("loreReaderDefault"), true, "LORE_READER scene showing after press 1")
+
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Press 2 opens first unlocked dialogue parchment")
+        AssertEqual(#mockState.loreReaderCalls, 2, "Press 2 triggers LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[2].title, "First Note", "Press 2 shows first unlocked dialogue parchment")
+
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Press 3 skips locked and opens second unlocked dialogue parchment")
+        AssertEqual(#mockState.loreReaderCalls, 3, "Press 3 triggers LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[3].title, "Final Orders", "Press 3 shows second unlocked dialogue parchment")
+
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Press 4 closes LORE_READER after last parchment")
+        AssertEqual(#mockState.loreReaderCalls, 3, "Press 4 does not re-open LORE_READER")
+        AssertEqual(SCENE_MANAGER:IsShowing("loreReaderDefault"), false, "LORE_READER hidden after cycle end")
+        AssertEqual(RPQuest.Announcements._parchmentCycle.index, 0, "Cycle index reset after closing")
+
+        -- 3. Manual close (ESC) mid-cycle resets index
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Re-open parchment 1")
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Advance to parchment 2")
+        AssertEqual(RPQuest.Announcements._parchmentCycle.index, 2, "Cycle index is 2 before ESC")
+        SCENE_MANAGER:Hide("loreReaderDefault")
+        AssertEqual(RPQuest.Announcements._parchmentCycle.index, 0, "Cycle index resets when LORE_READER hides (ESC)")
+
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Next press after ESC starts at parchment 1")
+        AssertEqual(mockState.loreReaderCalls[#mockState.loreReaderCalls].title, "Main Scroll", "Starts again at main parchment")
+
+        -- 4. Changing active quest mid-cycle resets to new quest's first parchment (single parchment quest)
+        AssertEqual(repo:SetActiveQuest(3), true, "SetActiveQuest(3) succeeds")
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Quest change opens new quest's parchment 1")
+        AssertEqual(mockState.loreReaderCalls[#mockState.loreReaderCalls].title, "Single Note Quest", "Shows new active quest parchment")
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Second press on 1-parchment quest hides LORE_READER")
+        AssertEqual(SCENE_MANAGER:IsShowing("loreReaderDefault"), false, "LORE_READER hidden after 1-parchment cycle")
+
+        -- 5. Selected quest in questJournal takes precedence while journal is open
+        SCENE_MANAGER:Show("questJournal")
+        tab.selectedQuestId = 2
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Journal open cycles selected quest")
+        AssertEqual(mockState.loreReaderCalls[#mockState.loreReaderCalls].title, "Main Scroll", "Shows selected quest main parchment")
+        AssertEqual(SCENE_MANAGER:IsShowing("loreReaderCustomKeyboard"), true, "Uses custom keyboard lore reader scene from journal")
+        AssertEqual(RPQuest:OnCycleParchmentsKeybind(), true, "Continues cycling selected quest even after loreReaderCustomKeyboard pushed")
+        AssertEqual(mockState.loreReaderCalls[#mockState.loreReaderCalls].title, "First Note", "Shows selected quest dialogue parchment")
+        SCENE_MANAGER:Hide("loreReaderCustomKeyboard")
+        SCENE_MANAGER:Hide("questJournal")
+        tab.selectedQuestId = nil
+    end)
+
 end

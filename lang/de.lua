@@ -10,6 +10,7 @@ RPQuest.Locales["de"] = {
     SI_KEYBINDINGS_CATEGORY_RPQUEST = "RPQuest - Eigene Quests",
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Ziel im Fadenkreuz erfassen (NSC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Reiter für eigene Quests öffnen / schließen",
+    SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Quest-Pergamente öffnen / durchschalten",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",

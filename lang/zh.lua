@@ -10,6 +10,7 @@ RPQuest.Locales["zh"] = {
     SI_KEYBINDINGS_CATEGORY_RPQUEST = "RPQuest - 自定义任务",
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "捕获准星下的目标 (NPC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "打开 / 关闭自定义任务标签页",
+    SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "打开 / 切换任务羊皮纸",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",

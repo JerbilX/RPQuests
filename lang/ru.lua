@@ -10,6 +10,7 @@ RPQuest.Locales["ru"] = {
     SI_KEYBINDINGS_CATEGORY_RPQUEST = "RPQuest - Пользовательские задания",
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Захватить цель под прицелом (НИП)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Открыть / Закрыть вкладку заданий RPQuest",
+    SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Открыть / Переключать свитки задания",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",

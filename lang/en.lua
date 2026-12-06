@@ -10,6 +10,7 @@ RPQuest.Locales["en"] = {
     SI_KEYBINDINGS_CATEGORY_RPQUEST = "RPQuest - Custom Quests",
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Capture Target Under Reticle (NPC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Open / Close Custom Quests Tab",
+    SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Open / Cycle Quest Parchments",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
