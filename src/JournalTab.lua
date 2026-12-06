@@ -71,13 +71,7 @@ function JournalTab:Initialize()
 
     self.viewMode = VIEW_MODE.DETAIL
     self:RestoreUiState()
-    self.editorSectionsCollapsed = {
-        header = false,
-        target = true,
-        discovery = true,
-        dialogue = true,
-        options = true,
-    }
+    self.activeEditorTab = "general"
 
     local panel = WINDOW_MANAGER:CreateControl(PANEL_NAME, GuiRoot, CT_TOPLEVELCONTROL)
     panel:SetDimensions(980, 680)
@@ -218,8 +212,8 @@ function JournalTab:RefreshDetailPane(selectedQuest, activeQuest)
     Addon.JournalDetailPane.Refresh(self, selectedQuest, activeQuest)
 end
 
-function JournalTab:ToggleEditorSection(sectionKey)
-    Addon.JournalEditorPane.ToggleSection(self, sectionKey)
+function JournalTab:SelectEditorTab(tabKey)
+    Addon.JournalEditorPane.SelectTab(self, tabKey)
 end
 
 function JournalTab:LayoutEditorSections()

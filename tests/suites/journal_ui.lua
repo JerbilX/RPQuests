@@ -509,87 +509,62 @@ return function(T)
         RPQuest.JournalTab:OpenTab()
         RPQuest.JournalTab:OpenCreateEditor()
 
-        local sections = RPQuest.JournalTab.editorSectionsByKey
+        local tab = RPQuest.JournalTab
+        local sections = tab.editorSectionsByKey
         AssertTrue(sections ~= nil, "editorSectionsByKey initialized")
-        AssertTrue(sections.header ~= nil, "Header section initialized")
-        AssertEqual(sections.header.body:IsHidden(), false, "Header section starts expanded by default")
-        AssertEqual(sections.target.body:IsHidden(), true, "Target section starts collapsed")
-        AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery section starts collapsed")
-        AssertEqual(sections.dialogue.body:IsHidden(), true, "Dialogue section starts collapsed")
-        AssertEqual(sections.options.body:IsHidden(), true, "Options section starts collapsed")
+        AssertTrue(sections.general ~= nil, "General section initialized")
+        AssertEqual(sections.general.body:IsHidden(), false, "General tab starts visible by default")
+        AssertEqual(sections.target.body:IsHidden(), true, "Target tab starts hidden")
+        AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery tab starts hidden")
+        AssertEqual(sections.dialogue.body:IsHidden(), true, "Dialogue tab starts hidden")
+        AssertEqual(sections.rules.body:IsHidden(), true, "Rules tab starts hidden")
+        AssertEqual(sections.presentation.body:IsHidden(), true, "Presentation tab starts hidden")
+        AssertTrue(tab.editorActiveTabLabel:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_GENERAL"), 1, true) ~= nil, "Active tab title displays General")
 
-        local yTargetWhenHeaderExpanded = sections.target.divider._anchors[1].y
-        RPQuest.JournalTab:ToggleEditorSection("header")
-        AssertEqual(sections.header.isOpen, false, "Header section marks closed on toggle")
-        AssertEqual(sections.header.timeline:IsPlaying(), true, "Header collapse timeline starts playing")
-        sections.header.timeline:StepTo(0.5)
-        AssertEqual(sections.header.openPercentage, 0.25, "Header uses ZO_EaseInQuadratic at 0.5 -> 0.25")
-        AssertEqual(sections.header.body:GetAlpha(), 0.5, "Header body alpha interpolates to 0.5")
-        local yTargetMidCollapse = sections.target.divider._anchors[1].y
-        AssertTrue(yTargetMidCollapse < yTargetWhenHeaderExpanded, "Subsequent section Y offset decreases mid-collapse")
-        sections.header.timeline:StepTo(0)
-        AssertEqual(sections.header.timeline:IsPlaying(), false, "Header collapse timeline stops at 0")
-        AssertEqual(sections.header.body:IsHidden(), true, "Header section hides at end of collapse")
-        local yTargetWhenHeaderCollapsed = sections.target.divider._anchors[1].y
-        AssertTrue(yTargetWhenHeaderCollapsed < yTargetMidCollapse, "Subsequent section Y offset decreases further when header accordion finishes collapsing")
+        -- Switching to discovery shows only discovery and updates active tab title
+        tab:SelectEditorTab("discovery")
+        AssertEqual(tab.activeEditorTab, "discovery", "activeEditorTab updated to discovery")
+        AssertEqual(sections.general.body:IsHidden(), true, "General tab hides when discovery is selected")
+        AssertEqual(sections.discovery.body:IsHidden(), false, "Discovery tab becomes visible when selected")
+        AssertEqual(sections.target.body:IsHidden(), true, "Target tab remains hidden")
+        AssertTrue(tab.editorActiveTabLabel:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_DISCOVERIES"), 1, true) ~= nil, "Active tab title displays Discoveries")
 
-        RPQuest.JournalTab:ToggleEditorSection("header")
-        AssertEqual(sections.header.isOpen, true, "Header section marks open on second toggle")
-        AssertEqual(sections.header.timeline:IsPlaying(), true, "Header expand timeline starts playing")
-        sections.header.timeline:StepTo(0.5)
-        AssertEqual(sections.header.openPercentage, 0.75, "Header uses ZO_EaseOutQuadratic at 0.5 -> 0.75")
-        sections.header.timeline:StepTo(1)
-        AssertEqual(sections.header.body:IsHidden(), false, "Header section visible after expand")
-        AssertEqual(sections.target.divider._anchors[1].y, yTargetWhenHeaderExpanded, "Subsequent section Y offset restores when header accordion expands")
+        -- Switching to rules and presentation works exclusively
+        tab:SelectEditorTab("rules")
+        AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery tab hides when rules is selected")
+        AssertEqual(sections.rules.body:IsHidden(), false, "Rules tab becomes visible")
+        AssertTrue(tab.editorActiveTabLabel:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_RULES"), 1, true) ~= nil, "Active tab title displays Rules & Gameplay")
 
-        -- Single-open (exclusive): opening discovery automatically collapses header
-        local yDialogueBefore = sections.dialogue.divider._anchors[1].y
-        RPQuest.JournalTab:ToggleEditorSection("discovery")
-        AssertEqual(sections.header.isOpen, false, "Opening discovery collapses currently open header")
-        AssertEqual(RPQuest.JournalTab.editorSectionsCollapsed.header, true, "Header marked collapsed in editorSectionsCollapsed")
-        AssertEqual(sections.discovery.isOpen, true, "Discovery section opens")
-        AssertEqual(RPQuest.JournalTab.editorSectionsCollapsed.discovery, false, "Discovery marked expanded in editorSectionsCollapsed")
-        AssertEqual(sections.header.timeline:IsPlaying(), true, "Header collapse animation plays when discovery opens")
-        AssertEqual(sections.discovery.timeline:IsPlaying(), true, "Discovery expand animation plays")
+        tab:SelectEditorTab("presentation")
+        AssertEqual(sections.rules.body:IsHidden(), true, "Rules tab hides when presentation is selected")
+        AssertEqual(sections.presentation.body:IsHidden(), false, "Presentation tab becomes visible")
+        AssertTrue(tab.editorActiveTabLabel:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_PRESENTATION"), 1, true) ~= nil, "Active tab title displays Presentation")
 
-        sections.header.timeline:StepTo(0.5)
-        sections.discovery.timeline:StepTo(0.5)
-        AssertEqual(sections.discovery.body:IsHidden(), false, "Discovery body becomes visible during expand")
-        AssertTrue(sections.discovery.divider._anchors[1].y >= sections.header.body:GetHeight(), "Discovery divider does not overlap header body mid-animation")
-
-        sections.header.timeline:StepTo(0)
-        sections.discovery.timeline:StepTo(1)
-        AssertEqual(sections.header.body:IsHidden(), true, "Header body hides after exclusive collapse")
-        AssertEqual(sections.discovery.body:IsHidden(), false, "Discovery body remains visible after expand")
-        AssertEqual(sections.discovery.body:GetHeight(), sections.discovery.bodyHeight, "Discovery body reaches full height")
-        local yDialogueAfter = sections.dialogue.divider._anchors[1].y
-        AssertTrue(yDialogueAfter < yDialogueBefore, "Dialogue Y offset reflects smaller discovery body vs header body")
-
-        -- Opening options collapses discovery, and reversing mid-animation flips directions cleanly
-        RPQuest.JournalTab:ToggleEditorSection("options")
-        AssertEqual(sections.discovery.isOpen, false, "Opening options collapses discovery")
-        AssertEqual(sections.options.isOpen, true, "Options opens")
-        sections.discovery.timeline:StepTo(0.5)
-        sections.options.timeline:StepTo(0.5)
-        RPQuest.JournalTab:ToggleEditorSection("discovery")
-        AssertEqual(sections.discovery.isOpen, true, "Reversing mid-animation reopens discovery")
-        AssertEqual(sections.discovery.timeline._direction, 1, "Discovery timeline direction flips forward")
-        AssertEqual(sections.options.isOpen, false, "Reversing mid-animation collapses options")
-        AssertEqual(sections.options.timeline._direction, -1, "Options timeline direction flips backward")
-        sections.discovery.timeline:StepTo(1)
-        sections.options.timeline:StepTo(0)
-        AssertEqual(sections.options.body:IsHidden(), true, "Options body hides at 0")
-        if RPQuest.JournalTab.editorScrollChild then
-            local scrollHeightWithDiscovery = RPQuest.JournalTab.editorScrollChild:GetHeight()
-            AssertTrue(scrollHeightWithDiscovery >= 474, "editorScrollChild height stays synchronized")
+        -- Hovering over a tab icon button shows native tooltip with section name and badge
+        local origShowTooltip = ZO_Tooltips_ShowTextTooltip
+        local origHideTooltip = ZO_Tooltips_HideTextTooltip
+        local shownTooltipText = nil
+        local hideTooltipCalls = 0
+        ZO_Tooltips_ShowTextTooltip = function(_, _, text)
+            shownTooltipText = text
         end
+        ZO_Tooltips_HideTextTooltip = function()
+            hideTooltipCalls = hideTooltipCalls + 1
+        end
+        tab.editorTabButtons.general:FireHandler("OnMouseEnter")
+        AssertEqual(shownTooltipText, RPQuest.Locale:Get("LABEL_EDITOR_TAB_GENERAL"), "Hovering General tab icon shows tooltip with section name")
+        tab.editorTabButtons.general:FireHandler("OnMouseExit")
+        AssertEqual(hideTooltipCalls, 1, "Mouse exit hides tooltip")
+        ZO_Tooltips_ShowTextTooltip = origShowTooltip
+        ZO_Tooltips_HideTextTooltip = origHideTooltip
 
-        -- Collapsing the only open section leaves all sections collapsed
-        RPQuest.JournalTab:ToggleEditorSection("discovery")
-        sections.discovery.timeline:StepTo(0)
-        AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery section collapses on second toggle")
+        -- Tab navigation cycles only through visible inputs of active tab
+        tab:SelectEditorTab("general")
+        tab.recipientCharEdit:TakeFocus()
+        tab.recipientCharEdit:FireHandler("OnTab")
+        AssertEqual(tab.titleEdit._focused, true, "Tab from last input in General wraps to titleEdit instead of hidden tabs")
 
-        -- Save a quest with options configured and verify OpenEditEditor keeps header expanded and other accordions collapsed by default
+        -- Save a quest with options configured and verify OpenEditEditor resets active tab to general
         RPQuest.QuestRepository:SetDraftCapturedTarget({
             targetName = "Bandido",
             mapId = 32,
@@ -600,13 +575,15 @@ return function(T)
         })
         RPQuest.QuestRepository:UpdateDraftFields({ stealthMode = "required" })
         local q = RPQuest.QuestRepository:SaveDraft("Misión Acordeón", "Prueba.", nil, "Listo.")
-        AssertTrue(q ~= nil, "Quest saved for edit accordion test")
+        AssertTrue(q ~= nil, "Quest saved for edit tab test")
 
         RPQuest.JournalTab:OpenEditEditor(q.id)
-        AssertEqual(sections.header.body:IsHidden(), false, "Header section starts expanded on edit")
-        AssertEqual(sections.target.body:IsHidden(), true, "Target section starts collapsed on edit")
-        AssertEqual(sections.options.body:IsHidden(), true, "Options section starts collapsed on edit")
-        AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery section starts collapsed on edit")
+        AssertEqual(tab.activeEditorTab, "general", "OpenEditEditor resets activeEditorTab to general")
+        AssertEqual(sections.general.body:IsHidden(), false, "General tab starts visible on edit")
+        AssertEqual(sections.target.body:IsHidden(), true, "Target tab starts hidden on edit")
+        AssertEqual(sections.rules.body:IsHidden(), true, "Rules tab starts hidden on edit")
+        AssertEqual(sections.presentation.body:IsHidden(), true, "Presentation tab starts hidden on edit")
+        AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery tab starts hidden on edit")
     end)
 
     RunTest("29. JournalTab:OpenTab defers SelectFragment during async scene transition from another scene", function()
@@ -1803,61 +1780,74 @@ return function(T)
         end
     end)
 
-    RunTest("JournalEditorPane: Mission Settings accordion order, dividers, spacing, and section badge", function()
+    RunTest("JournalEditorPane: 6 icon tabs order, Rules & Presentation layout, dividers, and section badges", function()
         RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
         RPQuest.JournalTab:Initialize()
         RPQuest.JournalTab:OpenCreateEditor()
 
         local tab = RPQuest.JournalTab
-        local expectedOrder = { "header", "options", "target", "discovery", "dialogue" }
-        AssertEqual(#tab.editorSections, #expectedOrder, "Editor has 5 accordion sections")
+        local expectedOrder = { "general", "target", "discovery", "dialogue", "rules", "presentation" }
+        AssertEqual(#tab.editorSections, #expectedOrder, "Editor has 6 icon tabs")
         for i, expectedKey in ipairs(expectedOrder) do
-            AssertEqual(tab.editorSections[i].key, expectedKey, string.format("Accordion section %d is %s", i, expectedKey))
+            AssertEqual(tab.editorSections[i].key, expectedKey, string.format("Editor tab %d is %s", i, expectedKey))
+            AssertTrue(tab.editorTabButtons[expectedKey] ~= nil, string.format("Tab icon button exists for %s", expectedKey))
         end
 
-        AssertEqual(RPQuest.Locale:Get("LABEL_OPTIONS_SECTION"), "Mission Settings", "LABEL_OPTIONS_SECTION reads Mission Settings")
+        local rulesSec = tab.editorSectionsByKey["rules"]
+        local presSec = tab.editorSectionsByKey["presentation"]
+        AssertTrue(rulesSec ~= nil and rulesSec.bodyHeight >= 130, "rules section bodyHeight accommodates stealth, hide map, and co-op")
+        AssertTrue(presSec ~= nil and presSec.bodyHeight >= 160, "presentation section bodyHeight accommodates completion message and parchment")
+        AssertTrue(tab.optionsDivider1 ~= nil, "optionsDivider1 created in rules")
+        AssertTrue(tab.optionsDivider2 ~= nil, "optionsDivider2 created in presentation")
 
-        local optionsSec = tab.editorSectionsByKey["options"]
-        AssertTrue(optionsSec ~= nil and optionsSec.bodyHeight >= 186, "options section bodyHeight accommodates dividers and spacing")
-        AssertTrue(tab.optionsDivider1 ~= nil, "optionsDivider1 created")
-        AssertTrue(tab.optionsDivider2 ~= nil, "optionsDivider2 created")
+        local _, _, _, _, _, stealthY = tab.stealthDropdown:GetAnchor(1)
+        local stealthBottom = stealthY + tab.stealthDropdown:GetHeight()
+        local _, _, _, _, _, div1Y = tab.optionsDivider1:GetAnchor(1)
+        local _, _, _, _, _, chkHideY = tab.chkHideMapArea:GetAnchor(1)
+
+        AssertTrue(div1Y > stealthBottom, "optionsDivider1 sits below stealthDropdown without overlap")
+        AssertTrue(chkHideY > div1Y + tab.optionsDivider1:GetHeight(), "chkHideMapArea sits below optionsDivider1")
+        AssertTrue(chkHideY + 24 <= rulesSec.bodyHeight, "chkHideMapArea fits within rulesSec.bodyHeight")
 
         local _, _, _, _, _, compY = tab.completionBg:GetAnchor(1)
         local compBottom = compY + tab.completionBg:GetHeight()
-        local _, _, _, _, _, div1Y = tab.optionsDivider1:GetAnchor(1)
-        local _, _, _, _, _, stealthLblY = tab.lblStealthMode:GetAnchor(1)
-        local _, _, _, _, _, stealthY = tab.stealthDropdown:GetAnchor(1)
-        local stealthBottom = stealthY + tab.stealthDropdown:GetHeight()
         local _, _, _, _, _, div2Y = tab.optionsDivider2:GetAnchor(1)
-        local _, _, _, _, _, chkHideY = tab.chkHideMapArea:GetAnchor(1)
+        local _, _, _, _, _, chkParchY = tab.chkParchmentEnabled:GetAnchor(1)
 
-        AssertTrue(div1Y > compBottom, "optionsDivider1 sits below completionBg without overlap")
-        AssertTrue(stealthLblY > div1Y + tab.optionsDivider1:GetHeight(), "lblStealthMode sits below optionsDivider1")
-        AssertTrue(div2Y > stealthBottom, "optionsDivider2 sits below stealthDropdown without overlap")
-        AssertTrue(chkHideY > div2Y + tab.optionsDivider2:GetHeight(), "chkHideMapArea sits below optionsDivider2")
-        AssertTrue(chkHideY + 24 <= optionsSec.bodyHeight, "chkHideMapArea fits within optionsSec.bodyHeight")
+        AssertTrue(div2Y > compBottom, "optionsDivider2 sits below completionBg without overlap")
+        AssertTrue(chkParchY > div2Y + tab.optionsDivider2:GetHeight(), "chkParchmentEnabled sits below optionsDivider2")
+        AssertTrue(chkParchY + 24 <= presSec.bodyHeight, "chkParchmentEnabled fits within presSec.bodyHeight")
 
-        local function HasBadge()
-            return optionsSec.headerBtn:GetText():find("%[%*%]") ~= nil
+        local function HasRulesBadge()
+            tab:SelectEditorTab("rules")
+            return tab.editorActiveTabLabel:GetText():find("%[%*%]") ~= nil
         end
 
-        AssertEqual(HasBadge(), false, "Default Mission Settings draft has no [*] badge")
+        local function HasPresentationBadge()
+            tab:SelectEditorTab("presentation")
+            return tab.editorActiveTabLabel:GetText():find("%[%*%]") ~= nil
+        end
+
+        AssertEqual(HasRulesBadge(), false, "Default Rules tab has no [*] badge")
+        AssertEqual(HasPresentationBadge(), false, "Default Presentation tab has no [*] badge")
 
         RPQuest.QuestRepository:UpdateDraftFields({ recommendHideMapAreas = false })
         tab:RefreshEditorPane()
-        AssertEqual(HasBadge(), true, "Mission Settings shows [*] badge when recommendHideMapAreas is false")
+        AssertEqual(HasRulesBadge(), true, "Rules tab shows [*] badge when recommendHideMapAreas is false")
+        AssertEqual(HasPresentationBadge(), false, "Presentation tab stays clean when only Rules changed")
 
         RPQuest.QuestRepository:UpdateDraftFields({ recommendHideMapAreas = true, stealthMode = "optional" })
         tab:RefreshEditorPane()
-        AssertEqual(HasBadge(), true, "Mission Settings shows [*] badge when stealthMode is non-disabled")
+        AssertEqual(HasRulesBadge(), true, "Rules tab shows [*] badge when stealthMode is non-disabled")
 
         RPQuest.QuestRepository:UpdateDraftFields({ stealthMode = "disabled", completionMessage = "Well done!" })
         tab:RefreshEditorPane()
-        AssertEqual(HasBadge(), true, "Mission Settings shows [*] badge when completionMessage is non-empty")
+        AssertEqual(HasRulesBadge(), false, "Rules tab clears [*] badge when restored to defaults")
+        AssertEqual(HasPresentationBadge(), true, "Presentation tab shows [*] badge when completionMessage is non-empty")
 
         RPQuest.QuestRepository:UpdateDraftFields({ completionMessage = "" })
         tab:RefreshEditorPane()
-        AssertEqual(HasBadge(), false, "Mission Settings clears [*] badge when restored to defaults")
+        AssertEqual(HasPresentationBadge(), false, "Presentation tab clears [*] badge when restored to defaults")
     end)
 
     RunTest("Issue #293: Detail header padding, MISSION DETAILS vs TASKS, stealth & map markers in Master view", function()
@@ -2016,8 +2006,9 @@ return function(T)
         AssertEqual(draft.discoveries[1].message, "", "Discovery point message stays empty without generic fallback")
         AssertEqual(tab.discoveryMsgEdit._hasWarning, true, "discoveryMsgEdit marks warning state when message is empty")
         AssertEqual(tab.lblDiscoveryMsg:GetText(), RPQuest.Locale:Get("LABEL_DISCOVERY_MSG_MISSING"), "Label highlights missing required message")
-        local discHeaderText = tab.editorSectionsByKey.discovery.headerBtn:GetText()
-        AssertTrue(discHeaderText:find("[1/10 !]", 1, true) ~= nil, "Discovery accordion badge shows [1/10 !] alert")
+        tab:SelectEditorTab("discovery")
+        local discHeaderText = tab.editorActiveTabLabel:GetText()
+        AssertTrue(discHeaderText:find("[1/10 !]", 1, true) ~= nil, "Discovery tab badge shows [1/10 !] alert")
 
         -- Changing discRadComboBox with selected point updates point radius (5 tiers)
         AssertEqual(tab.discRadComboBox:GetNumItems(), 5, "discRadComboBox has 5 tiers (Tiny..Huge)")
@@ -2065,8 +2056,9 @@ return function(T)
         tab.discoveryMsgEdit:FireHandler("OnTextChanged")
         AssertEqual(tab.discoveryMsgEdit._hasWarning, false, "discoveryMsgEdit clears warning when message is filled")
         AssertEqual(tab.lblDiscoveryMsg:GetText(), RPQuest.Locale:Get("LABEL_DISCOVERY_MSG_REQUIRED"), "Label shows required-ok state")
-        local discHeaderOk = tab.editorSectionsByKey.discovery.headerBtn:GetText()
-        AssertTrue(discHeaderOk:find("[1/10]", 1, true) ~= nil and discHeaderOk:find("!", 1, true) == nil, "Discovery accordion badge clears alert")
+        tab:SelectEditorTab("discovery")
+        local discHeaderOk = tab.editorActiveTabLabel:GetText()
+        AssertTrue(discHeaderOk:find("[1/10]", 1, true) ~= nil and discHeaderOk:find("!", 1, true) == nil, "Discovery tab badge clears alert")
 
         tab.recipientEdit:SetText("@GuildMate")
         tab.recipientEdit:FireHandler("OnTextChanged")
@@ -3210,7 +3202,7 @@ return function(T)
             "OnCompleteQuestClicked", "ConfirmAbandonQuest", "OpenTab", "ToggleTab",
             "EnsureAccordionRow", "UpdateAccordionLayout", "SetSectionOpenPercentage",
             "AnimateSection", "RefreshQuestList", "UpdateShowOnMapVisibility",
-            "Refresh", "RefreshDetailPane", "ToggleEditorSection",
+            "Refresh", "RefreshDetailPane", "SelectEditorTab",
             "LayoutEditorSections", "RefreshEditorPane",
         }
         for _, methodName in ipairs(expectedMethods) do
