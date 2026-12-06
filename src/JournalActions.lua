@@ -154,13 +154,7 @@ local function ApplyDraftToEditor(tab, draft)
     if tab.clueEdit then tab.clueEdit:SetText("") end
     tab.completionEdit:SetText(draft.completionMessage or "")
     tab.selectedDialogueIndex = (#(draft.dialogues or {}) > 0) and 1 or nil
-    tab.editorSectionsCollapsed = {
-        header = false,
-        target = true,
-        discovery = true,
-        dialogue = true,
-        options = true,
-    }
+    tab.activeEditorTab = "general"
     tab.viewMode = VIEW_MODE.EDITOR
     tab:Refresh()
 end
