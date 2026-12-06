@@ -44,6 +44,10 @@ function Addon:OnToggleJournalKeybind()
     Addon.JournalTab:ToggleTab()
 end
 
+function Addon:OnCycleParchmentsKeybind()
+    return Addon.Announcements:CycleQuestParchments()
+end
+
 local function OnAddOnLoaded(_eventCode, addOnName)
     if addOnName ~= Addon.name then
         return

@@ -10,6 +10,7 @@ RPQuest.Locales["jp"] = {
     SI_KEYBINDINGS_CATEGORY_RPQUEST = "RPQuest - カスタムクエスト",
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "レティクル下のターゲットを登録 (NPC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "カスタムクエストタブを開く / 閉じる",
+    SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "クエストの羊皮紙を開く / 切り替える",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",

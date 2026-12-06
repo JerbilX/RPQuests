@@ -148,6 +148,10 @@ LORE_READER = LORE_READER or {
             medium = medium,
             showTitle = showTitle,
         })
+        if SCENE_MANAGER and SCENE_MANAGER.Show then
+            local sceneName = SCENE_MANAGER:IsShowing("questJournal") and "loreReaderCustomKeyboard" or "loreReaderDefault"
+            SCENE_MANAGER:Show(sceneName)
+        end
     end,
 }
 KEYBIND_STRIP = KEYBIND_STRIP or {

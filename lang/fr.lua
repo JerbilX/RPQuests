@@ -10,6 +10,7 @@ RPQuest.Locales["fr"] = {
     SI_KEYBINDINGS_CATEGORY_RPQUEST = "RPQuest - Quêtes personnalisées",
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Capturer la cible sous le réticule (PNJ)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Ouvrir / Fermer l'onglet Quêtes personnalisées",
+    SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Ouvrir / Parcourir les parchemins de quête",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
