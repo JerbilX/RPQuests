@@ -21,28 +21,24 @@ function JournalActions:RegisterRepositoryListener(tab)
         if eventType == "QUEST_CREATED" or eventType == "QUEST_UPDATED" or eventType == "QUEST_SENT" then
             if quest and quest.id then
                 QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(quest))
-                tab.listOffset = 0
                 QuestList:SetSelectedQuestId(tab, quest.id)
             end
             tab.viewMode = VIEW_MODE.DETAIL
         elseif eventType == "QUEST_DRAFT_CREATED" then
             if quest and quest.id then
                 QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(quest))
-                tab.listOffset = 0
                 QuestList:SetSelectedQuestId(tab, quest.id)
             end
             tab.viewMode = VIEW_MODE.EDITOR
         elseif eventType == "QUEST_IMPORTED" or eventType == "QUEST_ACCEPTED" then
             if quest and quest.id then
                 QuestList:ExpandOnlySection(tab, "missions")
-                tab.listOffset = 0
                 QuestList:SetSelectedQuestId(tab, quest.id)
             end
             tab.viewMode = VIEW_MODE.DETAIL
         elseif eventType == "QUEST_OFFERED" then
             if quest and quest.id then
                 QuestList:ExpandOnlySection(tab, "pending")
-                tab.listOffset = 0
                 if not tab.selectedQuestId then
                     QuestList:SetSelectedQuestId(tab, quest.id)
                 end
@@ -176,7 +172,6 @@ function JournalActions:OpenCreateEditor(tab)
     tab._suppressRepositoryRefresh = false
     if newQuest then
         QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(newQuest))
-        tab.listOffset = 0
         QuestList:SetSelectedQuestId(tab, newQuest.id)
     end
     local draft = Addon.QuestRepository:GetDraft()
@@ -196,7 +191,6 @@ function JournalActions:OpenEditEditor(tab, questId)
     end
     if quest then
         QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(quest))
-        tab.listOffset = 0
         QuestList:SetSelectedQuestId(tab, quest.id)
     end
     ApplyDraftToEditor(tab, draft)

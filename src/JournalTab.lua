@@ -41,7 +41,6 @@ BindDelegates(Addon.JournalAccordion, {
 BindDelegates(Addon.JournalQuestList, {
     "RestoreUiState",
     "BuildLeftColumn",
-    "ScrollQuestList",
     "ToggleSection",
     "RefreshQuestList",
 })
@@ -79,7 +78,6 @@ function JournalTab:Initialize()
         dialogue = true,
         options = true,
     }
-    self.listOffset = 0
 
     local panel = WINDOW_MANAGER:CreateControl(PANEL_NAME, GuiRoot, CT_TOPLEVELCONTROL)
     panel:SetDimensions(980, 680)

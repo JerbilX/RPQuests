@@ -166,6 +166,7 @@ return function(T)
     RunTest("Bugfixes: DeleteQuest resets dangling draft and JournalTab scrolls >14 rows", function()
         RPQuest.QuestRepository:Initialize({})
         RPQuest.JournalTab:Initialize()
+        RPQuest.JournalTab.panel:SetHidden(true)
 
         -- 1. DeleteQuest limpia editingQuestId si esa misión estaba en edición
         mockState.reticleExists = true
@@ -177,22 +178,27 @@ return function(T)
         RPQuest.QuestRepository:DeleteQuest(q1.id)
         AssertEqual(RPQuest.QuestRepository:GetDraft().editingQuestId, nil, "DeleteQuest clears dangling editingQuestId")
 
-        -- 2. JournalTab pagina/desplaza más allá de 14 filas
+        -- 2. JournalTab muestra todas las filas en ZO_ScrollContainer sin tope de 15 ni paginación
         for i = 1, 16 do
             RPQuest.TargetCapture:CaptureFromReticle()
             RPQuest.QuestRepository:SaveDraft("Quest #" .. tostring(i), "", 0.05)
         end
         RPQuest.JournalTab:Refresh()
-        AssertEqual(RPQuest.JournalTab.btnListNext:IsHidden(), false, "Scroll Next button shown when > 14 rows")
-        AssertEqual(RPQuest.JournalTab.listOffset, 0, "Initial listOffset is 0")
-        RPQuest.JournalTab:ScrollQuestList(2)
-        AssertEqual(RPQuest.JournalTab.listOffset, 2, "ScrollQuestList advances offset")
-        AssertEqual(RPQuest.JournalTab.rowBindings[1].questId, 2, "First visible row reflects scrolled offset below always-visible Quests header")
+        AssertEqual(RPQuest.JournalTab.btnListPrev, nil, "btnListPrev removed")
+        AssertEqual(RPQuest.JournalTab.btnListNext, nil, "btnListNext removed")
+        AssertEqual(RPQuest.JournalTab.scrollInfoLabel, nil, "scrollInfoLabel removed")
+        AssertTrue(RPQuest.JournalTab.listScroll ~= nil, "listScroll ZO_ScrollContainer created")
+        AssertEqual(RPQuest.JournalTab.listScroll._template, "ZO_ScrollContainer", "listScroll uses ZO_ScrollContainer")
+        AssertEqual(RPQuest.JournalTab.listScroll:IsHidden(), false, "listScroll is visible after Refresh")
+        AssertEqual(#RPQuest.JournalTab.rowBindings, 18, "All 16 quests plus section headers are bound without 15-row cap")
+        local _, childHeight = RPQuest.JournalTab.listScrollChild:GetDimensions()
+        AssertTrue(childHeight >= 16 * 30 + 30, "listScrollChild height expands to fit all rows")
     end)
 
     RunTest("12. Higiene UI: anclaje dinámico de botones, título único tras borrado y ciclo _dirty", function()
         RPQuest.QuestRepository:Initialize({})
         RPQuest.JournalTab:Initialize()
+        RPQuest.JournalTab.panel:SetHidden(true)
         mockState.reticleExists = true
         mockState.reticleName = "Bandido"
 
@@ -224,6 +230,7 @@ return function(T)
     RunTest("14. Mensaje de finalizacion editable y refresco de pin al editar radio y abrir mapa", function()
         RPQuest.QuestRepository:Initialize({})
         RPQuest.JournalTab:Initialize()
+        RPQuest.JournalTab.panel:SetHidden(true)
         RPQuest.WorldMapArea:Initialize()
 
         mockState.reticleExists = true
@@ -286,6 +293,7 @@ return function(T)
     RunTest("16. Marca del mapa visible en preparacion y actualizada al instante al editar tamano", function()
         RPQuest.QuestRepository:Initialize({})
         RPQuest.JournalTab:Initialize()
+        RPQuest.JournalTab.panel:SetHidden(true)
         RPQuest.WorldMapArea:Initialize()
 
         local mockPinManager = ZO_WorldMap_GetPinManager()
@@ -348,6 +356,7 @@ return function(T)
     RunTest("City/subzone map detection enlarges effective search area radius on Show on Map", function()
         RPQuest.QuestRepository:Initialize({})
         RPQuest.JournalTab:Initialize()
+        RPQuest.JournalTab.panel:SetHidden(true)
         RPQuest.WorldMapArea:Initialize()
 
         local mockPinManager = ZO_WorldMap_GetPinManager()
@@ -2783,9 +2792,19 @@ return function(T)
 
         AssertTrue(tab.detailSettingsHeader == nil, "detailSettingsHeader removed from JournalDetailPane")
         AssertTrue(tab.chkAutoOpenJournalOnReceive ~= nil, "chkAutoOpenJournalOnReceive exists")
-        local _, _, chkRelTo, _, _, chkOffsetY = tab.chkAutoOpenJournalOnReceive:GetAnchor(1)
+        local _, leftBottomPoint, leftBottomRelTo, _, _, leftBottomY = tab.leftCol:GetAnchor(2)
+        AssertEqual(leftBottomPoint, BOTTOMLEFT, "leftCol bottom anchors to BOTTOMLEFT")
+        AssertTrue(leftBottomRelTo == tab.panel, "leftCol bottom anchors to panel")
+        AssertTrue(leftBottomY < 0, "leftCol bottom aligns with panel bottom margin")
+        local _, chkPoint, chkRelTo, chkRelPoint, _, chkOffsetY = tab.chkAutoOpenJournalOnReceive:GetAnchor(1)
+        AssertEqual(chkPoint, BOTTOMLEFT, "chkAutoOpenJournalOnReceive anchors BOTTOMLEFT")
         AssertTrue(chkRelTo == tab.leftCol, "chkAutoOpenJournalOnReceive anchors to leftCol")
-        AssertTrue(chkOffsetY >= 584, "chkAutoOpenJournalOnReceive sits below pagination controls without overlap")
+        AssertEqual(chkRelPoint, BOTTOMLEFT, "chkAutoOpenJournalOnReceive anchors to leftCol BOTTOMLEFT")
+        AssertTrue(chkOffsetY < 0, "chkAutoOpenJournalOnReceive sits at bottom of leftCol")
+        local _, scrollBottomPoint, scrollBottomRelTo, _, _, scrollBottomY = tab.listScroll:GetAnchor(2)
+        AssertEqual(scrollBottomPoint, BOTTOMRIGHT, "listScroll bottom anchors BOTTOMRIGHT")
+        AssertTrue(scrollBottomRelTo == tab.leftCol, "listScroll bottom anchors to leftCol")
+        AssertTrue(scrollBottomY < chkOffsetY - 20, "listScroll ends above chkAutoOpenJournalOnReceive without overlap")
         AssertEqual(tab.chkAutoOpenJournalOnReceive:IsHidden(), false, "Auto-open checkbox visible in empty detail pane")
         AssertEqual(ZO_CheckButton_IsChecked(tab.chkAutoOpenJournalOnReceive), false, "Checkbox reflects disabled autoOpenJournalOnReceive setting")
 
@@ -3180,7 +3199,7 @@ return function(T)
 
         local expectedMethods = {
             "RegisterRepositoryListener", "RestoreUiState", "Initialize",
-            "BuildLeftColumn", "ScrollQuestList", "BuildRightColumn",
+            "BuildLeftColumn", "BuildRightColumn",
             "BuildDetailPane", "BuildEditorPane", "BuildMailSendPane",
             "OnMailTransportEvent", "AcceptSelectedOfferedQuest", "RejectSelectedOfferedQuest",
             "SendSelectedPreparedQuest", "DuplicateSelectedQuest", "MigrateSelectedQuest",
@@ -3201,23 +3220,16 @@ return function(T)
         -- Verify BindDelegates forwards custom self receiver cleanly
         local customTab = setmetatable({
             collapsedSections = { pending = true, missions = false, completed = true, preparing = true, sent = true },
-            listOffset = 4,
-            _maxListOffset = 6,
             refreshListCalls = 0,
             RefreshQuestList = function(self)
                 self.refreshListCalls = self.refreshListCalls + 1
             end,
         }, { __index = RPQuest.JournalTab })
 
-        customTab:ScrollQuestList(-2)
-        AssertEqual(customTab.listOffset, 2, "BindDelegates mutates custom receiver listOffset")
-        AssertEqual(customTab.refreshListCalls, 1, "BindDelegates invokes RefreshQuestList on custom receiver")
-
         customTab:ToggleSection("sent")
         AssertEqual(customTab.collapsedSections.sent, false, "BindDelegates updates custom receiver collapsedSections")
         AssertEqual(customTab.collapsedSections.missions, true, "BindDelegates collapses previous section on custom receiver")
-        AssertEqual(customTab.listOffset, 0, "ToggleSection resets listOffset on custom receiver")
-        AssertEqual(customTab.refreshListCalls, 2, "ToggleSection refreshes list once on custom receiver")
+        AssertEqual(customTab.refreshListCalls, 1, "ToggleSection refreshes list once on custom receiver")
     end)
 
     RunTest("Issue #366: JournalTab avoids duplicate Refresh calls across editor, selection, migration, and mode bar", function()
@@ -3330,7 +3342,7 @@ return function(T)
         tab:Refresh()
 
         local secMissions = tab.accordionSections.missions
-        AssertEqual(tab.listViewport:IsHidden(), false, "listViewport stays visible when #allQuests == 0")
+        AssertEqual(tab.listScroll:IsHidden(), false, "listScroll stays visible when #allQuests == 0")
         AssertEqual(secMissions.isVisible, true, "Quests section is always visible when #allQuests == 0")
         AssertEqual(secMissions.headerBtn:IsHidden(), false, "QUESTS (0) header is visible when #allQuests == 0")
         AssertTrue(secMissions.headerBtn:GetText():find("QUESTS %(0%)", 1, false) ~= nil, "Header displays QUESTS (0)")
