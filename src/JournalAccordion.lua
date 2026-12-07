@@ -12,7 +12,7 @@ local JournalAccordion = Addon.JournalAccordion
 local PANEL_NAME = Addon.JournalWidgets.PANEL_NAME
 local ROW_HEIGHT = 28
 local ROW_STEP = 30
-local LIST_WIDTH = 320
+local LIST_WIDTH = 308
 local QUEST_SECTIONS = { "missions", "pending", "preparing", "sent", "completed" }
 
 local SECTION_DEFINITIONS = {
