@@ -12,12 +12,19 @@ local Addon = RPQuest
 Addon.JournalEditorPane = {}
 local EditorPane = Addon.JournalEditorPane
 
-local EDITOR_SCROLL_HEIGHT = 378
+local EDITOR_SCROLL_HEIGHT = 410
 
 local function BuildTabBar(tab, pane, panelName)
+    local activeTabLabel = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabLabel", pane, CT_LABEL)
+    activeTabLabel:SetDimensions(510, 26)
+    activeTabLabel:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 4)
+    if activeTabLabel.SetFont then activeTabLabel:SetFont("ZoFontWinH3") end
+    if activeTabLabel.SetColor then activeTabLabel:SetColor(0.95, 0.88, 0.65, 1) end
+    tab.editorActiveTabLabel = activeTabLabel
+
     local tabBar = WINDOW_MANAGER:CreateControl(panelName .. "_EditorTabBar", pane, CT_CONTROL)
     tabBar:SetDimensions(510, 38)
-    tabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 50)
+    tabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 34)
     tab.editorTabBar = tabBar
     tab.editorTabButtons = {}
 
@@ -55,16 +62,9 @@ local function BuildTabBar(tab, pane, panelName)
         tab.editorTabButtons[tabDef.key] = btn
     end
 
-    local activeTabLabel = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabLabel", pane, CT_LABEL)
-    activeTabLabel:SetDimensions(510, 26)
-    activeTabLabel:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 92)
-    if activeTabLabel.SetFont then activeTabLabel:SetFont("ZoFontWinH3") end
-    if activeTabLabel.SetColor then activeTabLabel:SetColor(0.95, 0.88, 0.65, 1) end
-    tab.editorActiveTabLabel = activeTabLabel
-
     local activeTabDivider = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabDivider", pane, CT_TEXTURE)
     activeTabDivider:SetDimensions(512, 4)
-    activeTabDivider:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 120)
+    activeTabDivider:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 82)
     activeTabDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
     tab.editorActiveTabDivider = activeTabDivider
 end
@@ -79,9 +79,11 @@ function EditorPane.Build(tab, parent)
     tab.editorPane = pane
 
     local header = WINDOW_MANAGER:CreateControl(panelName .. "_EditorHeader", pane, CT_LABEL)
-    header:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 0)
-    if header.SetFont then header:SetFont("ZoFontWinH2") end
+    header:SetDimensions(390, 26)
+    header:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, -49)
+    if header.SetFont then header:SetFont("ZoFontWinH3") end
     if header.SetColor then header:SetColor(0.95, 0.88, 0.65, 1) end
+    if header.SetMaxLineCount then header:SetMaxLineCount(1) end
     tab.editorHeader = header
 
     local worldProfileStatus = WINDOW_MANAGER:CreateControl(panelName .. "_WorldProfileStatus", pane, CT_LABEL)
@@ -98,7 +100,7 @@ function EditorPane.Build(tab, parent)
     local scrollContainer = WINDOW_MANAGER.CreateControlFromVirtual
         and WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_EditorScroll", pane, "ZO_ScrollContainer")
     if scrollContainer then
-        scrollContainer:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 128)
+        scrollContainer:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 96)
         scrollContainer:SetDimensions(550, EDITOR_SCROLL_HEIGHT)
         local scrollChild = scrollContainer.GetNamedChild and scrollContainer:GetNamedChild("ScrollChild")
         if scrollChild then
