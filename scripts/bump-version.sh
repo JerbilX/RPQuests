@@ -8,21 +8,32 @@ usage() {
   cat <<'EOF'
 Usage: ./scripts/bump-version.sh [OPTIONS] [major|minor|patch]
 
-Calculate the next SemVer version from Conventional Commits since the latest
-vX.Y.Z git tag (or apply an explicit bump/version) and update version metadata
-across RPQuest.txt, src/Constants.lua, README.md, and README.es.md.
+Incrementally calculate the next SemVer version based on the current version
+in RPQuest.txt and Conventional Commits in the target git range, and update
+version metadata across RPQuest.txt, src/Constants.lua, README.md, and README.es.md.
 
 Options:
-  --dry-run             Preview the calculated version and file diffs without writing
-  --version <X.Y.Z>     Set an explicit target SemVer (e.g. 1.7.0 or 1.7.0-dev)
-  -h, --help            Show this help message
+  --dry-run                  Preview the calculated version and file diffs without writing
+  --dev                      Append -dev prerelease suffix to the bumped version
+  --release                  Strip -dev (or prerelease) suffix from current RPQuest.txt version
+  --range <revspec>          Git revision range for commit/file inspection
+                             (default: HEAD~1..HEAD if available, else HEAD)
+  --only-if-packaged         Skip bump (exit 0) if no packaged addon files changed in --range
+  --has-package-changes [R]  Exit 0 if packaged addon files changed in R (or --range), else 1
+  --version <X.Y.Z>          Set an explicit target SemVer (e.g. 1.7.0 or 1.7.0-dev)
+  -h, --help                 Show this help message
 
 Positional override:
-  major | minor | patch Force a specific SemVer component bump
+  major | minor | patch      Force a specific SemVer component bump
 EOF
 }
 
 DRY_RUN=0
+DEV_MODE=0
+RELEASE_MODE=0
+ONLY_IF_PACKAGED=0
+CHECK_PACKAGE_ONLY=0
+LOG_RANGE=""
 EXPLICIT_VERSION=""
 OVERRIDE_BUMP=""
 
@@ -31,6 +42,35 @@ while [[ $# -gt 0 ]]; do
     --dry-run)
       DRY_RUN=1
       shift
+      ;;
+    --dev)
+      DEV_MODE=1
+      shift
+      ;;
+    --release)
+      RELEASE_MODE=1
+      shift
+      ;;
+    --only-if-packaged)
+      ONLY_IF_PACKAGED=1
+      shift
+      ;;
+    --has-package-changes)
+      CHECK_PACKAGE_ONLY=1
+      if [[ $# -ge 2 && ! "${2:-}" =~ ^- && "${2:-}" != "major" && "${2:-}" != "minor" && "${2:-}" != "patch" ]]; then
+        LOG_RANGE="$2"
+        shift 2
+      else
+        shift
+      fi
+      ;;
+    --range)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "Error: --range requires a git revision range (e.g. ORIG_HEAD..HEAD)." >&2
+        exit 1
+      fi
+      LOG_RANGE="$2"
+      shift 2
       ;;
     --version)
       if [[ $# -lt 2 || -z "${2:-}" ]]; then
@@ -60,6 +100,16 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ "$DEV_MODE" -eq 1 && "$RELEASE_MODE" -eq 1 ]]; then
+  echo "Error: cannot combine --dev with --release." >&2
+  exit 1
+fi
+
+if [[ "$RELEASE_MODE" -eq 1 && ( -n "$EXPLICIT_VERSION" || -n "$OVERRIDE_BUMP" ) ]]; then
+  echo "Error: cannot combine --release with --version or '$OVERRIDE_BUMP'." >&2
+  exit 1
+fi
+
 if [[ -n "$EXPLICIT_VERSION" && -n "$OVERRIDE_BUMP" ]]; then
   echo "Error: cannot combine --version with '$OVERRIDE_BUMP'." >&2
   exit 1
@@ -76,19 +126,72 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   exit 1
 fi
 
-LAST_TAG="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)"
-if [[ -z "$LAST_TAG" ]]; then
-  BASE_VERSION="0.0.0"
-  LOG_RANGE="HEAD"
-else
-  BASE_VERSION="${LAST_TAG#v}"
-  LOG_RANGE="${LAST_TAG}..HEAD"
+if [[ -z "$LOG_RANGE" ]]; then
+  if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+    LOG_RANGE="HEAD~1..HEAD"
+  else
+    LOG_RANGE="HEAD"
+  fi
 fi
 
-BASE_CORE="${BASE_VERSION%%-*}"
-IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_CORE"
+has_package_changes() {
+  local range="$1"
+  local changed_files=""
+  if [[ "$range" == *".."* ]]; then
+    changed_files="$(git diff --name-only "$range" || true)"
+  else
+    changed_files="$(git diff-tree --root --no-commit-id --name-only -r "$range" || true)"
+  fi
 
-if [[ -n "$EXPLICIT_VERSION" ]]; then
+  if [[ -z "$changed_files" ]]; then
+    return 1
+  fi
+
+  local file
+  while IFS= read -r file; do
+    [[ -z "$file" ]] && continue
+    case "$file" in
+      RPQuest.lua|RPQuest.txt|Bindings.xml|readme.txt|README.md|LICENSE|src/*|lang/*)
+        return 0
+        ;;
+    esac
+  done <<< "$changed_files"
+
+  return 1
+}
+
+if [[ "$CHECK_PACKAGE_ONLY" -eq 1 ]]; then
+  if has_package_changes "$LOG_RANGE"; then
+    exit 0
+  else
+    exit 1
+  fi
+fi
+
+if [[ "$ONLY_IF_PACKAGED" -eq 1 ]] && ! has_package_changes "$LOG_RANGE"; then
+  echo "No packaged addon files changed in '$LOG_RANGE'; skipping version bump."
+  exit 0
+fi
+
+if [[ ! -f "RPQuest.txt" ]]; then
+  echo "Error: required file 'RPQuest.txt' not found." >&2
+  exit 1
+fi
+
+CURRENT_VERSION="$(awk -F': *' '/^## Version:/{print $2; exit}' RPQuest.txt | tr -d '\r')"
+if [[ -z "$CURRENT_VERSION" || ! "$CURRENT_VERSION" =~ $SEMVER_REGEX ]]; then
+  echo "Error: invalid or missing '## Version:' in RPQuest.txt ('$CURRENT_VERSION')." >&2
+  exit 1
+fi
+
+BASE_CORE="${CURRENT_VERSION%%-*}"
+IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_CORE"
+CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+
+if [[ "$RELEASE_MODE" -eq 1 ]]; then
+  TARGET_VERSION="$BASE_CORE"
+  BUMP_REASON="release cleanup (stripped prerelease suffix from $CURRENT_VERSION)"
+elif [[ -n "$EXPLICIT_VERSION" ]]; then
   TARGET_VERSION="$EXPLICIT_VERSION"
   BUMP_REASON="explicit --version"
 else
@@ -98,36 +201,46 @@ else
   else
     COMMIT_COUNT="$(git rev-list --count --no-merges "$LOG_RANGE")"
     if [[ "$COMMIT_COUNT" -eq 0 ]]; then
-      BUMP_TYPE="patch"
-      BUMP_REASON="no non-merge commits since ${LAST_TAG:-initial} (default patch)"
+      COMMIT_SUBJECTS="$(git log "$LOG_RANGE" --pretty=format:"%s")"
+      COMMIT_BODIES="$(git log "$LOG_RANGE" --pretty=format:"%b")"
     else
       COMMIT_SUBJECTS="$(git log "$LOG_RANGE" --no-merges --pretty=format:"%s")"
       COMMIT_BODIES="$(git log "$LOG_RANGE" --no-merges --pretty=format:"%b")"
-      if printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '^[a-zA-Z0-9_-]+(\([^)]+\))?!:' \
-        || printf '%s\n%s\n' "$COMMIT_SUBJECTS" "$COMMIT_BODIES" | grep -qE 'BREAKING[ -]CHANGE:'; then
-        BUMP_TYPE="major"
-        BUMP_REASON="Conventional Commits (breaking change detected in $COMMIT_COUNT commit(s))"
-      elif printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '^feat(\([^)]+\))?:'; then
-        BUMP_TYPE="minor"
-        BUMP_REASON="Conventional Commits (feat detected in $COMMIT_COUNT commit(s))"
-      else
-        BUMP_TYPE="patch"
-        BUMP_REASON="Conventional Commits (no feat/breaking in $COMMIT_COUNT commit(s))"
-      fi
+    fi
+
+    if [[ -z "$COMMIT_SUBJECTS" ]]; then
+      BUMP_TYPE="patch"
+      BUMP_REASON="no commits in $LOG_RANGE (default patch)"
+    elif printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '^[a-zA-Z0-9_-]+(\([^)]+\))?!:' \
+      || printf '%s\n%s\n' "$COMMIT_SUBJECTS" "$COMMIT_BODIES" | grep -qE 'BREAKING[ -]CHANGE:'; then
+      BUMP_TYPE="major"
+      BUMP_REASON="Conventional Commits (breaking change detected in $LOG_RANGE)"
+    elif printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '^feat(\([^)]+\))?:'; then
+      BUMP_TYPE="minor"
+      BUMP_REASON="Conventional Commits (feat detected in $LOG_RANGE)"
+    else
+      BUMP_TYPE="patch"
+      BUMP_REASON="Conventional Commits (no feat/breaking in $LOG_RANGE)"
     fi
   fi
 
   case "$BUMP_TYPE" in
     major)
-      TARGET_VERSION="$((MAJOR + 1)).0.0"
+      NEXT_CORE="$((MAJOR + 1)).0.0"
       ;;
     minor)
-      TARGET_VERSION="${MAJOR}.$((MINOR + 1)).0"
+      NEXT_CORE="${MAJOR}.$((MINOR + 1)).0"
       ;;
     patch)
-      TARGET_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
+      NEXT_CORE="${MAJOR}.${MINOR}.$((PATCH + 1))"
       ;;
   esac
+
+  if [[ "$DEV_MODE" -eq 1 || "$CURRENT_BRANCH" != "main" ]]; then
+    TARGET_VERSION="${NEXT_CORE}-dev"
+  else
+    TARGET_VERSION="$NEXT_CORE"
+  fi
 fi
 
 BADGE_VERSION="${TARGET_VERSION//-/--}"
@@ -229,7 +342,8 @@ apply_transform() {
   fi
 }
 
-echo "Last tag:       ${LAST_TAG:-<none>}"
+echo "Base version:   $CURRENT_VERSION (from RPQuest.txt)"
+echo "Git range:      $LOG_RANGE"
 echo "Target version: $TARGET_VERSION ($BUMP_REASON)"
 if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "Mode:           dry-run (no files modified)"

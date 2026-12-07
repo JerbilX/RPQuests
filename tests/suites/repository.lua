@@ -938,10 +938,10 @@ return function(T)
 
         local q1 = repo:GetQuestById(1)
         local q2 = repo:GetQuestById(2)
-        AssertEqual(q1.schemaVersion, 6, "Quest 1 upgraded to current schema v6")
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "Quest 1 upgraded to current schema")
         AssertEqual(q1.stealthMode, "optional", "requireUndetected = true migrated to stealthMode = optional")
         AssertEqual(q1.requireUndetected, nil, "Legacy requireUndetected cleared on q1")
-        AssertEqual(q2.schemaVersion, 6, "Quest 2 upgraded to current schema v6")
+        AssertEqual(q2.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "Quest 2 upgraded to current schema")
         AssertEqual(q2.stealthMode, "disabled", "requireUndetected = false migrated to stealthMode = disabled")
         AssertEqual(q2.requireUndetected, nil, "Legacy requireUndetected cleared on q2")
 
@@ -1073,7 +1073,7 @@ return function(T)
 
         local q1 = repo:GetQuestById(1)
         local q2 = repo:GetQuestById(2)
-        AssertEqual(q1.schemaVersion, 6, "v2 quest 1 migrated to schema v6")
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v2 quest 1 migrated to current schema")
         AssertEqual(q1.recommendHideMapAreas, true, "v2 hideMapArea=true preserved in recommendHideMapAreas")
         AssertEqual(q1.hideMapArea, nil, "Legacy hideMapArea cleared on q1")
         AssertEqual(q1.areaCenterX, nil, "Legacy quest-level areaCenterX cleared on q1")
@@ -1085,9 +1085,9 @@ return function(T)
         AssertEqual(q1.targets[1].customMessageInLocation, "", "Target 1 initializes customMessageInLocation")
         AssertEqual(q1.targets[1].customMessageOutsideLocation, nil, "Target 1 clears legacy customMessageOutsideLocation")
 
-        AssertEqual(q2.schemaVersion, 6, "v2 quest 2 migrated to schema v6")
+        AssertEqual(q2.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v2 quest 2 migrated to current schema")
 
-        -- v4 -> v5 -> v6 migration: consolidate customMessageOutsideLocation into customMessage and clean legacy field
+        -- v4 -> v5 -> v6 -> v7 migration: consolidate customMessageOutsideLocation into customMessage and clean legacy field
         local svV4 = {
             quests = {
                 {
@@ -1103,7 +1103,7 @@ return function(T)
         }
         repo:Initialize(svV4)
         local qV4 = repo:GetQuestById(10)
-        AssertEqual(qV4.schemaVersion, 6, "v4 quest migrated to schema v6")
+        AssertEqual(qV4.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v4 quest migrated to current schema")
         AssertEqual(qV4.targets[1].customMessage, "Legacy outside", "Empty customMessage adopts customMessageOutsideLocation")
         AssertEqual(qV4.targets[1].customMessageInLocation, "In loc", "customMessageInLocation preserved")
         AssertEqual(qV4.targets[1].customMessageOutsideLocation, nil, "Target 1 legacy customMessageOutsideLocation removed")
@@ -1171,7 +1171,7 @@ return function(T)
         local q8 = repo:GetQuestById(8)
         local q9 = repo:GetQuestById(9)
 
-        AssertEqual(q1.schemaVersion, 6, "v3 quests migrated to v6")
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v3 quests migrated to current schema")
         AssertEqual(repo:GetQuestLifecycle(q1), "draft", "q1 lifecycle=draft")
         AssertEqual(repo:GetQuestResolution(q1), nil, "q1 resolution=nil")
         AssertEqual(repo:GetQuestLifecycle(q2), "sent", "q2 lifecycle=sent")
@@ -1269,9 +1269,12 @@ return function(T)
 
         -- 4. Dynamic [%d/%d] badges in JournalEditorPane
         RPQuest.JournalTab:RefreshEditorPane()
-        local targetHdrText = RPQuest.JournalTab.editorSectionsByKey.target.headerBtn:GetText()
-        local discHdrText = RPQuest.JournalTab.editorSectionsByKey.discovery.headerBtn:GetText()
-        local dlgHdrText = RPQuest.JournalTab.editorSectionsByKey.dialogue.headerBtn:GetText()
+        RPQuest.JournalTab:SelectEditorTab("target")
+        local targetHdrText = RPQuest.JournalTab.editorActiveTabLabel:GetText()
+        RPQuest.JournalTab:SelectEditorTab("discovery")
+        local discHdrText = RPQuest.JournalTab.editorActiveTabLabel:GetText()
+        RPQuest.JournalTab:SelectEditorTab("dialogue")
+        local dlgHdrText = RPQuest.JournalTab.editorActiveTabLabel:GetText()
         AssertTrue(targetHdrText:find("[4/4]", 1, true) ~= nil, "Target section badge shows [4/4]")
         AssertTrue(discHdrText:find("[10/10]", 1, true) ~= nil, "Discovery section badge shows [10/10]")
         AssertTrue(dlgHdrText:find("[4/4]", 1, true) ~= nil, "Dialogue section badge shows [4/4]")
@@ -1412,7 +1415,7 @@ return function(T)
         })
 
         local q1 = repo:GetQuestById(1)
-        AssertEqual(q1.schemaVersion, 6, "v4 quest upgraded to v6")
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v4 quest upgraded to current schema")
         AssertEqual(q1.sequentialDiscoveries, false, "v4 quest sequentialDiscoveries defaults to false")
         AssertEqual(q1.discoveries[1].discovered, true, "v4 discovery discovered=true preserved")
         AssertEqual(q1.discoveries[1].required, false, "v4 discovery required initialized to false")
@@ -1420,7 +1423,7 @@ return function(T)
         AssertEqual(q1.dialogues[1].executed, false, "v4 dialogue executed initialized to false")
 
         local q2 = repo:GetQuestById(2)
-        AssertEqual(q2.schemaVersion, 6, "v5 quest upgraded to v6")
+        AssertEqual(q2.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v5 quest upgraded to current schema")
         AssertEqual(q2.sequentialDiscoveries, true, "v5 sequentialDiscoveries=true preserved")
         AssertEqual(q2.discoveries[1].required, true, "v5 discovery[1].required=true preserved")
         AssertEqual(q2.discoveries[2].required, false, "v5 discovery[2].required initialized to false")
@@ -1679,6 +1682,210 @@ return function(T)
         _G.SendMail = origSendMail
         _G.RequestOpenMailbox = origReqOpen
         _G.CloseMailbox = origClose
+    end)
+
+    RunTest("Issue #365: QuestRepository submodules and public facade compatibility", function()
+        local repo = RPQuest.QuestRepository
+        AssertTrue(type(RPQuest.QuestRecord) == "table", "QuestRecord submodule registered")
+        AssertTrue(type(RPQuest.QuestLifecycle) == "table", "QuestLifecycle submodule registered")
+        AssertTrue(type(RPQuest.QuestExchange) == "table", "QuestExchange submodule registered")
+        AssertTrue(type(RPQuest.QuestRuntime) == "table", "QuestRuntime submodule registered")
+
+        local expectedFacadeMethods = {
+            -- Direct QuestRepository core
+            "GetDefaults", "MigrateCharacterSavedVars", "Initialize",
+            "InvalidateActiveTargetCache", "RegisterListener", "NotifyListeners",
+            "GetSetting", "SetSetting", "GetJournalUiState", "SetLastSectionKey", "SetLastSelectedQuestId",
+            "GetAllQuests", "GetQuestsByRole", "GetCompletedQuests", "GetQuestById", "DeleteQuest",
+            -- QuestRecord delegates
+            "NormalizeName", "NormalizeAccountName", "NormalizeCharacterName",
+            "GetPlayerCharacterName", "GetAccountCharacterNames",
+            "FormatTargetEntry", "FormatTargetsSummary",
+            "BuildQuestRecord", "DuplicateQuest", "MigratePreparedQuest",
+            -- QuestLifecycle delegates
+            "AreAllObjectivesCompleted", "CanManuallyCompleteQuest", "CompleteQuest",
+            "GetQuestLifecycle", "GetQuestResolution", "IsPreparedQuest", "IsOfferedQuest",
+            "AcceptOfferedQuest", "RejectOfferedQuest",
+            "GetActiveQuest", "HasPlayableObjectives", "HasMissingDiscoveryMessage",
+            "SetActiveQuest", "ResetQuest",
+            -- QuestExchange delegates
+            "HasIngestedMail", "FindAlreadyIngestedQuest", "NormalizeImportedTargets",
+            "ApplyImportedSenderMetadata", "FinalizeImportedQuest", "ImportQuestFromCode",
+            "ExportQuestToCode", "ExportCompletionCode", "ExportRejectionCode",
+            "ExportAcceptanceCode", "ExportFailureCode", "ValidateResultCode",
+            "RecordMailDelivery", "MarkPreparedQuestSent",
+            "MarkCompletionReported", "MarkFailureReported",
+            "SaveWorldProfile", "GetWorldProfile",
+            -- QuestRuntime delegates
+            "ComputeOffsetCenter", "SetLastInteractedNpc", "GetLastInteractedNpc",
+            "HasTargetLocation", "HasQuestTargetLocation", "HasQuestSearchAreas",
+            "HasQuestDiscoveryPoints", "SetQuestMapVisibility",
+            "IsPlayerInsideTargetLocation", "IsPlayerInsideQuestArea",
+            "FindPendingTarget", "RecordTargetEliminated",
+            "HasPendingDiscoveries", "MarkDiscoveryTriggered", "MarkDialogueTriggered",
+            "RecordPlayerDetected", "FindDialogueForActiveQuest",
+            -- QuestDraftStore delegates
+            "GetDraft", "ResetDraft", "SaveDraft", "CreateNewPreparedDraft", "CommitDraftChanges",
+        }
+
+        for _, fnName in ipairs(expectedFacadeMethods) do
+            AssertEqual(type(repo[fnName]), "function", "QuestRepository facade exposes " .. fnName)
+        end
+
+        repo:Initialize(repo:GetDefaults())
+        AssertEqual(RPQuest.QuestRecord:NormalizeName(repo, "  Bandit^m "), repo:NormalizeName("  Bandit^m "), "Direct submodule and facade NormalizeName match")
+        AssertEqual(RPQuest.QuestRecord:NormalizeAccountName(repo, "Master"), repo:NormalizeAccountName("Master"), "Direct submodule and facade NormalizeAccountName match")
+
+        -- Verify cross-submodule workflow and dynamic repo dispatch
+        local events = {}
+        repo:RegisterListener(function(ev)
+            table.insert(events, ev)
+        end)
+
+        repo:SetLastInteractedNpc("Lanobert^m", 3, 12, true)
+        local lastNpc = repo:GetLastInteractedNpc()
+        AssertEqual(lastNpc.name, "Lanobert", "QuestRuntime SetLastInteractedNpc normalizes via QuestRecord")
+        AssertEqual(lastNpc.poiIndex, 12, "QuestRuntime preserves poiIndex")
+        AssertEqual(lastNpc.masterPoiCompleted, true, "QuestRuntime preserves masterPoiCompleted")
+
+        repo:SaveWorldProfile("PlayerSubmodule", {
+            characterName = "Hero^f",
+            dlcMask = "AQ",
+            esoPlus = true,
+            poiMask = "BA",
+        })
+        local wp = repo:GetWorldProfile("@PlayerSubmodule")
+        AssertTrue(wp ~= nil and wp.characters["Hero"] ~= nil, "QuestExchange stores world profile using QuestRecord normalization")
+
+        repo:ResetDraft()
+        repo:SetDraftCapturedTarget({
+            targetName = "Smuggler^m",
+            mapId = 32,
+            zoneId = 381,
+            mapName = "Auridon",
+            targetX = 0.5,
+            targetY = 0.5,
+        })
+        local prep = repo:SaveDraft("Submodule Contract", "Verify split cohesion")
+        AssertTrue(repo:IsPreparedQuest(prep), "QuestLifecycle classifies saved draft as prepared")
+        AssertEqual(repo:GetQuestLifecycle(prep), RPQuest.Constants.QUEST_LIFECYCLE.DRAFT, "Draft lifecycle")
+
+        local clone = repo:DuplicateQuest(prep.id)
+        AssertTrue(clone ~= nil and clone.id ~= prep.id, "QuestRecord DuplicateQuest clones prepared quest")
+
+        AssertTrue(repo:MarkPreparedQuestSent(prep.id, "RecipientOne"), "QuestExchange marks prepared quest sent")
+        AssertEqual(repo:GetQuestLifecycle(prep), RPQuest.Constants.QUEST_LIFECYCLE.SENT, "Sent lifecycle reflected")
+        AssertEqual(prep.sentTo, "@RecipientOne", "Recipient normalized")
+        AssertTrue(#events >= 4, "Facade listener notifications fired across submodules")
+    end)
+
+    RunTest("Issue #401: schema v8 migration, draft fields, SaveDraft, LoadQuestIntoDraft, and DuplicateQuest preserve parchment", function()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local sv = {
+            nextId = 4,
+            quests = {
+                { id = 1, schemaVersion = 7, title = "V7 Legacy", description = "No parchment", role = roles.PREPARED, targets = {} },
+                { id = 2, schemaVersion = 7, title = "V7 Invalid Medium", description = "Body", role = roles.RECEIVED, parchmentEnabled = true, parchmentMedium = "unknown_style", targets = {} },
+                { id = 3, schemaVersion = 7, title = "V7 Tablet", description = "Carved", role = roles.PREPARED, parchmentEnabled = true, parchmentMedium = "stone_tablet", targets = {} },
+            },
+        }
+        repo:Initialize(sv)
+
+        local q1 = repo:GetQuestById(1)
+        local q2 = repo:GetQuestById(2)
+        local q3 = repo:GetQuestById(3)
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v7 quest 1 migrated to v8")
+        AssertEqual(q1.parchmentEnabled, false, "v7 quest defaults parchmentEnabled to false")
+        AssertEqual(q1.parchmentMedium, "scroll", "v7 quest defaults parchmentMedium to scroll")
+        AssertEqual(q2.parchmentEnabled, true, "v7 parchmentEnabled=true preserved")
+        AssertEqual(q2.parchmentMedium, "scroll", "Invalid parchmentMedium normalized to scroll")
+        AssertEqual(q3.parchmentEnabled, true, "v7 tablet parchmentEnabled=true preserved")
+        AssertEqual(q3.parchmentMedium, "stone_tablet", "Valid parchmentMedium preserved on migration")
+
+        repo:ResetDraft()
+        repo:UpdateDraftFields({
+            title = "Letter Quest",
+            description = "Meet at the docks at midnight.",
+            parchmentEnabled = true,
+            parchmentMedium = "bloody_yellowed_paper",
+        })
+        local saved = repo:SaveDraft()
+        AssertEqual(saved.parchmentEnabled, true, "SaveDraft persists parchmentEnabled")
+        AssertEqual(saved.parchmentMedium, "bloody_yellowed_paper", "SaveDraft persists parchmentMedium")
+
+        local loaded = repo:LoadQuestIntoDraft(saved.id)
+        AssertEqual(loaded.parchmentEnabled, true, "LoadQuestIntoDraft restores parchmentEnabled")
+        AssertEqual(loaded.parchmentMedium, "bloody_yellowed_paper", "LoadQuestIntoDraft restores parchmentMedium")
+
+        local dup = repo:DuplicateQuest(saved.id)
+        AssertEqual(dup.parchmentEnabled, true, "DuplicateQuest preserves parchmentEnabled")
+        AssertEqual(dup.parchmentMedium, "bloody_yellowed_paper", "DuplicateQuest preserves parchmentMedium")
+    end)
+
+    RunTest("Issue #402: schema v9 migration, dialogue parchment draft/save/load/dup, and unlock/reset lifecycle", function()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local sv = {
+            nextId = 3,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = 8,
+                    title = "V8 Quest",
+                    description = "Legacy v8 dialogue",
+                    role = roles.RECEIVED,
+                    dialogues = {
+                        { npcName = "Scout", zoneId = 381, clue = "Report", response = "Here is a note." },
+                        { npcName = "Scribe", zoneId = 381, clue = "Ask", response = "Take this.", parchmentEnabled = true, parchmentTitle = "Note", parchmentBody = "Secret", parchmentMedium = "bad_medium" },
+                    },
+                },
+            },
+        }
+        repo:Initialize(sv)
+
+        local q1 = repo:GetQuestById(1)
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v8 quest migrated to v9")
+        AssertEqual(q1.dialogues[1].parchmentEnabled, false, "v8 dialogue defaults parchmentEnabled to false")
+        AssertEqual(q1.dialogues[1].parchmentTitle, "", "v8 dialogue defaults parchmentTitle to empty")
+        AssertEqual(q1.dialogues[1].parchmentBody, "", "v8 dialogue defaults parchmentBody to empty")
+        AssertEqual(q1.dialogues[1].parchmentMedium, "scroll", "v8 dialogue defaults parchmentMedium to scroll")
+        AssertEqual(q1.dialogues[1].parchmentUnlocked, false, "v8 dialogue defaults parchmentUnlocked to false")
+        AssertEqual(q1.dialogues[2].parchmentEnabled, true, "v8 dialogue parchmentEnabled preserved")
+        AssertEqual(q1.dialogues[2].parchmentMedium, "scroll", "v8 invalid dialogue parchmentMedium normalized to scroll")
+
+        repo:ResetDraft()
+        repo:UpdateDraftFields({ title = "Spy Trail", description = "Find the cipher." })
+        local _, idx = repo:AddDraftDialogue("Informant", 381, "Take this cipher.", "Ask about cipher")
+        repo:UpdateDraftDialogue(idx, {
+            parchmentEnabled = true,
+            parchmentTitle = "Cipher Key",
+            parchmentBody = "Meet at the lighthouse at dusk.",
+            parchmentMedium = "elven_scroll",
+        })
+        local saved = repo:SaveDraft()
+        AssertEqual(saved.dialogues[1].parchmentEnabled, true, "SaveDraft persists dialogue parchmentEnabled")
+        AssertEqual(saved.dialogues[1].parchmentTitle, "Cipher Key", "SaveDraft persists dialogue parchmentTitle")
+        AssertEqual(saved.dialogues[1].parchmentBody, "Meet at the lighthouse at dusk.", "SaveDraft persists dialogue parchmentBody")
+        AssertEqual(saved.dialogues[1].parchmentMedium, "elven_scroll", "SaveDraft persists dialogue parchmentMedium")
+        AssertEqual(saved.dialogues[1].parchmentUnlocked, false, "SaveDraft initializes parchmentUnlocked=false")
+
+        local loaded = repo:LoadQuestIntoDraft(saved.id)
+        AssertEqual(loaded.dialogues[1].parchmentTitle, "Cipher Key", "LoadQuestIntoDraft restores dialogue parchmentTitle")
+        AssertEqual(loaded.dialogues[1].parchmentMedium, "elven_scroll", "LoadQuestIntoDraft restores dialogue parchmentMedium")
+
+        local dup = repo:DuplicateQuest(saved.id)
+        AssertEqual(dup.dialogues[1].parchmentEnabled, true, "DuplicateQuest preserves dialogue parchmentEnabled")
+        AssertEqual(dup.dialogues[1].parchmentBody, "Meet at the lighthouse at dusk.", "DuplicateQuest preserves dialogue parchmentBody")
+
+        repo:SetActiveQuest(saved.id)
+        local ok, unlockedQuest, _, triggeredDlg = repo:MarkDialogueTriggered(saved.id, 1)
+        AssertEqual(ok, true, "MarkDialogueTriggered succeeds")
+        AssertEqual(unlockedQuest.dialogues[1].parchmentUnlocked, true, "MarkDialogueTriggered unlocks dialogue parchment")
+        AssertEqual(triggeredDlg.parchmentUnlocked, true, "Returned dialogue has parchmentUnlocked=true")
+
+        repo:ResetQuest(saved.id)
+        AssertEqual(saved.dialogues[1].parchmentUnlocked, false, "ResetQuest resets parchmentUnlocked to false")
     end)
 
 end

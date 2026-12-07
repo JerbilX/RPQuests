@@ -469,7 +469,7 @@ return function(T)
 
         local decoded, decErr = RPQuest.ShareCodec:DecodeQuest(code)
         AssertTrue(decoded ~= nil, "v3 quest decoded cleanly: " .. tostring(decErr))
-        AssertEqual(decoded.schemaVersion, 6, "Decoded quest has schemaVersion = 6")
+        AssertEqual(decoded.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "Decoded quest has current schemaVersion")
         AssertEqual(decoded.recommendHideMapAreas, false, "recommendHideMapAreas = false preserved")
         AssertEqual(decoded.showSearchAreas, nil, "Local preference showSearchAreas never serialized")
         AssertEqual(decoded.showLocationAreas, nil, "Local preference showLocationAreas never serialized")
@@ -514,7 +514,7 @@ return function(T)
         local legacyCode = RPQuest.ShareCodec:EncodeQuest(legacyV2Payload)
         local legacyDecoded = RPQuest.ShareCodec:DecodeQuest(legacyCode)
         AssertTrue(legacyDecoded ~= nil, "Older RPQ3-style payload decodes cleanly")
-        AssertEqual(legacyDecoded.schemaVersion, 6, "Decoded older RPQ3 payload upgraded to schema v6")
+        AssertEqual(legacyDecoded.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "Decoded older RPQ3 payload upgraded to current schema")
         AssertEqual(legacyDecoded.recommendHideMapAreas, true, "Older hideMapArea bit mapped to recommendHideMapAreas")
         AssertTrue(math.abs(legacyDecoded.targets[1].areaCenterX - 0.42) < 0.001, "Target inherits header areaCenterX")
         AssertTrue(math.abs(legacyDecoded.targets[1].areaCenterY - 0.58) < 0.001, "Target inherits header areaCenterY")
@@ -734,7 +734,7 @@ return function(T)
         AssertTrue(code ~= nil and code:sub(1, 5) == "RPQ3:", "v6 quest encodes to RPQ3: " .. tostring(encErr))
         local decoded, decErr = RPQuest.ShareCodec:DecodeQuest(code)
         AssertTrue(decoded ~= nil, "v6 quest decodes cleanly: " .. tostring(decErr))
-        AssertEqual(decoded.schemaVersion, 6, "Decoded quest is schema v6")
+        AssertEqual(decoded.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "Decoded quest is current schema")
         AssertEqual(decoded.icon, "search", "Icon preserved alongside extended flags")
         AssertEqual(decoded.stealthMode, RPQuest.Constants.STEALTH_MODE.REQUIRED, "Stealth required preserved")
         AssertEqual(decoded.sequentialDiscoveries, true, "sequentialDiscoveries=true preserved")
@@ -821,6 +821,140 @@ return function(T)
         ffDec.completed = true
         local ffComp = RPQuest.ShareCodec:EncodeCompletion(ffDec, "Roleplayer", 1700009999)
         AssertTrue(RPQuest.ShareCodec:ValidateCompletionForQuest(freeForm, ffComp), "Free-form RPQC1 completion validates against original")
+    end)
+
+    RunTest("RPQ3 dialogue announcementMessage round-trip and backwards compatibility", function()
+        local questWithMsgs = {
+            title = "Whispered Clues",
+            description = "Check dialogue announcement encoding.",
+            mapId = 32,
+            zoneId = 381,
+            mapName = "Auridon",
+            dialogues = {
+                { npcName = "Merchant", zoneId = 381, clue = "C1", response = "R1", announcementMessage = nil },
+                { npcName = "Guard", zoneId = 381, clue = "C2", response = "R2", announcementMessage = "The merchant looks at you nervously" },
+                { npcName = "Scout", zoneId = 381, clue = "C3", response = "R3", announcementMessage = "" },
+            },
+        }
+        local code, err = RPQuest.ShareCodec:EncodeQuest(questWithMsgs)
+        AssertTrue(code ~= nil, "Quest with dialogue announcements encodes: " .. tostring(err))
+        local dec, decErr = RPQuest.ShareCodec:DecodeQuest(code)
+        AssertTrue(dec ~= nil, "Quest with dialogue announcements decodes: " .. tostring(decErr))
+        AssertEqual(#dec.dialogues, 3, "All 3 dialogues decoded")
+        AssertEqual(dec.dialogues[1].announcementMessage, nil, "Unset dialogue announcement remains nil")
+        AssertEqual(dec.dialogues[2].announcementMessage, "The merchant looks at you nervously", "Custom dialogue announcement preserved")
+        AssertEqual(dec.dialogues[3].announcementMessage, "", "Explicit empty dialogue announcement preserved as empty string")
+
+        local sigOrig = RPQuest.ShareCodec:ComputeQuestSignature(questWithMsgs)
+        local sigDec = RPQuest.ShareCodec:ComputeQuestSignature(dec)
+        AssertEqual(sigOrig, sigDec, "Canonical signature matches for dialogue announcementMessage")
+    end)
+
+    RunTest("Issue #401: ShareCodec round-trips parchmentEnabled and BOOK_MEDIUM_* catalog alongside allowCoop", function()
+        local mediums = RPQuest.Constants.PARCHMENT_MEDIUMS
+        AssertTrue(type(mediums) == "table" and #mediums >= 6, "PARCHMENT_MEDIUMS catalog populated")
+
+        for _, entry in ipairs(mediums) do
+            local quest = {
+                title = "Parchment " .. entry.id,
+                description = "A sealed dispatch written in " .. entry.id .. " style.",
+                mapId = 32,
+                zoneId = 381,
+                mapName = "Auridon",
+                allowCoop = (entry.wireId % 2 == 0),
+                parchmentEnabled = true,
+                parchmentMedium = entry.id,
+                targets = {
+                    { name = "Courier", requiredCount = 1, zoneId = 381, worldX = 1000, worldZ = 2000, radius = 2350, areaCenterX = 0.5, areaCenterY = 0.5, areaRadius = 0.039 },
+                },
+            }
+            local code, err = RPQuest.ShareCodec:EncodeQuest(quest)
+            AssertTrue(code ~= nil, "Parchment quest encodes (" .. entry.id .. "): " .. tostring(err))
+            local dec, decErr = RPQuest.ShareCodec:DecodeQuest(code)
+            AssertTrue(dec ~= nil, "Parchment quest decodes (" .. entry.id .. "): " .. tostring(decErr))
+            AssertEqual(dec.parchmentEnabled, true, "parchmentEnabled preserved for " .. entry.id)
+            AssertEqual(dec.parchmentMedium, entry.id, "parchmentMedium preserved for " .. entry.id)
+            AssertEqual(dec.allowCoop, quest.allowCoop, "allowCoop preserved alongside parchment for " .. entry.id)
+            AssertEqual(RPQuest.ShareCodec:ComputeQuestSignature(quest), RPQuest.ShareCodec:ComputeQuestSignature(dec), "Signature matches for " .. entry.id)
+        end
+
+        local disabledQuest = {
+            title = "Plain Quest",
+            description = "No parchment configured.",
+            mapId = 32,
+            zoneId = 381,
+            mapName = "Auridon",
+            parchmentEnabled = false,
+            parchmentMedium = "stone_tablet",
+            targets = {
+                { name = "Bandit", requiredCount = 1, zoneId = 381, worldX = 1000, worldZ = 2000, radius = 2350, areaCenterX = 0.5, areaCenterY = 0.5, areaRadius = 0.039 },
+            },
+        }
+        local plainCode = RPQuest.ShareCodec:EncodeQuest(disabledQuest)
+        local plainDec = RPQuest.ShareCodec:DecodeQuest(plainCode)
+        AssertEqual(plainDec.parchmentEnabled, false, "parchmentEnabled=false preserved")
+        AssertEqual(plainDec.parchmentMedium, "scroll", "Disabled parchment defaults to scroll on decode")
+    end)
+
+    RunTest("Issue #402: ShareCodec RPQ3 round-trip preserves NPC dialogue parchment fields alongside quest parchment", function()
+        local quest = {
+            title = "Courier Intercept",
+            description = "Intercept the courier.",
+            mapId = 32,
+            zoneId = 381,
+            mapName = "Auridon",
+            parchmentEnabled = true,
+            parchmentMedium = "letter",
+            dialogues = {
+                {
+                    npcName = "Dockmaster",
+                    zoneId = 381,
+                    clue = "Ask about cargo",
+                    response = "Here is the manifest.",
+                    parchmentEnabled = true,
+                    parchmentTitle = "Cargo Manifest",
+                    parchmentBody = "Three crates bound for Daggerfall.",
+                    parchmentMedium = "yellowed_paper",
+                },
+                {
+                    npcName = "Guard",
+                    zoneId = 381,
+                    clue = "Bribe",
+                    response = "Move along.",
+                    parchmentEnabled = false,
+                },
+                {
+                    npcName = "Informant",
+                    zoneId = 381,
+                    clue = "Whispers",
+                    response = "Read this carefully.",
+                    parchmentEnabled = true,
+                    parchmentTitle = "Encoded Note",
+                    parchmentBody = "The captain sails at midnight.",
+                    parchmentMedium = "bloody_yellowed_paper",
+                },
+            },
+        }
+
+        local code, err = RPQuest.ShareCodec:EncodeQuest(quest)
+        AssertTrue(code ~= nil, "Quest with dialogue parchments encodes: " .. tostring(err))
+        local dec, decErr = RPQuest.ShareCodec:DecodeQuest(code)
+        AssertTrue(dec ~= nil, "Quest with dialogue parchments decodes: " .. tostring(decErr))
+        AssertEqual(dec.parchmentEnabled, true, "Quest parchmentEnabled preserved")
+        AssertEqual(dec.parchmentMedium, "letter", "Quest parchmentMedium preserved")
+        AssertEqual(#dec.dialogues, 3, "All 3 dialogues decoded")
+
+        AssertEqual(dec.dialogues[1].parchmentEnabled, true, "Dialogue 1 parchmentEnabled=true")
+        AssertEqual(dec.dialogues[1].parchmentTitle, "Cargo Manifest", "Dialogue 1 parchmentTitle preserved")
+        AssertEqual(dec.dialogues[1].parchmentBody, "Three crates bound for Daggerfall.", "Dialogue 1 parchmentBody preserved")
+        AssertEqual(dec.dialogues[1].parchmentMedium, "yellowed_paper", "Dialogue 1 parchmentMedium preserved")
+
+        AssertEqual(dec.dialogues[2].parchmentEnabled, false, "Dialogue 2 parchmentEnabled=false preserved")
+
+        AssertEqual(dec.dialogues[3].parchmentEnabled, true, "Dialogue 3 parchmentEnabled=true")
+        AssertEqual(dec.dialogues[3].parchmentTitle, "Encoded Note", "Dialogue 3 parchmentTitle preserved")
+        AssertEqual(dec.dialogues[3].parchmentBody, "The captain sails at midnight.", "Dialogue 3 parchmentBody preserved")
+        AssertEqual(dec.dialogues[3].parchmentMedium, "bloody_yellowed_paper", "Dialogue 3 parchmentMedium preserved")
     end)
 
 end

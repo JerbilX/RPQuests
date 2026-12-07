@@ -59,8 +59,6 @@ EVENT_ZONE_CHANGED = 131072
 EVENT_GAMEPAD_PREFERRED_MODE_CHANGED = 131073
 EVENT_SCREEN_RESIZED = 131074
 EVENT_JUSTICE_BOUNTY_PAYOFF_AMOUNT_UPDATED = 131200
-EVENT_JUSTICE_INFAMY_UPDATED = 131201
-EVENT_JUSTICE_PICKPOCKET_FAILED = 131202
 EVENT_MAIL_OPEN_MAILBOX = 131300
 EVENT_MAIL_CLOSE_MAILBOX = 131301
 EVENT_MAIL_SEND_SUCCESS = 131302
@@ -74,7 +72,13 @@ MAIL_SEND_RESULT_MAILBOX_NOT_OPEN = 11
 MAIL_SEND_RESULT_RECIPIENT_NOT_FOUND = 15
 GetDisplayName = GetDisplayName or function() return mockState.displayName or "@TestPlayer" end
 EVENT_CHATTER_BEGIN = 131400
+EVENT_CLIENT_INTERACT_RESULT = 131401
+CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE = 1
+CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE = 2
+CLIENT_INTERACT_RESULT_GENERIC_ERROR = 3
 EVENT_GROUP_UPDATE = 131500
+EVENT_GROUP_MEMBER_LEFT = 131501
+EVENT_GROUP_MEMBER_CONNECTED_STATUS = 131502
 MODIFY_TEXT_TYPE_UPPERCASE = 1
 SI_NOTIFYTEXT_QUEST_ACCEPT = SI_NOTIFYTEXT_QUEST_ACCEPT or "Quest Accepted: <<1>>"
 UI_ALERT_CATEGORY_ALERT = 0
@@ -124,6 +128,36 @@ SOUNDS.DEFAULT_CLICK = "Default_Click"
 SOUNDS.EDIT_CLICK = "Edit_Click"
 ESO_Dialogs = ESO_Dialogs or {}
 ZO_Dialogs_ShowDialog = ZO_Dialogs_ShowDialog or function() end
+ZO_Dialogs_IsShowingDialog = ZO_Dialogs_IsShowingDialog or function()
+    return mockState.showingDialog == true
+end
+BOOK_MEDIUM_NONE = BOOK_MEDIUM_NONE or 0
+BOOK_MEDIUM_ANIMAL_SKIN = BOOK_MEDIUM_ANIMAL_SKIN or 1
+BOOK_MEDIUM_BLOODY_YELLOWED_PAPER = BOOK_MEDIUM_BLOODY_YELLOWED_PAPER or 2
+BOOK_MEDIUM_ELVEN_SCROLL = BOOK_MEDIUM_ELVEN_SCROLL or 3
+BOOK_MEDIUM_LETTER = BOOK_MEDIUM_LETTER or 4
+BOOK_MEDIUM_METAL = BOOK_MEDIUM_METAL or 5
+BOOK_MEDIUM_METAL_TABLET = BOOK_MEDIUM_METAL_TABLET or 6
+BOOK_MEDIUM_NOTE = BOOK_MEDIUM_NOTE or 7
+BOOK_MEDIUM_RUBBING_PAPER = BOOK_MEDIUM_RUBBING_PAPER or 8
+BOOK_MEDIUM_SCROLL = BOOK_MEDIUM_SCROLL or 9
+BOOK_MEDIUM_STONE_TABLET = BOOK_MEDIUM_STONE_TABLET or 10
+BOOK_MEDIUM_YELLOWED_PAPER = BOOK_MEDIUM_YELLOWED_PAPER or 11
+LORE_READER = LORE_READER or {
+    Show = function(_self, title, body, medium, showTitle)
+        mockState.loreReaderCalls = mockState.loreReaderCalls or {}
+        table.insert(mockState.loreReaderCalls, {
+            title = title,
+            body = body,
+            medium = medium,
+            showTitle = showTitle,
+        })
+        if SCENE_MANAGER and SCENE_MANAGER.Show then
+            local sceneName = SCENE_MANAGER:IsShowing("questJournal") and "loreReaderCustomKeyboard" or "loreReaderDefault"
+            SCENE_MANAGER:Show(sceneName)
+        end
+    end,
+}
 KEYBIND_STRIP = KEYBIND_STRIP or {
     UpdateKeybindButtonGroup = function() end,
     AddKeybindButtonGroup = function() end,
@@ -177,12 +211,120 @@ DoesUnitExist = function(tag)
 end
 
 GetTimeStamp = function()
-    return os.time()
+    return mockState.now or os.time()
 end
 
 GetUnitName = function(tag)
     if tag == "reticleover" then return mockState.reticleName end
-    return "Jugador"
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        return mockState.groupUnits[tag].characterName or tag
+    end
+    return mockState.playerName or "Jugador"
+end
+
+GetUnitDisplayName = function(tag)
+    if tag == "player" then
+        return GetDisplayName()
+    end
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        return mockState.groupUnits[tag].displayName or ""
+    end
+    return ""
+end
+
+GetGroupSize = function()
+    if type(mockState.groupUnitOrder) == "table" then
+        return #mockState.groupUnitOrder
+    end
+    return 0
+end
+
+GetGroupUnitTagByIndex = function(index)
+    if type(mockState.groupUnitOrder) == "table" then
+        return mockState.groupUnitOrder[index]
+    end
+    return nil
+end
+
+IsGroupCompanionUnitTag = function(tag)
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        return mockState.groupUnits[tag].isCompanion == true
+    end
+    return false
+end
+
+IsUnitOnline = function(tag)
+    if tag == "player" then return true end
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        if mockState.groupUnits[tag].online ~= nil then
+            return mockState.groupUnits[tag].online == true
+        end
+    end
+    return true
+end
+
+IsGroupMemberInSameInstanceAsPlayer = function(tag)
+    if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
+        if mockState.groupUnits[tag].sameInstance ~= nil then
+            return mockState.groupUnits[tag].sameInstance == true
+        end
+    end
+    return true
+end
+
+GetNumZones = function()
+    return mockState.numZones or 4
+end
+
+IsZoneCollectibleLocked = function(zoneIndex)
+    if type(mockState.lockedZones) == "table" then
+        return mockState.lockedZones[zoneIndex] == true
+    end
+    return false
+end
+
+IsESOPlusSubscriber = function()
+    return mockState.esoPlus == true
+end
+
+GetNumPOIs = function(zoneIndex)
+    if type(mockState.poisPerZone) == "table" then
+        return mockState.poisPerZone[zoneIndex] or 0
+    end
+    return mockState.defaultPoisPerZone or 5
+end
+
+GetZoneIndex = function(zoneId)
+    if type(mockState.zoneIdToIndex) == "table" and mockState.zoneIdToIndex[zoneId] then
+        return mockState.zoneIdToIndex[zoneId]
+    end
+    if type(zoneId) == "number" and zoneId >= 1 and zoneId <= (mockState.numZones or 4) then
+        return zoneId
+    end
+    return nil
+end
+
+GetPOIMapInfo = function(zoneIndex, poiIndex)
+    local discovered = false
+    if type(mockState.discoveredPois) == "table" then
+        local z = mockState.discoveredPois[zoneIndex]
+        if type(z) == "table" then
+            discovered = (z[poiIndex] == true)
+        end
+    end
+    local nx, nz = 0.5, 0.5
+    if type(mockState.poiCoords) == "table" then
+        local zc = mockState.poiCoords[zoneIndex]
+        if type(zc) == "table" and type(zc[poiIndex]) == "table" then
+            nx = zc[poiIndex].x or 0.5
+            nz = zc[poiIndex].z or 0.5
+        end
+    end
+    return nx, nz, 0, "", true, false, discovered, false
+end
+
+ZO_Dialogs_GetEditBoxText = function(dialog)
+    return dialog and dialog._editText or ""
 end
 
 GetNumCharacters = function()
@@ -216,6 +358,10 @@ end
 IsUnitInCombat = function(tag)
     if tag == "player" then return mockState.playerInCombat == true end
     return false
+end
+
+IsInteracting = function()
+    return mockState.isInteracting == true
 end
 
 IsUnitAttackable = function(tag)
@@ -319,6 +465,10 @@ GetMapPlayerPosition = function(unitTag)
 end
 
 GetUnitWorldPosition = function(unitTag)
+    if unitTag ~= "player" and type(mockState.groupUnits) == "table" and mockState.groupUnits[unitTag] then
+        local u = mockState.groupUnits[unitTag]
+        return u.zoneId or mockState.zoneId, u.worldX or mockState.worldX, u.worldY or mockState.worldY, u.worldZ or mockState.worldZ
+    end
     return mockState.zoneId, mockState.worldX, mockState.worldY, mockState.worldZ
 end
 
@@ -553,12 +703,18 @@ dofile("lang/zh.lua")
 dofile("src/Locale.lua")
 dofile("src/BinaryCodec.lua")
 dofile("src/ShareCodec.lua")
+dofile("src/WorldProfile.lua")
 dofile("src/QuestDraftStore.lua")
 dofile("src/QuestMigration.lua")
+dofile("src/QuestRecord.lua")
+dofile("src/QuestLifecycle.lua")
+dofile("src/QuestExchange.lua")
+dofile("src/QuestRuntime.lua")
 dofile("src/QuestRepository.lua")
 dofile("src/TutorialQuest.lua")
 dofile("src/Announcements.lua")
 dofile("src/TargetCapture.lua")
+dofile("src/CoopTracker.lua")
 dofile("src/CombatTracker.lua")
 dofile("src/DiscoveryTracker.lua")
 dofile("src/DialogueInjector.lua")
@@ -567,6 +723,10 @@ dofile("src/CompassAreaGlow.lua")
 dofile("src/MailInbox.lua")
 dofile("src/MailTransport.lua")
 dofile("src/JournalWidgets.lua")
+dofile("src/JournalModeBar.lua")
+dofile("src/JournalAccordion.lua")
+dofile("src/JournalQuestList.lua")
+dofile("src/JournalActions.lua")
 dofile("src/JournalDetailPane.lua")
 dofile("src/JournalEditorSections.lua")
 dofile("src/JournalEditorPane.lua")
@@ -622,7 +782,9 @@ local suitePaths = {
     "tests/suites/mail_transport.lua",
     "tests/suites/mail_inbox.lua",
     "tests/suites/mail_lifecycle.lua",
+    "tests/suites/world_profile.lua",
     "tests/suites/tutorial.lua",
+    "tests/suites/coop.lua",
 }
 
 local origTutorialInit = RPQuest.TutorialQuest.InitializeForRepository

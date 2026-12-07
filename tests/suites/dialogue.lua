@@ -272,6 +272,14 @@ return function(T)
         AssertEqual(RPQuest.MailTransport.GetGroupMemberDisplayNames, nil, "MailTransport:GetGroupMemberDisplayNames removed")
 
         -- Simulate grouped player receiving and accepting quest via mail without /reloadui
+        local origIsUnitGrouped = _G.IsUnitGrouped
+        local origGetGroupSize = _G.GetGroupSize
+        local origGetGroupUnitTagByIndex = _G.GetGroupUnitTagByIndex
+        local origAreUnitsEqual = _G.AreUnitsEqual
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        local origGetMapPlayerPosition = _G.GetMapPlayerPosition
+        local origGetTimeStamp = _G.GetTimeStamp
+
         local isGrouped = true
         _G.IsUnitGrouped = function() return isGrouped end
         _G.GetGroupSize = function() return 2 end
@@ -335,6 +343,13 @@ return function(T)
         AssertEqual(#injectedOptions, 2, "DialogueInjector injects clue + goodbye immediately without /reloadui")
         AssertEqual(injectedOptions[1].text, "¿Qué sabes del bandido?", "Injected option has expected clue text")
         _G.GetUnitName = origUnitName
+        _G.IsUnitGrouped = origIsUnitGrouped
+        _G.GetGroupSize = origGetGroupSize
+        _G.GetGroupUnitTagByIndex = origGetGroupUnitTagByIndex
+        _G.AreUnitsEqual = origAreUnitsEqual
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+        _G.GetMapPlayerPosition = origGetMapPlayerPosition
+        _G.GetTimeStamp = origGetTimeStamp
     end)
 
     RunTest("Issue #345: MarkDialogueTriggered persistence, idempotency, dialogue-only auto-completion, and mixed/free-form rules", function()
@@ -479,6 +494,247 @@ return function(T)
         AssertEqual(RPQuest.QuestRepository:AreAllObjectivesCompleted(freeform), false, "Pure free-form quest does not auto-complete")
 
         _G.GetUnitName = origUnitName
+    end)
+
+    RunTest("Dialogue announcements: default, custom, suppressed empty, and Test Quest parity", function()
+        RPQuest.QuestRepository:ResetDraft()
+        RPQuest.QuestRepository:SetActiveQuest(nil)
+
+        -- Draft store ResolveDialogueAnnouncementInput + UpdateDraftDialogue
+        RPQuest.QuestRepository:ResetDraft()
+        local _, idx1 = RPQuest.QuestRepository:AddDraftDialogue("Merchant", 381, "Resp 1", "Clue 1")
+        local _, idx2 = RPQuest.QuestRepository:AddDraftDialogue("Guard", 381, "Resp 2", "Clue 2")
+        local _, idx3 = RPQuest.QuestRepository:AddDraftDialogue("Scout", 381, "Resp 3", "Clue 3")
+
+        local defaultStr = RPQuest.Locale:Get("CSA_DIALOGUE_PROGRESS", "Merchant")
+        AssertEqual(defaultStr, "Dialogue (Merchant)", "Default CSA_DIALOGUE_PROGRESS omits X / Y counter")
+
+        AssertEqual(RPQuest.QuestDraftStore:ResolveDialogueAnnouncementInput("Merchant", defaultStr), false, "Unmodified default text resolves to false (nil)")
+        AssertEqual(RPQuest.QuestDraftStore:ResolveDialogueAnnouncementInput("Guard", "The guard eyes your coin purse"), "The guard eyes your coin purse", "Custom text preserved")
+        AssertEqual(RPQuest.QuestDraftStore:ResolveDialogueAnnouncementInput("Scout", ""), "", "Explicit empty string preserved")
+
+        RPQuest.QuestRepository:UpdateDraftDialogue(idx1, { announcementMessage = false })
+        RPQuest.QuestRepository:UpdateDraftDialogue(idx2, { announcementMessage = "The guard eyes your coin purse" })
+        RPQuest.QuestRepository:UpdateDraftDialogue(idx3, { announcementMessage = "" })
+
+        local testQuest = RPQuest.QuestRepository:SaveDraft("Dialogue Announcements Test", "Test all three announcement modes.")
+        RPQuest.QuestRepository:SetActiveQuest(testQuest.id)
+
+        -- 1. Default (nil) -> "Dialogue (Merchant)" without X / Y, plus sound
+        mockState.csaMessages = {}
+        mockState.soundsPlayed = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(testQuest, testQuest.dialogues[1])
+        AssertEqual(#mockState.csaMessages, 1, "Default dialogue emits 1 CSA banner")
+        AssertEqual(mockState.csaMessages[1].mainText, "Dialogue (Merchant)", "Default dialogue banner omits X / Y total count")
+        AssertEqual(mockState.csaMessages[1].sound, SOUNDS.QUEST_OBJECTIVE_INCREMENT, "Default dialogue banner plays increment sound")
+
+        -- 2. Custom non-empty -> custom text in CSA banner
+        mockState.csaMessages = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(testQuest, testQuest.dialogues[2])
+        AssertEqual(#mockState.csaMessages, 1, "Custom dialogue emits 1 CSA banner")
+        AssertEqual(mockState.csaMessages[1].mainText, "The guard eyes your coin purse", "Custom dialogue banner displays custom text")
+        AssertEqual(mockState.csaMessages[1].sound, SOUNDS.QUEST_OBJECTIVE_INCREMENT, "Custom dialogue banner plays increment sound")
+
+        -- 3. Explicit empty ("") -> suppresses CSA banner, plays sound via PlaySound
+        mockState.csaMessages = {}
+        mockState.soundsPlayed = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(testQuest, testQuest.dialogues[3])
+        AssertEqual(#mockState.csaMessages, 0, "Empty dialogue announcement suppresses CSA banner")
+        AssertEqual(#mockState.soundsPlayed, 1, "Empty dialogue announcement still plays sound")
+        AssertEqual(mockState.soundsPlayed[1], SOUNDS.QUEST_OBJECTIVE_INCREMENT, "Empty dialogue announcement plays QUEST_OBJECTIVE_INCREMENT")
+
+        -- 4. Received quest behaves identically to Test Quest
+        local code = RPQuest.ShareCodec:EncodeQuest(testQuest)
+        local decoded = RPQuest.ShareCodec:DecodeQuest(code)
+        local rxQuest = RPQuest.QuestRepository:ImportQuestFromCode(code, "@Master")
+        RPQuest.QuestRepository:SetActiveQuest(rxQuest.id)
+        AssertTrue(decoded ~= nil, "Decoded quest present")
+
+        mockState.csaMessages = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(rxQuest, rxQuest.dialogues[1])
+        AssertEqual(mockState.csaMessages[1].mainText, "Dialogue (Merchant)", "Received quest default matches Test Quest")
+
+        mockState.csaMessages = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(rxQuest, rxQuest.dialogues[2])
+        AssertEqual(mockState.csaMessages[1].mainText, "The guard eyes your coin purse", "Received quest custom matches Test Quest")
+
+        mockState.csaMessages = {}
+        mockState.soundsPlayed = {}
+        RPQuest.Announcements:AnnounceDialogueProgress(rxQuest, rxQuest.dialogues[3])
+        AssertEqual(#mockState.csaMessages, 0, "Received quest empty suppresses CSA banner")
+        AssertEqual(mockState.soundsPlayed[1], SOUNDS.QUEST_OBJECTIVE_INCREMENT, "Received quest empty plays sound")
+    end)
+
+    RunTest("Issue #402: DialogueInjector unlocks and auto-opens dialogue parchment via LORE_READER even while interacting", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize()
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        RPQuest.QuestRepository:Initialize({
+            nextId = 902,
+            quests = {
+                {
+                    id = 901,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Parchment Dialogue Quest",
+                    description = "Talk to the informant.",
+                    role = roles.RECEIVED,
+                    lifecycle = RPQuest.Constants.QUEST_LIFECYCLE.RECEIVED,
+                    resolution = RPQuest.Constants.QUEST_RESOLUTION.ACCEPTED,
+                    status = statuses.ACTIVE,
+                    dialogues = {
+                        {
+                            npcName = "Informant",
+                            zoneId = 381,
+                            clue = "Hand over the note",
+                            response = "Read it before anyone sees.",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Informant's Note",
+                            parchmentBody = "Meet at the ruined tower.",
+                            parchmentMedium = "note",
+                            parchmentUnlocked = false,
+                        },
+                    },
+                },
+            },
+        })
+        RPQuest.DialogueInjector:Initialize()
+        local q = RPQuest.QuestRepository:GetQuestById(901)
+        RPQuest.QuestRepository:SetActiveQuest(q.id)
+
+        local origGetUnitName = _G.GetUnitName
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        local origZOInteraction = _G.ZO_Interaction
+
+        _G.GetUnitName = function(unit)
+            if unit == "interact" then return "Informant" end
+            return "Player"
+        end
+        _G.GetUnitWorldPosition = function() return 381, 0, 0, 0 end
+
+        local populatedOptions = {}
+        local MockInteraction = {
+            control = { GetNamedChild = function() return nil end },
+            optionControls = {},
+            PopulateChatterOption = function(_, controlID, optionIndex, optionText, optionType)
+                table.insert(populatedOptions, {
+                    controlID = controlID,
+                    optionIndex = optionIndex,
+                    optionText = optionText,
+                    optionType = optionType,
+                })
+            end,
+            FinalizeChatterOptions = function(_, optionCount) return optionCount end,
+            PopulateChatterOptions = function(selfObj)
+                selfObj:PopulateChatterOption(1, function() end, "Goodbye", CHATTER_GOODBYE)
+                selfObj:FinalizeChatterOptions(1)
+                return 1, {}
+            end,
+        }
+        _G.ZO_Interaction = MockInteraction
+        RPQuest.DialogueInjector:InstallHooks()
+
+        mockState.isInteracting = true
+        mockState.playerInCombat = false
+        mockState.showingDialog = false
+        mockState.loreReaderCalls = {}
+
+        MockInteraction:PopulateChatterOptions(0)
+        AssertEqual(#populatedOptions, 2, "Injected dialogue option + goodbye")
+        populatedOptions[1].optionIndex()
+
+        AssertEqual(q.dialogues[1].executed, true, "Dialogue marked executed")
+        AssertEqual(q.dialogues[1].parchmentUnlocked, true, "Dialogue parchment unlocked")
+        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER opened automatically during NPC interaction")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Informant's Note", "LORE_READER receives dialogue parchmentTitle")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Meet at the ruined tower.", "LORE_READER receives dialogue parchmentBody")
+        AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_NOTE, "LORE_READER receives BOOK_MEDIUM_NOTE")
+
+        mockState.isInteracting = false
+        _G.GetUnitName = origGetUnitName
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+        _G.ZO_Interaction = origZOInteraction
+    end)
+
+    RunTest("Vampire stage 4 NPC interact refusal emits CSA_CATEGORY_LARGE_TEXT with cooldown (Issue #416)", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize()
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        RPQuest.QuestRepository:Initialize({
+            nextId = 903,
+            quests = {
+                {
+                    id = 902,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Vampire Test Quest",
+                    description = "Talk to the wary NPC.",
+                    role = roles.RECEIVED,
+                    lifecycle = RPQuest.Constants.QUEST_LIFECYCLE.RECEIVED,
+                    resolution = RPQuest.Constants.QUEST_RESOLUTION.ACCEPTED,
+                    status = statuses.ACTIVE,
+                    zoneId = 381,
+                    targets = { { name = "Target", currentCount = 0, requiredCount = 1 } },
+                    dialogues = {
+                        {
+                            npcName = "Pending Merchant",
+                            zoneId = 381,
+                            clue = "Ask about rumors",
+                            response = "I saw them leave.",
+                            executed = false,
+                        },
+                        {
+                            npcName = "Already Spoken Guard",
+                            zoneId = 381,
+                            clue = "Ask about gate",
+                            response = "Nothing to add.",
+                            executed = true,
+                        },
+                    },
+                },
+            },
+        })
+        RPQuest.DialogueInjector:Initialize()
+        RPQuest.DialogueInjector:ClearSeenDialoguesForQuest(902)
+        RPQuest.QuestRepository:SetActiveQuest(902)
+
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        _G.GetUnitWorldPosition = function() return 381, 0, 0, 0 end
+
+        -- 1. Pending dialogue NPC + FEARFUL_VAMPIRE -> emits large CSA warning
+        mockState.now = 1000
+        mockState.csaMessages = {}
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Pending Merchant^m")
+        AssertEqual(#mockState.csaMessages, 1, "Pending NPC fearful vampire emits 1 CSA message")
+        AssertEqual(mockState.csaMessages[1].category, CSA_CATEGORY_LARGE_TEXT, "Vampire warning uses CSA_CATEGORY_LARGE_TEXT")
+        AssertEqual(mockState.csaMessages[1].mainText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_TITLE"), "CSA mainText uses localized title")
+        AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_SUBTITLE"), "CSA subText uses localized subtitle")
+
+        -- 2. Repeated interact within 5s cooldown -> suppressed
+        mockState.now = 1003
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE, "Pending Merchant")
+        AssertEqual(#mockState.csaMessages, 1, "Cooldown suppresses repeated warning within 5s")
+
+        -- 3. After cooldown expires (>= 5s) + SHUNNED_FEARFUL_VAMPIRE -> emits again
+        mockState.now = 1005
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE, "Pending Merchant")
+        AssertEqual(#mockState.csaMessages, 2, "Warning emitted again after 5s cooldown expires")
+
+        -- 4. Already executed dialogue NPC -> ignored
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Already Spoken Guard")
+        AssertEqual(#mockState.csaMessages, 2, "Already executed dialogue NPC does not emit warning")
+
+        -- 5. Unrelated NPC -> ignored
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Random Townsfolk")
+        AssertEqual(#mockState.csaMessages, 2, "Unrelated NPC does not emit warning")
+
+        -- 6. Non-vampire interact result -> ignored
+        mockState.now = 1020
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_GENERIC_ERROR, "Pending Merchant")
+        AssertEqual(#mockState.csaMessages, 2, "Non-vampire interact result does not emit warning")
+
+        mockState.now = nil
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
     end)
 
 end
