@@ -1,7 +1,7 @@
 # RPQuest
 
 [![Build](https://github.com/JerbilX/RPQuests/actions/workflows/ci.yml/badge.svg)](https://github.com/JerbilX/RPQuests/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.14.0--dev-blue)
+![Version](https://img.shields.io/badge/version-1.14.0-blue)
 ![ESO API](https://img.shields.io/badge/ESO%20API-101051-orange)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![Languages](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20ES%20%7C%20FR%20%7C%20JP%20%7C%20RU%20%7C%20ZH-informational)
@@ -26,8 +26,8 @@ Addon nativo y **sin dependencias externas** (`Zero-Dependency`) para **The Elde
 
 - **Integración Nativa en el Diario (`J`):** Agrega una pestaña dedicada **RPQuests** con secciones organizadas para **Misiones**, **Pendientes**, **Preparando**, **Enviadas** y **Completadas**.
 - **Objetivos de NPC, Duelo y Descubrimiento:** Captura NPCs o jugadores para duelo bajo tu retícula, o marca puntos ocultos de exploración con orden secuencial opcional y mensajes personalizados.
-- **Inyección Nativa de Diálogos en NPCs:** Vincula líneas de diálogo y respuestas personalizadas a hasta 4 NPCs de ESO sin alterar sus opciones originales.
-- **Sigilo e Iconos Personalizados:** Exige no ser detectado (o regístralo como bonus) y etiqueta misiones con temáticas nativas (**Mano Negra**, **Buscar** o **Robar**).
+- **Inyección Nativa de Diálogos en NPCs:** Vincula líneas de diálogo, pergaminos desbloqueables y respuestas personalizadas a hasta 4 NPCs de ESO sin alterar sus opciones originales.
+- **Lector de Pergaminos e Iconos Personalizados:** Presenta misiones como pergaminos opcionales (11 estilos nativos) en el Lore Reader de ESO, exige sigilo (**No detectado**) y etiqueta misiones con temáticas nativas (**Mano Negra**, **Buscar** o **Robar**).
 - **Áreas en el Mapa Sin Spoilers y Brillo en Brújula:** Activa por misión las áreas de búsqueda, ubicación y descubrimiento en el Mapa Mundial, además de un brillo ámbar en la brújula dentro del área activa.
 - **Correo In-Game 1-a-1 Automático y Co-op:** Envía misiones y recibe reportes en vivo de aceptación, completado, fallo y rechazo por correo, con compartición cooperativa opcional de 2–4 jugadores.
 - **Tutorial Integrado y Cero Dependencias:** Incluye un tutorial progresivo de 3 partes en Daggerfall, modo local **Probar**, persistencia account-wide y 7 idiomas oficiales sin librerías externas.
@@ -54,18 +54,20 @@ Addon nativo y **sin dependencias externas** (`Zero-Dependency`) para **The Elde
 
 ### 2. Secciones del Diario (Acordeón Exclusivo)
 La pestaña **RPQuests** dentro del Diario de Misiones (`J`) usa un acordeón exclusivo: al expandir una sección, las demás se colapsan para mantener la lista ordenada (una sección activa permanece siempre expandida mientras existan misiones, y la última sección abierta y misión seleccionada se conservan entre sesiones):
-- **Pendientes:** Ofertas entrantes esperando que las **Aceptes** o **Rechaces**.
-- **Misiones:** Tus misiones aceptadas y activas (incluyendo misiones `Fallidas` que pueden reiniciarse con **Reiniciar**). Selecciona una misión para ver **DETALLES DE LA MISIÓN** y **TAREAS**, alternar las casillas aplicables de **MARCAS DEL MAPA** (**Áreas de búsqueda** / **Ubicación** / **Descubrimiento**), activar/desactivar el seguimiento, ir al mapa (**Mostrar en mapa**), **Abandonar** o completarla manualmente con **Completar** (en misiones *free-form* puras sin objetivos/descubrimientos/diálogos o cuando los objetivos obligatorios estén cumplidos; omitir un descubrimiento o diálogo **Obligatorio** al resolver falla la misión).
-- **Completadas:** Archivo de las misiones que ya terminaste, incluyendo el resultado final de sigilo y objetivos opcionales.
-- **Preparando:** Borradores de misiones sin enviar que estás creando o editando como Quest Master. También puedes copiar cualquier misión de **Preparando** o **Enviadas** hacia **Preparando** para crear un nuevo borrador editable, probarla localmente (**Probar**) o actualizar esquemas antiguos (**Migrar**).
-- **Enviadas:** Contratos que ya enviaste por correo a jugadores, mostrando `De:` / `Para:`, su ciclo de vida y resolución en vivo (`Enviada`, `Aceptada`, `Rechazada`, `Completada`, `Fallida`) y los resultados automáticos al finalizar o fallar (como `No detectado` frente a `Detectado` y objetivos opcionales).
+- **Misiones:** Siempre visible en la parte superior de la lista (mostrando un mensaje claro cuando aún no recibiste misiones). Muestra tus misiones aceptadas y activas (incluyendo misiones `Fallidas` que pueden reiniciarse con **Reiniciar**). Selecciona una misión para ver **DETALLES DE LA MISIÓN** y **TAREAS**, alternar las casillas aplicables de **MARCAS DEL MAPA** (**Áreas de búsqueda** / **Ubicación** / **Descubrimiento**), activar/desactivar el seguimiento, ir al mapa (**Mostrar en mapa**), **Abandonar** o completarla manualmente con **Completar** (en misiones *free-form* puras sin objetivos/descubrimientos/diálogos o cuando los objetivos obligatorios estén cumplidos; omitir un descubrimiento o diálogo **Obligatorio** al resolver falla la misión).
+- **Pendientes:** Ofertas entrantes esperando que las **Aceptes** o **Rechaces** (oculta cuando está vacía).
+- **Preparando:** Borradores de misiones sin enviar que estás creando o editando como Quest Master (oculta cuando está vacía). También puedes copiar cualquier misión de **Preparando** o **Enviadas** hacia **Preparando** para crear un nuevo borrador editable, probarla localmente (**Probar**) o actualizar esquemas antiguos (**Migrar**).
+- **Enviadas:** Contratos que ya enviaste por correo a jugadores (oculta cuando está vacía), mostrando `De:` / `Para:`, su ciclo de vida y resolución en vivo (`Enviada`, `Aceptada`, `Rechazada`, `Completada`, `Fallida`) y los resultados automáticos al finalizar o fallar (como `No detectado` frente a `Detectado` y objetivos opcionales).
+- **Completadas:** Archivo de las misiones que ya terminaste (oculta cuando está vacía), incluyendo el resultado final de sigilo y objetivos opcionales.
 
 ### 3. Bloques de Construcción de Misiones
 - **Objetivos (Eliminación de NPCs y Duelos con Jugadores):** Apunta a cualquier NPC vivo o a otro jugador y pulsa tu atajo **Seleccionar Objetivo bajo Retícula (NPC)**. Los jugadores se registran como objetivos de duelo (`EVENT_DUEL_FINISHED`, contabilizando victorias locales y rendiciones del oponente e ignorando derrotas). Capturar varias veces un mismo nombre se acumula (ej. `Imp x3`); distintos objetivos se gestionan desde el selector desplegable de objetivos (con botones para eliminar el objetivo seleccionado o todos). Para cada objetivo puedes definir **Tamaño del área en el mapa** (`Diminuta` / `Pequeña` / `Mediana` / `Grande` / `Enorme`), marcar la casilla **Objetivo opcional** (permitiendo completar la misión cuando todos los obligatorios estén listos), configurar **Ubicación** (**Capturar Ubic.**, radio `Diminuta` / `Pequeña` / `Mediana` / `Grande` / `Enorme` (`8m` / `23m` / `39m` / `54m` / `70m`) y casilla **Requerida** —desmarcada es opcional/en cualquier lugar, marcada falla la misión si se elimina fuera del radio), y escribir mensajes opcionales **Al eliminar objetivo** y **Al cumplir ubicación**.
-- **Puntos de Descubrimiento Ocultos:** Párate en un punto de exploración y pulsa el botón de icono **+** (**Agregar punto**) en el acordeón **Puntos de Descubrimiento Ocultos (Opcional)**. Puedes configurar el radio de detección (`Diminuta` / `Pequeña` / `Mediana` / `Grande` / `Enorme` — `8m`, `23m`, `39m`, `54m` o `70m`), marcar puntos como **Obligatorio** (`[Req]`), reordenarlos con los botones de flecha arriba/abajo, activar **Orden secuencial (desbloquear puntos uno a uno)** para que los puntos bloqueados queden ocultos e inactivos hasta descubrir el anterior, y debes escribir un **Mensaje del Punto de Descubrimiento** antes de guardar, probar o enviar. Los puntos permanecen ocultos en el mapa y la brújula por defecto para el jugador para evitar spoilers (los creadores ven las áreas de descubrimiento en púrpura automáticamente y los jugadores pueden activar **Descubrimiento** en **MARCAS DEL MAPA**).
+- **Puntos de Descubrimiento Ocultos:** Párate en un punto de exploración y pulsa el botón de icono **+** (**Agregar punto**) en la pestaña **Descubrimientos** del editor. Puedes configurar el radio de detección (`Diminuta` / `Pequeña` / `Mediana` / `Grande` / `Enorme` — `8m`, `23m`, `39m`, `54m` o `70m`), marcar puntos como **Obligatorio** (`[Req]`), reordenarlos con los botones de flecha arriba/abajo, activar **Orden secuencial (desbloquear puntos uno a uno)** para que los puntos bloqueados queden ocultos e inactivos hasta descubrir el anterior, y debes escribir un **Mensaje del Punto de Descubrimiento** antes de guardar, probar o enviar. Los puntos permanecen ocultos en el mapa y la brújula por defecto para el jugador para evitar spoilers (los creadores ven las áreas de descubrimiento en púrpura automáticamente y los jugadores pueden activar **Descubrimiento** en **MARCAS DEL MAPA**).
 - **Sigilo (`No detectado`) y Mensaje al Completar:** Usa el selector **Condición de Sigilo** en el editor (`Desactivado`, `Opcional` u `Obligatorio`) para registrar el sigilo como objetivo secundario o hacer que la misión falle inmediatamente al ser detectado, y añade opcionalmente un **Mensaje al completar (Opcional)**.
 - **Áreas de Búsqueda, Ubicación y Descubrimiento en el Mapa Mundial (`M`):** Muestra círculos aproximados de búsqueda por objetivo usando un desplazamiento aleatorio fijo (con escalado automático en mapas de ciudad o subzona) y círculos naranja suave opcionales de ubicación capturada; los círculos desaparecen por objetivo al completar cada uno (así como al completar o desactivar la misión). Las tres capas (Áreas de búsqueda, Ubicación y Descubrimiento) están apagadas por defecto para el jugador y pueden activarse de forma independiente por misión en **MARCAS DEL MAPA** (mientras que **Mostrar marcas en el mapa: no recomendado** aparece en **DETALLES DE LA MISIÓN** si el Master marcó **Recomendar al jugador no mostrar marcas en el mapa**); **Mostrar en mapa** (**M**) permanece disponible siempre que haya mapa/área definida.
-- **Diálogos con NPCs:** Abre diálogo (`E`) con hasta 4 NPCs nativos de ESO y pulsa **+ Último NPC** para capturarlos en la sección **Diálogos con NPCs** de la misión, marca opcionalmente cada diálogo como **Obligatorio** (`[Req]`), redacta una opción de respuesta del jugador y la réplica del NPC, y personaliza el **Mensaje de anuncio** por NPC (por defecto `Diálogo (<NPC>)`, o vacía el campo para ocultar el texto del banner conservando el sonido). Cuando el jugador hable con esos NPCs, tu línea personalizada se inyectará de forma nativa sin modificar las opciones originales del juego; el estado persiste entre recargas, los NPCs ya hablados y sus respuestas aparecen en la sección desplegable **DIÁLOGOS HABLADOS** sin revelar el total ni los diálogos restantes, y las misiones solo de diálogo se completan automáticamente al ejecutarlos todos.
+- **Diálogos con NPCs y Pergaminos Desbloqueables:** Abre diálogo (`E`) con hasta 4 NPCs nativos de ESO y pulsa **+ Último NPC** para capturarlos en la pestaña **Diálogos** de la misión, marca opcionalmente cada diálogo como **Obligatorio** (`[Req]`), redacta una opción de respuesta del jugador y la réplica del NPC, adjunta opcionalmente un pergamino desbloqueable (título + cuerpo entregado al hablar) y personaliza el **Mensaje de anuncio** por NPC (por defecto `Diálogo (<NPC>)`, o vacía el campo para ocultar el texto del banner conservando el sonido). Cuando el jugador hable con esos NPCs, tu línea personalizada se inyectará de forma nativa sin modificar las opciones originales del juego (mostrando un aviso si un NPC rechaza hablar por Vampiro Fase 4); el estado persiste entre recargas, los NPCs ya hablados y sus respuestas aparecen en la sección desplegable **DIÁLOGOS HABLADOS** sin revelar el total ni los diálogos restantes, y las misiones solo de diálogo se completan automáticamente al ejecutarlos todos.
+- **Lector de Pergaminos (`LORE_READER`):** Activa el modo pergamino en la pestaña **Presentación** y elige entre 11 estilos nativos de ESO (`Pergamino`, `Carta`, `Nota`, `Papel amarillento`, `Papel ensangrentado`, `Tablilla de piedra`, `Pergamino élfico`, `Piel animal`, `Tablilla metálica`, `Papel de calco`, `Placa metálica`). Los jugadores pueden abrir el briefing de la misión o cualquier pergamino de diálogo desbloqueado con **Leer pergamino** o el atajo **Abrir / Alternar pergaminos de misión**.
+- **Compartición Cooperativa en Grupo:** Activa **Permitir compartir en grupo cooperativo** en la pestaña **Reglas y Jugabilidad** para que el jugador pueda pulsar **Compartir con grupo** y compartir una misión activa con 2–4 miembros del grupo. Los miembros permanecen vinculados dentro de un radio de 60m (con 15 segundos de gracia al separarse); al salir o desconectarse la misión continúa de forma individual.
 
 ### 4. Flujo por Correo In-Game (Automático)
 - **Envío:** Ingresa la `@Cuenta` destinataria (y opcionalmente **Para (Personaje)**) en el editor, guarda y pulsa **Enviar Misión** en el detalle de la misión. Cuando `@Cuenta` ya está configurada en el editor, pulsar **Enviar Misión** envía directamente; si no hay destinatario, se abre el panel de envío por correo con un campo de **Mensaje de Roleplay opcional** y contador en vivo de partes (1–6 partes mediante `RPQP`). Ambos jugadores deben estar en el mismo megaserver (ej. PC-NA o PC-EU) y usar el mismo idioma de cliente, y ESO impide enviarse correos a la propia cuenta.
@@ -82,6 +84,7 @@ La pestaña **RPQuests** dentro del Diario de Misiones (`J`) usa un acordeón ex
 | :--- | :--- |
 | **Seleccionar Objetivo bajo Retícula (NPC)** | Registra el NPC vivo apuntado con la retícula en el borrador de la misión. |
 | **Abrir / Cerrar Pestaña de Misiones Custom** | Abre o cierra el Diario directamente en la pestaña de **RPQuests**. |
+| **Abrir / Alternar Pergaminos de Misión** | Abre o alterna entre los pergaminos de misión desbloqueados en el Lector de Lore de ESO. |
 
 ---
 
@@ -138,19 +141,23 @@ RPQuest/
 │   ├── JournalWidgets.lua       # Helpers de widgets UI y formato reutilizables para JournalTab
 │   ├── JournalModeBar.lua       # Integración en barra de modos y escena del Diario nativo
 │   ├── JournalAccordion.lua     # Controles, filas y animaciones del acordeón izquierdo
-│   ├── JournalQuestList.lua     # Lista izquierda de misiones, paginación y estado UI
+│   ├── JournalQuestList.lua     # Lista izquierda de misiones, scroll nativo y estado UI
 │   ├── JournalActions.lua       # Acciones de ciclo de vida, listener y sincronización de borrador
 │   ├── JournalDetailPane.lua    # Panel de detalle de misión y actualización de acciones
-│   ├── JournalEditorSections.lua# Constructores de secciones acordeón y campos del editor
-│   ├── JournalEditorPane.lua    # Panel editor multi-sección: layout y actualización
+│   ├── JournalEditorSections.lua# Constructores de secciones por pestañas y campos del editor
+│   ├── JournalEditorPane.lua    # Panel editor de 6 pestañas con iconos: layout y actualización
 │   ├── JournalMailSendPane.lua  # Panel de envío por correo in-game y progreso de transporte
 │   └── JournalTab.lua           # Fachada y coordinador de refresco de la pestaña en el Diario
 ├── scripts/
 │   ├── bump-version.sh          # Incremento sincronizado de versión SemVer
+│   ├── check.sh                 # Punto de entrada completo de verificación (tests, luacheck, ESOUI)
 │   ├── check-esoui.sh           # Validación de cumplimiento ESOUI y términos retirados
+│   ├── install-hooks.sh         # Instalador local de git hooks post-merge
+│   ├── hooks/                   # Scripts de git hooks (auto-bump y empaquetado dev)
 │   └── package.sh               # Empaquetado ZIP limpio
 ├── docs/
 │   ├── esoui-description.bbcode # Descripción BBCode para la página de ESOUI
+│   ├── release-checklist.md     # Checklist obligatorio de pre-release y promoción
 │   ├── roadmap-references.md    # Notas de referencia de UX y funcionalidades
 │   └── adr/                     # Registros de Decisiones de Arquitectura (MADR)
 └── tests/

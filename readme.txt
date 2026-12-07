@@ -27,10 +27,12 @@ Key Features:
   Pending, Preparing, Sent, and Completed sections.
 - NPC, Duel & Discovery Objectives: Capture NPCs or duel targets under your
   reticle, or mark hidden exploration points with optional sequential order.
-- Native NPC Dialogue Injection: Bind custom dialogue lines and player
-  responses to up to 4 ESO NPCs without altering original options.
-- Stealth Conditions & Custom Icons: Require staying undetected (or track as
-  a bonus) and tag quests with Black Hand, Search, or Steal icons.
+- Native NPC Dialogue Injection: Bind custom dialogue lines, unlockable
+  parchment notes, and player responses to up to 4 ESO NPCs without altering
+  original options.
+- Parchment Reader & Custom Icons: Present quests as optional parchment notes
+  (11 native styles) in ESO's Lore Reader, require staying undetected, and tag
+  quests with Black Hand, Search, or Steal icons.
 - Spoiler-Free Map Areas & Compass Glow: Toggle per-quest search, location,
   and discovery areas on the World Map, plus an amber compass border glow.
 - Automatic 1-to-1 In-Game Mail & Co-op Sharing: Mail quests and receive
