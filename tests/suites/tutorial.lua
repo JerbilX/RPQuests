@@ -234,4 +234,73 @@ return function(h)
         AssertEqual(q1.dialogues[1].executed, false, "Reset clears dialogue 1 executed flag")
         AssertEqual(#sv.quests, 3, "Resetting Pill I does not duplicate Pill II")
     end)
+
+    RunTest("Showcase: all 7 locales use Addon Showcase branding in step titles", function()
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        for _, lang in ipairs(allLangs) do
+            Addon.Locale:Initialize(lang)
+            for step = 1, 3 do
+                local title = Addon.Locale:Get("TUTORIAL_" .. step .. "_TITLE")
+                AssertTrue(
+                    type(title) == "string" and string.find(title, "Addon Showcase", 1, true) ~= nil,
+                    "Expected 'Addon Showcase' in TUTORIAL_" .. step .. "_TITLE for " .. lang .. ", got: " .. tostring(title)
+                )
+            end
+        end
+        Addon.Locale:Initialize("en")
+    end)
+
+    RunTest("Showcase: version change (including patch) resets showcase but preserves copied quests", function()
+        local origVersion = Addon.Constants.METADATA.VERSION
+        Addon.Constants.METADATA.VERSION = "1.15.0"
+
+        local sv = ResetForTutorialTest("en")
+        AssertEqual(sv.tutorialState.lastShowcaseVersion, "1.15.0", "Initial version persisted")
+
+        local q1 = sv.quests[1]
+        local copied = Addon.QuestRepository:DuplicateQuest(q1.id)
+        AssertTrue(copied ~= nil, "Copied quest created")
+        AssertEqual(copied.isTutorial, nil, "Copied quest has isTutorial == nil")
+
+        Addon.QuestRepository:AcceptOfferedQuest(q1.id)
+        Addon.QuestRepository:MarkDialogueTriggered(q1.id, 1)
+        Addon.QuestRepository:MarkDialogueTriggered(q1.id, 2)
+        AssertEqual(#sv.quests, 3, "q1 (completed) + copied + q2 (offered)")
+
+        -- Reload with same version preserves progress
+        Addon.QuestRepository:Initialize(sv)
+        AssertEqual(#sv.quests, 3, "Same version preserves all quests")
+        AssertEqual(sv.tutorialState.steps[1].resolved, true, "Same version preserves step 1 resolved state")
+
+        -- Patch bump triggers reset of isTutorial quests only
+        Addon.Constants.METADATA.VERSION = "1.15.1"
+        Addon.QuestRepository:Initialize(sv)
+
+        AssertEqual(sv.tutorialState.lastShowcaseVersion, "1.15.1", "Updated version persisted")
+        AssertEqual(#sv.quests, 2, "Old showcase quests removed; copied quest + fresh Step 1 remain")
+        AssertEqual(sv.tutorialState.steps[2], nil, "Old step 2 state cleared")
+
+        local foundCopied, foundFreshStep1 = false, false
+        for _, q in ipairs(sv.quests) do
+            if q.id == copied.id then
+                foundCopied = true
+                AssertEqual(q.isTutorial, nil, "Copied quest remains non-tutorial")
+            elseif q.isTutorial == true then
+                foundFreshStep1 = true
+                AssertEqual(q.tutorialStep, 1, "Freshly seeded showcase is Step 1")
+                AssertEqual(Addon.QuestRepository:IsOfferedQuest(q), true, "Fresh Step 1 starts as OFFERED")
+            end
+        end
+        AssertTrue(foundCopied, "Copied quest preserved across version reset")
+        AssertTrue(foundFreshStep1, "Fresh Step 1 seeded after version reset")
+
+        -- Legacy savedVars without lastShowcaseVersion also resets and seeds Step 1
+        sv.tutorialState.lastShowcaseVersion = nil
+        Addon.QuestRepository:RejectOfferedQuest(sv.quests[2].id)
+        Addon.QuestRepository:Initialize(sv)
+        AssertEqual(sv.tutorialState.lastShowcaseVersion, "1.15.1", "Legacy nil version updated")
+        AssertEqual(#sv.quests, 2, "Legacy nil version re-seeds Step 1 while keeping copied quest")
+
+        Addon.Constants.METADATA.VERSION = origVersion
+    end)
 end
