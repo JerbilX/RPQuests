@@ -14,13 +14,12 @@ version metadata across RPQuest.txt, src/Constants.lua, README.md, and README.es
 
 Options:
   --dry-run                  Preview the calculated version and file diffs without writing
-  --dev                      Append -dev prerelease suffix to the bumped version
-  --release                  Strip -dev (or prerelease) suffix from current RPQuest.txt version
+  --release                  Promote to X.(Y+1).0 (or (X+1).0.0 on breaking changes in <stable_tag>..HEAD)
   --range <revspec>          Git revision range for commit/file inspection
-                             (default: HEAD~1..HEAD if available, else HEAD)
-  --only-if-packaged         Skip bump (exit 0) if no packaged addon files changed in --range
+                             (default: merge-base(origin/dev, HEAD)..HEAD + working tree)
+  --only-if-packaged         Skip bump (exit 0) if no packaged addon files changed
   --has-package-changes [R]  Exit 0 if packaged addon files changed in R (or --range), else 1
-  --version <X.Y.Z>          Set an explicit target SemVer (e.g. 1.7.0 or 1.7.0-dev)
+  --version <X.Y.Z>          Set an explicit target SemVer (e.g. 1.7.0)
   -h, --help                 Show this help message
 
 Positional override:
@@ -29,7 +28,6 @@ EOF
 }
 
 DRY_RUN=0
-DEV_MODE=0
 RELEASE_MODE=0
 ONLY_IF_PACKAGED=0
 CHECK_PACKAGE_ONLY=0
@@ -41,10 +39,6 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run)
       DRY_RUN=1
-      shift
-      ;;
-    --dev)
-      DEV_MODE=1
       shift
       ;;
     --release)
@@ -100,11 +94,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ "$DEV_MODE" -eq 1 && "$RELEASE_MODE" -eq 1 ]]; then
-  echo "Error: cannot combine --dev with --release." >&2
-  exit 1
-fi
-
 if [[ "$RELEASE_MODE" -eq 1 && ( -n "$EXPLICIT_VERSION" || -n "$OVERRIDE_BUMP" ) ]]; then
   echo "Error: cannot combine --release with --version or '$OVERRIDE_BUMP'." >&2
   exit 1
@@ -126,21 +115,61 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   exit 1
 fi
 
+EXPLICIT_RANGE="$LOG_RANGE"
 if [[ -z "$LOG_RANGE" ]]; then
-  if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+  if git rev-parse --verify origin/dev >/dev/null 2>&1; then
+    MERGE_BASE="$(git merge-base origin/dev HEAD 2>/dev/null || true)"
+    if [[ -n "$MERGE_BASE" && "$MERGE_BASE" != "$(git rev-parse HEAD)" ]]; then
+      LOG_RANGE="${MERGE_BASE}..HEAD"
+    elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+      LOG_RANGE="HEAD~1..HEAD"
+    else
+      LOG_RANGE="HEAD"
+    fi
+  elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
     LOG_RANGE="HEAD~1..HEAD"
   else
     LOG_RANGE="HEAD"
   fi
 fi
 
+is_packaged_file() {
+  case "$1" in
+    RPQuest.lua|RPQuest.txt|Bindings.xml|readme.txt|README.md|LICENSE|src/*|lang/*)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
 has_package_changes() {
   local range="$1"
+  local include_worktree="${2:-0}"
   local changed_files=""
-  if [[ "$range" == *".."* ]]; then
-    changed_files="$(git diff --name-only "$range" || true)"
-  else
-    changed_files="$(git diff-tree --root --no-commit-id --name-only -r "$range" || true)"
+
+  if [[ "$include_worktree" -eq 1 ]]; then
+    local worktree_files
+    worktree_files="$(git diff --name-only HEAD 2>/dev/null || true)"
+    if [[ -n "$worktree_files" ]]; then
+      changed_files="$worktree_files"
+    fi
+    local untracked_files
+    untracked_files="$(git ls-files --others --exclude-standard 2>/dev/null || true)"
+    if [[ -n "$untracked_files" ]]; then
+      changed_files="${changed_files}"$'\n'"${untracked_files}"
+    fi
+  fi
+
+  if [[ -n "$range" ]]; then
+    local range_files=""
+    if [[ "$range" == *".."* ]]; then
+      range_files="$(git diff --name-only "$range" || true)"
+    else
+      range_files="$(git diff-tree --root --no-commit-id --name-only -r "$range" || true)"
+    fi
+    if [[ -n "$range_files" ]]; then
+      changed_files="${changed_files}"$'\n'"${range_files}"
+    fi
   fi
 
   if [[ -z "$changed_files" ]]; then
@@ -150,27 +179,41 @@ has_package_changes() {
   local file
   while IFS= read -r file; do
     [[ -z "$file" ]] && continue
-    case "$file" in
-      RPQuest.lua|RPQuest.txt|Bindings.xml|readme.txt|README.md|LICENSE|src/*|lang/*)
-        return 0
-        ;;
-    esac
+    if is_packaged_file "$file"; then
+      return 0
+    fi
   done <<< "$changed_files"
 
   return 1
 }
 
 if [[ "$CHECK_PACKAGE_ONLY" -eq 1 ]]; then
-  if has_package_changes "$LOG_RANGE"; then
+  if has_package_changes "$LOG_RANGE" 0; then
     exit 0
   else
     exit 1
   fi
 fi
 
-if [[ "$ONLY_IF_PACKAGED" -eq 1 ]] && ! has_package_changes "$LOG_RANGE"; then
-  echo "No packaged addon files changed in '$LOG_RANGE'; skipping version bump."
-  exit 0
+if [[ "$ONLY_IF_PACKAGED" -eq 1 ]]; then
+  if [[ -n "$EXPLICIT_RANGE" ]]; then
+    if ! has_package_changes "$EXPLICIT_RANGE" 0; then
+      echo "No packaged addon files changed in '$EXPLICIT_RANGE'; skipping version bump."
+      exit 0
+    fi
+  else
+    BRANCH_RANGE=""
+    if git rev-parse --verify origin/dev >/dev/null 2>&1; then
+      MERGE_BASE="$(git merge-base origin/dev HEAD 2>/dev/null || true)"
+      if [[ -n "$MERGE_BASE" && "$MERGE_BASE" != "$(git rev-parse HEAD)" ]]; then
+        BRANCH_RANGE="${MERGE_BASE}..HEAD"
+      fi
+    fi
+    if ! has_package_changes "$BRANCH_RANGE" 1; then
+      echo "No packaged addon files changed in branch or working tree; skipping version bump."
+      exit 0
+    fi
+  fi
 fi
 
 if [[ ! -f "RPQuest.txt" ]]; then
@@ -185,7 +228,6 @@ if [[ -z "$CURRENT_VERSION" || ! "$CURRENT_VERSION" =~ $SEMVER_REGEX ]]; then
 fi
 
 BASE_CORE="${CURRENT_VERSION%%-*}"
-CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
 
 resolve_stable_tag() {
   local tag=""
@@ -247,15 +289,27 @@ if [[ "$RELEASE_MODE" -eq 1 ]]; then
     COMMITS_SINCE_TAG="$(git rev-list --count "${STABLE_TAG}..HEAD" 2>/dev/null || echo 0)"
     if [[ "$COMMITS_SINCE_TAG" -gt 0 ]]; then
       detect_bump_from_range "${STABLE_TAG}..HEAD"
-      EXPECTED_CORE="$(compute_next_core "$STABLE_CORE" "$BUMP_TYPE")"
-      if [[ "$BASE_CORE" != "$EXPECTED_CORE" ]]; then
-        echo "Error: RPQuest.txt version '$CURRENT_VERSION' resolves to '$BASE_CORE', which does not match expected '$EXPECTED_CORE' from ${STABLE_TAG}..HEAD ($BUMP_REASON). Pass --version $EXPECTED_CORE to override." >&2
-        exit 1
+      if [[ "$BUMP_TYPE" == "major" ]]; then
+        TARGET_VERSION="$(compute_next_core "$STABLE_CORE" "major")"
+        BUMP_REASON="release major promotion from $STABLE_TAG (breaking change detected in ${STABLE_TAG}..HEAD)"
+      else
+        TARGET_VERSION="$(compute_next_core "$STABLE_CORE" "minor")"
+        BUMP_REASON="release minor promotion from $STABLE_TAG (default)"
       fi
+    else
+      TARGET_VERSION="$(compute_next_core "$STABLE_CORE" "minor")"
+      BUMP_REASON="release minor promotion from $STABLE_TAG (no commits since tag)"
+    fi
+  else
+    detect_bump_from_range "$LOG_RANGE"
+    if [[ "$BUMP_TYPE" == "major" ]]; then
+      TARGET_VERSION="$(compute_next_core "$BASE_CORE" "major")"
+      BUMP_REASON="release major promotion from $BASE_CORE (breaking change detected)"
+    else
+      TARGET_VERSION="$(compute_next_core "$BASE_CORE" "minor")"
+      BUMP_REASON="release minor promotion from $BASE_CORE (default)"
     fi
   fi
-  TARGET_VERSION="$BASE_CORE"
-  BUMP_REASON="release cleanup (stripped prerelease suffix from $CURRENT_VERSION)"
 elif [[ -n "$EXPLICIT_VERSION" ]]; then
   TARGET_VERSION="$EXPLICIT_VERSION"
   BUMP_REASON="explicit --version"
@@ -263,27 +317,11 @@ else
   if [[ -n "$OVERRIDE_BUMP" ]]; then
     BUMP_TYPE="$OVERRIDE_BUMP"
     BUMP_REASON="manual override ($OVERRIDE_BUMP)"
-    NEXT_CORE="$(compute_next_core "$BASE_CORE" "$BUMP_TYPE")"
-  elif [[ -n "$STABLE_TAG" ]]; then
-    STABLE_CORE="${STABLE_TAG#v}"
-    COMMITS_SINCE_TAG="$(git rev-list --count "${STABLE_TAG}..HEAD" 2>/dev/null || echo 0)"
-    if [[ "$COMMITS_SINCE_TAG" -eq 0 ]]; then
-      NEXT_CORE="$STABLE_CORE"
-      BUMP_REASON="no commits since $STABLE_TAG"
-    else
-      detect_bump_from_range "${STABLE_TAG}..HEAD"
-      NEXT_CORE="$(compute_next_core "$STABLE_CORE" "$BUMP_TYPE")"
-    fi
   else
-    detect_bump_from_range "$LOG_RANGE"
-    NEXT_CORE="$(compute_next_core "$BASE_CORE" "$BUMP_TYPE")"
+    BUMP_TYPE="patch"
+    BUMP_REASON="development patch bump on RPQuest.txt"
   fi
-
-  if [[ "$DEV_MODE" -eq 1 || "$CURRENT_BRANCH" != "main" ]]; then
-    TARGET_VERSION="${NEXT_CORE}-dev"
-  else
-    TARGET_VERSION="$NEXT_CORE"
-  fi
+  TARGET_VERSION="$(compute_next_core "$BASE_CORE" "$BUMP_TYPE")"
 fi
 
 BADGE_VERSION="${TARGET_VERSION//-/--}"
