@@ -219,19 +219,19 @@ return function(T)
         AssertEqual(imported.dialogues[1].clue, "Ask about the shrine", "Imported NPC 1 clue preserved")
         AssertEqual(imported.dialogues[2].clue, "Daynill? Know him?", "Imported NPC 2 clue preserved")
 
-        -- JournalTab editor shows selected NPC name and per-NPC option/response when cycling
+        -- JournalTab editor shows selected NPC name and per-NPC option/response when switching via dropdown
         RPQuest.JournalTab:OpenEditEditor(saved.id)
         AssertEqual(RPQuest.JournalTab.selectedDialogueIndex, 1, "Editor selects first NPC on open")
-        AssertTrue(RPQuest.JournalTab.lblSelectedNpc:GetText():find("Farseer Kuamta", 1, true) ~= nil, "lblSelectedNpc shows Farseer Kuamta")
+        AssertTrue(RPQuest.JournalTab.dialogueComboBox:GetSelectedItem():find("Farseer Kuamta", 1, true) ~= nil, "dialogueComboBox shows Farseer Kuamta")
         AssertTrue(RPQuest.JournalTab.lblInputClue:GetText():find("Farseer Kuamta", 1, true) ~= nil, "lblInputClue shows Farseer Kuamta")
         AssertTrue(RPQuest.JournalTab.lblDlgResponse:GetText():find("Farseer Kuamta", 1, true) ~= nil, "lblDlgResponse shows Farseer Kuamta")
         AssertEqual(RPQuest.JournalTab.clueEdit:GetText(), "Ask about the shrine", "clueEdit shows NPC 1 option")
         AssertEqual(RPQuest.JournalTab.dlgResponseEdit:GetText(), "Look near the northern shrine.", "dlgResponseEdit shows NPC 1 response")
 
-        -- Cycle to NPC 2
-        RPQuest.JournalTab.btnDlgNext:FireHandler("OnClicked")
-        AssertEqual(RPQuest.JournalTab.selectedDialogueIndex, 2, "Editor cycles to second NPC")
-        AssertTrue(RPQuest.JournalTab.lblSelectedNpc:GetText():find("Vasamannu", 1, true) ~= nil, "lblSelectedNpc updates to Vasamannu")
+        -- Switch to NPC 2 via dropdown
+        RPQuest.JournalTab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 2 end)
+        AssertEqual(RPQuest.JournalTab.selectedDialogueIndex, 2, "Editor switches to second NPC")
+        AssertTrue(RPQuest.JournalTab.dialogueComboBox:GetSelectedItem():find("Vasamannu", 1, true) ~= nil, "dialogueComboBox updates to Vasamannu")
         AssertTrue(RPQuest.JournalTab.lblInputClue:GetText():find("Vasamannu", 1, true) ~= nil, "lblInputClue updates to Vasamannu")
         AssertTrue(RPQuest.JournalTab.lblDlgResponse:GetText():find("Vasamannu", 1, true) ~= nil, "lblDlgResponse updates to Vasamannu")
         AssertEqual(RPQuest.JournalTab.clueEdit:GetText(), "Daynill? Know him?", "clueEdit updates to NPC 2 option")
