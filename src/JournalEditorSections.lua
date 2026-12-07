@@ -866,7 +866,7 @@ function EditorSections.BuildPresentationSection(tab, presBody, panelName)
     tab.lblInputCompletionMsg = lblCompletionMsg
 
     local compBg, compEdit = CreateEditBox(
-        panelName .. "_CompletionEdit", presBody, 510, 30, Addon.Constants.TEXT_LIMITS.SHORT_MESSAGE, false,
+        panelName .. "_CompletionEdit", presBody, 510, 64, Addon.Constants.TEXT_LIMITS.SHORT_MESSAGE, true,
         function(val) Addon.QuestRepository:UpdateDraftFields({ completionMessage = val }, true) end
     )
     compBg:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 22)
@@ -875,7 +875,7 @@ function EditorSections.BuildPresentationSection(tab, presBody, panelName)
 
     local presDivider = WINDOW_MANAGER:CreateControl(panelName .. "_OptionsDivider2", presBody, CT_TEXTURE)
     presDivider:SetDimensions(510, 4)
-    presDivider:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 64)
+    presDivider:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 98)
     presDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
     if presDivider.SetAlpha then presDivider:SetAlpha(0.5) end
     tab.optionsDivider2 = presDivider
@@ -887,17 +887,17 @@ function EditorSections.BuildPresentationSection(tab, presBody, panelName)
             Addon.QuestRepository:UpdateDraftFields({ parchmentEnabled = isChecked })
         end
     )
-    tab.chkParchmentEnabled:SetAnchor(TOPLEFT, presBody, TOPLEFT, 2, 78)
+    tab.chkParchmentEnabled:SetAnchor(TOPLEFT, presBody, TOPLEFT, 2, 112)
 
     local lblParchment = WINDOW_MANAGER:CreateControl(panelName .. "_LblParchmentMedium", presBody, CT_LABEL)
-    lblParchment:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 108)
+    lblParchment:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 142)
     if lblParchment.SetFont then lblParchment:SetFont("ZoFontGameBold") end
     lblParchment:SetText(Addon.Locale:Get("LABEL_PARCHMENT_MEDIUM"))
     tab.lblParchmentMedium = lblParchment
 
     local parchmentDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_ParchmentMediumDropdown", presBody, "ZO_ComboBox")
     parchmentDropdown:SetDimensions(510, 28)
-    parchmentDropdown:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 130)
+    parchmentDropdown:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 164)
     tab.parchmentMediumDropdown = parchmentDropdown
 
     local parchmentCombo = ZO_ComboBox_ObjectFromContainer(parchmentDropdown)

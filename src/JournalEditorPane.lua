@@ -136,7 +136,7 @@ function EditorPane.Build(tab, parent)
     local rulesSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.rules, 140)
     EditorSections.BuildRulesSection(tab, rulesSec.body, panelName)
 
-    local presSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.presentation, 170)
+    local presSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.presentation, 204)
     EditorSections.BuildPresentationSection(tab, presSec.body, panelName)
 
     EditorPane.LayoutSections(tab)
