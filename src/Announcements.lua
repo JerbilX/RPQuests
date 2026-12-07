@@ -348,3 +348,10 @@ function Announcements:AnnounceMailDecodeError(message, senderDisplayName)
     local chatText = mainText .. " — " .. subText
     CHAT_SYSTEM:AddMessage(Addon.Constants.UI.CHAT_PREFIX .. "|cFF4444" .. chatText .. "|r")
 end
+
+function Announcements:AnnounceVampireInteractRefusal()
+    local mainText = Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_TITLE")
+    local subText = Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_SUBTITLE")
+    local soundId = SOUNDS.GENERAL_ALERT_ERROR or SOUNDS.QUEST_STEP_FAILED
+    emitLargeBanner(mainText, subText, soundId, CENTER_SCREEN_ANNOUNCE_TYPE_QUEST_PROGRESSION_CHANGED)
+end

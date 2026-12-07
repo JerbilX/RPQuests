@@ -387,4 +387,6 @@ RPQuest.Locales["jp"] = {
     LABEL_DIALOGUE_PARCHMENT_TITLE = "羊皮紙のタイトル",
     LABEL_DIALOGUE_PARCHMENT_BODY = "羊皮紙の本文",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "解放された羊皮紙",
+    CSA_VAMPIRE_REFUSAL_TITLE = "不自然な気配",
+    CSA_VAMPIRE_REFUSAL_SUBTITLE = "吸血鬼の本性が恐れられています。幻惑して心を落ち着かせてみては…？",
 }

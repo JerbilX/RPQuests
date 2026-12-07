@@ -387,4 +387,6 @@ RPQuest.Locales["es"] = {
     LABEL_DIALOGUE_PARCHMENT_TITLE = "Título del pergamino",
     LABEL_DIALOGUE_PARCHMENT_BODY = "Texto del pergamino",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "PERGAMINOS DESBLOQUEADOS",
+    CSA_VAMPIRE_REFUSAL_TITLE = "Presencia antinatural",
+    CSA_VAMPIRE_REFUSAL_SUBTITLE = "Tu naturaleza vampírica asusta. Quizás Mesmerizarlo para calmar su mente...?",
 }

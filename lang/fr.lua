@@ -387,4 +387,6 @@ RPQuest.Locales["fr"] = {
     LABEL_DIALOGUE_PARCHMENT_TITLE = "Titre du parchemin",
     LABEL_DIALOGUE_PARCHMENT_BODY = "Texte du parchemin",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "PARCHEMINS DÉBLOQUÉS",
+    CSA_VAMPIRE_REFUSAL_TITLE = "Présence contre nature",
+    CSA_VAMPIRE_REFUSAL_SUBTITLE = "Votre nature vampirique effraie. Peut-être faut-il les hypnotiser pour calmer leur esprit... ?",
 }
