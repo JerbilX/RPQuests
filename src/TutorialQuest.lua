@@ -386,6 +386,25 @@ function TutorialQuest:InitializeForRepository(repo)
         return
     end
     local state = EnsureTutorialState(repo.savedVars)
+    local currentVersion = Addon.Constants and Addon.Constants.METADATA and Addon.Constants.METADATA.VERSION
+    if currentVersion and state.lastShowcaseVersion ~= currentVersion then
+        state.steps = {}
+        local keptQuests = {}
+        for _, q in ipairs(repo.savedVars.quests or {}) do
+            if q.isTutorial == true then
+                if repo._questById and q.id then
+                    repo._questById[q.id] = nil
+                end
+            else
+                table.insert(keptQuests, q)
+            end
+        end
+        repo.savedVars.quests = keptQuests
+        if repo.savedVars.activeQuestId and repo._questById and not repo._questById[repo.savedVars.activeQuestId] then
+            repo.savedVars.activeQuestId = nil
+        end
+        state.lastShowcaseVersion = currentVersion
+    end
 
     for _, q in ipairs(repo.savedVars.quests or {}) do
         if q.isTutorial == true and q.tutorialStep then
