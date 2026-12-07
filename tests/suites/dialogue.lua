@@ -751,7 +751,7 @@ return function(T)
                     id = 910,
                     schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
                     title = "Stage 4 Priorities",
-                    description = "Test Mesmerize, Feed, and Vampire Trace refusal variants.",
+                    description = "Test Mesmerize, Feed, and default refusal variants.",
                     role = roles.RECEIVED,
                     status = statuses.ACTIVE,
                     resolution = resolutions.ACCEPTED,

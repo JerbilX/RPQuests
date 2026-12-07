@@ -115,7 +115,7 @@ local function BuildDetailHeaderAndBody(tab, pane, panelName)
     end
     dialoguesHeader:SetHandler("OnClicked", function()
         PlaySound(SOUNDS.DEFAULT_CLICK)
-        tab.detailDialoguesCollapsed = (tab.detailDialoguesCollapsed == false)
+        tab.detailDialoguesCollapsed = (tab.detailDialoguesCollapsed ~= true)
         DetailPane.Refresh(tab)
     end)
     dialoguesHeader:SetHidden(true)
@@ -769,7 +769,7 @@ local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary,
         return baseAnchor, baseOffsetX, baseOffsetY, 0
     end
 
-    local isCollapsed = (tab.detailDialoguesCollapsed ~= false)
+    local isCollapsed = (tab.detailDialoguesCollapsed == true)
     local arrowTex = isCollapsed and "/esoui/art/buttons/tree_closed_up.dds" or "/esoui/art/buttons/tree_open_up.dds"
     local titleColor = isCollapsed and "|cC5C29E" or "|cFFFFFF"
     local headerText = string.format("|t22:22:%s|t %s%s|r", arrowTex, titleColor, Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER", #spokenLines))

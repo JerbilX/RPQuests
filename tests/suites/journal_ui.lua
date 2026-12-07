@@ -3062,27 +3062,26 @@ return function(T)
         AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Spoken dialogues header visible after 1 dialogue executed")
         AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED (1)", 1, true) ~= nil, "Header shows spoken count without total")
         AssertEqual(tab.detailDialoguesHeader:GetText():find("/ 2", 1, true), nil, "Header does not reveal total dialogue count")
-        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Spoken dialogues section collapsed by default")
+        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Information Gathered section expanded by default")
 
-        -- Expand collapsible section
+        -- Collapse collapsible section
         local onClicked = tab.detailDialoguesHeader:GetHandler("OnClicked")
-        AssertTrue(type(onClicked) == "function", "Spoken dialogues header has OnClicked handler")
-        onClicked()
-        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Spoken dialogues body visible when expanded")
+        AssertTrue(type(onClicked) == "function", "Information Gathered header has OnClicked handler")
         local spokenBody1 = tab.detailDialoguesText:GetText()
         AssertTrue(spokenBody1:find("Secret Witness", 1, true) ~= nil, "Expanded section shows executed NPC name")
         AssertTrue(spokenBody1:find("Secret reply", 1, true) ~= nil, "Expanded section shows executed NPC response")
         AssertEqual(spokenBody1:find("Hidden Courier", 1, true), nil, "Unexecuted NPC #2 remains hidden")
         AssertEqual(spokenBody1:find("Another reply", 1, true), nil, "Unexecuted NPC #2 response remains hidden")
 
-        -- Collapse again
+        -- Collapse on click
         onClicked()
-        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Spoken dialogues body collapses on second click")
+        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Information Gathered body collapses on first click")
 
         repo:MarkDialogueTriggered(rxDlg.id, 2)
         tab:Refresh()
         AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED (2)", 1, true) ~= nil, "Header updates spoken count to 2")
         onClicked()
+        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Information Gathered body expands on second click")
         local spokenBody2 = tab.detailDialoguesText:GetText()
         AssertTrue(spokenBody2:find("Hidden Courier", 1, true) ~= nil, "Second executed NPC appears when expanded")
         AssertTrue(spokenBody2:find("Another reply", 1, true) ~= nil, "Second executed NPC response appears when expanded")
@@ -3958,7 +3957,6 @@ return function(T)
         repo:SetActiveQuest(received.id)
         repo:MarkDialogueTriggered(received.id, 1, { viaVampireAlt = true })
 
-        tab.detailDialoguesCollapsed = false
         tab:SelectQuest(received.id)
         AssertEqual(tab.detailDlgParchmentsHeader:IsHidden(), true, "Unlocked parchments header stays hidden for Feed clues")
         AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Information Gathered header visible after Feed resolution")
