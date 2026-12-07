@@ -3666,12 +3666,8 @@ return function(T)
         AssertEqual(tab.dialogueComboBox:GetSelectedItem(), RPQuest.Locale:Get("DIALOGUE_NOT_CAPTURED"), "dialogueComboBox shows empty placeholder")
         AssertEqual(tab.btnRemoveDialogue:IsEnabled(), false, "btnRemoveDialogue disabled when empty")
         AssertEqual(tab.btnClearDialogues:IsEnabled(), false, "btnClearDialogues disabled when empty")
-        AssertEqual(tab.lblDlgParchmentTitle:IsHidden(), true, "Parchment title label collapsed initially")
-        AssertEqual(tab.dlgParchmentTitleBg:IsHidden(), true, "Parchment title edit collapsed initially")
-        AssertEqual(tab.lblDlgParchmentBody:IsHidden(), true, "Parchment body label collapsed initially")
-        AssertEqual(tab.dlgParchmentBodyBg:IsHidden(), true, "Parchment body edit collapsed initially")
-        AssertEqual(tab.lblDlgParchmentMedium:IsHidden(), true, "Parchment medium label collapsed initially")
-        AssertEqual(tab.dlgParchmentMediumDropdown:IsHidden(), true, "Parchment medium dropdown collapsed initially")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion container collapsed initially")
+        AssertEqual(tab.btnDlgParchmentAccordion, nil, "No independent accordion button; linked to checkbox")
         local collapsedHeight = dialogueSec.bodyHeight
 
         repo:SetLastInteractedNpc("Guard Lyra", 381)
@@ -3687,21 +3683,45 @@ return function(T)
         AssertEqual(tab.selectedDialogueIndex, 2, "Adding second NPC selects latest index 2")
         AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("Scholar Vane", 1, true) ~= nil, "Dropdown shows Scholar Vane")
 
-        -- Toggle parchment on NPC 2: expands fields and increases bodyHeight
-        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
-        AssertEqual(tab.lblDlgParchmentTitle:IsHidden(), false, "Parchment title label visible when checked")
-        AssertEqual(tab.dlgParchmentTitleBg:IsHidden(), false, "Parchment title edit visible when checked")
-        AssertEqual(tab.lblDlgParchmentBody:IsHidden(), false, "Parchment body label visible when checked")
-        AssertEqual(tab.dlgParchmentBodyBg:IsHidden(), false, "Parchment body edit visible when checked")
-        AssertEqual(tab.lblDlgParchmentMedium:IsHidden(), false, "Parchment medium label visible when checked")
-        AssertEqual(tab.dlgParchmentMediumDropdown:IsHidden(), false, "Parchment medium dropdown visible when checked")
-        AssertTrue(dialogueSec.bodyHeight > collapsedHeight, "dialogueSec.bodyHeight expands when parchment enabled")
+        -- Verify Parchment accordion header and field order (Style -> Title -> Text)
+        AssertTrue(tab.dlgParchmentHeaderBg ~= nil, "dlgParchmentHeaderBg created")
+        AssertEqual(tab.dlgParchmentArrow, nil, "dlgParchmentArrow removed to avoid confusion")
+        local _, _, _, _, _, medY = tab.lblDlgParchmentMedium:GetAnchor(1)
+        local _, _, _, _, _, titleY = tab.lblDlgParchmentTitle:GetAnchor(1)
+        local _, _, _, _, _, bodyY = tab.lblDlgParchmentBody:GetAnchor(1)
+        AssertTrue(medY < titleY and titleY < bodyY, "Parchment order is Style -> Title -> Text")
 
-        -- Switch to NPC 1 (parchment off): collapses fields and shrinks bodyHeight
+        -- Toggling checkbox on NPC 2 plays open animation and expands accordion
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Enabling checkbox starts open animation")
+        tab.dlgParchmentTimeline:StepTo(1)
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Parchment accordion container visible when expanded")
+        AssertTrue(dialogueSec.bodyHeight > collapsedHeight, "dialogueSec.bodyHeight expands when checkbox checked")
+
+        -- Unchecking checkbox plays close animation and collapses accordion
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Disabling checkbox starts close animation")
+        tab.dlgParchmentTimeline:StepTo(0)
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion container hidden when collapsed")
+        AssertEqual(dialogueSec.bodyHeight, collapsedHeight, "dialogueSec.bodyHeight returns to collapsed height")
+
+        -- Re-enable on NPC 2 for cross-dialogue sync test
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        tab.dlgParchmentTimeline:StepTo(1)
+
+        -- Switch to NPC 1 (parchment off): collapses immediately and shrinks bodyHeight
         tab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 1 end)
         AssertEqual(tab.selectedDialogueIndex, 1, "Dropdown switches selection to NPC 1")
-        AssertEqual(tab.dlgParchmentTitleBg:IsHidden(), true, "Parchment fields collapse when switching to NPC without parchment")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment fields collapse when switching to NPC without parchment")
         AssertEqual(dialogueSec.bodyHeight, collapsedHeight, "dialogueSec.bodyHeight returns to collapsed height")
+
+        -- Switch back to NPC 2 (parchment on): auto-expands immediately
+        tab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 2 end)
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Parchment fields auto-expand when switching to NPC with parchment")
+        AssertTrue(dialogueSec.bodyHeight > collapsedHeight, "dialogueSec.bodyHeight expands for NPC with parchment")
+
+        -- Return to NPC 1 for remaining checks
+        tab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 1 end)
 
         -- Toggle Required updates dropdown entry suffix
         ZO_CheckButton_OnClicked(tab.chkDialogueRequired)

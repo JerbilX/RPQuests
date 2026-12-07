@@ -705,6 +705,13 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgAnnouncementBg = dlgAnnouncementBg
     tab.dlgAnnouncementEdit = dlgAnnouncementEdit
 
+    local parchmentHeaderBg = WINDOW_MANAGER:CreateControl(panelName .. "_DlgParchmentHeaderBg", dlgBody, CT_BACKDROP)
+    parchmentHeaderBg:SetDimensions(510, 30)
+    parchmentHeaderBg:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 294)
+    parchmentHeaderBg:SetCenterColor(0.08, 0.08, 0.11, 0.78)
+    parchmentHeaderBg:SetEdgeColor(0.42, 0.36, 0.22, 0.65)
+    tab.dlgParchmentHeaderBg = parchmentHeaderBg
+
     tab.chkDlgParchmentEnabled = CreateCheckButton(
         panelName .. "_ChkDlgParchmentEnabled", dlgBody,
         Addon.Locale:Get("OPT_DIALOGUE_PARCHMENT_ENABLED"),
@@ -715,63 +722,27 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             end
         end
     )
-    tab.chkDlgParchmentEnabled:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 2, 294)
+    tab.chkDlgParchmentEnabled:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 8, 299)
 
-    local lblDlgParchmentTitle = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgParchmentTitle", dlgBody, CT_LABEL)
-    lblDlgParchmentTitle:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 322)
-    if lblDlgParchmentTitle.SetFont then lblDlgParchmentTitle:SetFont("ZoFontGameBold") end
-    lblDlgParchmentTitle:SetText(Addon.Locale:Get("LABEL_DIALOGUE_PARCHMENT_TITLE"))
-    lblDlgParchmentTitle:SetHidden(true)
-    tab.lblDlgParchmentTitle = lblDlgParchmentTitle
+    local parchmentContainer = WINDOW_MANAGER:CreateControl(panelName .. "_DlgParchmentBodyContainer", dlgBody, CT_SCROLL)
+    parchmentContainer:SetDimensions(510, 0)
+    parchmentContainer:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 326)
+    parchmentContainer:SetAlpha(0)
+    parchmentContainer:SetHidden(true)
+    tab.dlgParchmentBodyContainer = parchmentContainer
+    tab.dlgParchmentTimeline = ANIMATION_MANAGER:CreateTimelineFromVirtual("ZO_TreeOpenAnimation", parchmentContainer)
+    tab.dlgParchmentOpenPercentage = 0
+    tab.dlgParchmentIsOpen = false
 
-    local dlgParchmentTitleBg, dlgParchmentTitleEdit = CreateEditBox(
-        panelName .. "_DlgParchmentTitleEdit", dlgBody, 510, 30, limits.DIALOGUE_PARCHMENT_TITLE, false,
-        function(val)
-            local draft = Addon.QuestRepository:GetDraft()
-            local idx = tab.selectedDialogueIndex
-            if idx and draft.dialogues and draft.dialogues[idx] then
-                Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentTitle = val }, true)
-            end
-        end
-    )
-    dlgParchmentTitleBg:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 344)
-    dlgParchmentTitleBg:SetHidden(true)
-    tab.dlgParchmentTitleBg = dlgParchmentTitleBg
-    tab.dlgParchmentTitleEdit = dlgParchmentTitleEdit
-
-    local lblDlgParchmentBody = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgParchmentBody", dlgBody, CT_LABEL)
-    lblDlgParchmentBody:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 382)
-    if lblDlgParchmentBody.SetFont then lblDlgParchmentBody:SetFont("ZoFontGameBold") end
-    lblDlgParchmentBody:SetText(Addon.Locale:Get("LABEL_DIALOGUE_PARCHMENT_BODY"))
-    lblDlgParchmentBody:SetHidden(true)
-    tab.lblDlgParchmentBody = lblDlgParchmentBody
-
-    local dlgParchmentBodyBg, dlgParchmentBodyEdit = CreateEditBox(
-        panelName .. "_DlgParchmentBodyEdit", dlgBody, 510, 52, limits.DIALOGUE_PARCHMENT_BODY, true,
-        function(val)
-            local draft = Addon.QuestRepository:GetDraft()
-            local idx = tab.selectedDialogueIndex
-            if idx and draft.dialogues and draft.dialogues[idx] then
-                Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentBody = val }, true)
-            end
-        end
-    )
-    dlgParchmentBodyBg:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 404)
-    dlgParchmentBodyBg:SetHidden(true)
-    tab.dlgParchmentBodyBg = dlgParchmentBodyBg
-    tab.dlgParchmentBodyEdit = dlgParchmentBodyEdit
-
-    local lblDlgParchmentMedium = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgParchmentMedium", dlgBody, CT_LABEL)
-    lblDlgParchmentMedium:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 464)
+    local lblDlgParchmentMedium = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgParchmentMedium", parchmentContainer, CT_LABEL)
+    lblDlgParchmentMedium:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 6)
     if lblDlgParchmentMedium.SetFont then lblDlgParchmentMedium:SetFont("ZoFontGameBold") end
     lblDlgParchmentMedium:SetText(Addon.Locale:Get("LABEL_PARCHMENT_MEDIUM"))
-    lblDlgParchmentMedium:SetHidden(true)
     tab.lblDlgParchmentMedium = lblDlgParchmentMedium
 
-    local dlgParchmentDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_DlgParchmentMediumDropdown", dlgBody, "ZO_ComboBox")
+    local dlgParchmentDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_DlgParchmentMediumDropdown", parchmentContainer, "ZO_ComboBox")
     dlgParchmentDropdown:SetDimensions(510, 28)
-    dlgParchmentDropdown:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 486)
-    dlgParchmentDropdown:SetHidden(true)
+    dlgParchmentDropdown:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 28)
     tab.dlgParchmentMediumDropdown = dlgParchmentDropdown
 
     local dlgParchmentCombo = ZO_ComboBox_ObjectFromContainer(dlgParchmentDropdown)
@@ -789,6 +760,46 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         end
         tab.dlgParchmentMediumComboBox = dlgParchmentCombo
     end
+
+    local lblDlgParchmentTitle = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgParchmentTitle", parchmentContainer, CT_LABEL)
+    lblDlgParchmentTitle:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 64)
+    if lblDlgParchmentTitle.SetFont then lblDlgParchmentTitle:SetFont("ZoFontGameBold") end
+    lblDlgParchmentTitle:SetText(Addon.Locale:Get("LABEL_DIALOGUE_PARCHMENT_TITLE"))
+    tab.lblDlgParchmentTitle = lblDlgParchmentTitle
+
+    local dlgParchmentTitleBg, dlgParchmentTitleEdit = CreateEditBox(
+        panelName .. "_DlgParchmentTitleEdit", parchmentContainer, 510, 30, limits.DIALOGUE_PARCHMENT_TITLE, false,
+        function(val)
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDialogueIndex
+            if idx and draft.dialogues and draft.dialogues[idx] then
+                Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentTitle = val }, true)
+            end
+        end
+    )
+    dlgParchmentTitleBg:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 86)
+    tab.dlgParchmentTitleBg = dlgParchmentTitleBg
+    tab.dlgParchmentTitleEdit = dlgParchmentTitleEdit
+
+    local lblDlgParchmentBody = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgParchmentBody", parchmentContainer, CT_LABEL)
+    lblDlgParchmentBody:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 124)
+    if lblDlgParchmentBody.SetFont then lblDlgParchmentBody:SetFont("ZoFontGameBold") end
+    lblDlgParchmentBody:SetText(Addon.Locale:Get("LABEL_DIALOGUE_PARCHMENT_BODY"))
+    tab.lblDlgParchmentBody = lblDlgParchmentBody
+
+    local dlgParchmentBodyBg, dlgParchmentBodyEdit = CreateEditBox(
+        panelName .. "_DlgParchmentBodyEdit", parchmentContainer, 510, 52, limits.DIALOGUE_PARCHMENT_BODY, true,
+        function(val)
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDialogueIndex
+            if idx and draft.dialogues and draft.dialogues[idx] then
+                Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentBody = val }, true)
+            end
+        end
+    )
+    dlgParchmentBodyBg:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 146)
+    tab.dlgParchmentBodyBg = dlgParchmentBodyBg
+    tab.dlgParchmentBodyEdit = dlgParchmentBodyEdit
 end
 
 function EditorSections.BuildRulesSection(tab, rulesBody, panelName)

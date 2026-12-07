@@ -131,7 +131,7 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
-    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 330)
+    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 336)
     EditorSections.BuildDialogueControls(tab, dialogueSec.body, panelName)
     EditorSections.BuildDialogueInputs(tab, dialogueSec.body, panelName)
 
@@ -612,25 +612,99 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         ZO_CheckButton_SetCheckState(tab.chkDialogueRequired, selectedDlg and selectedDlg.required == true or false)
         ZO_CheckButton_SetEnableState(tab.chkDialogueRequired, selectedDlg ~= nil)
     end
+    local PARCHMENT_COLLAPSED_HEIGHT = 336
+    local PARCHMENT_BODY_FULL_HEIGHT = 204
+
+    local function ApplyParchmentAccordionProgress(progress, followScroll)
+        tab.dlgParchmentOpenPercentage = progress
+        local currentHeight = math.floor(PARCHMENT_BODY_FULL_HEIGHT * progress + 0.5)
+        if tab.dlgParchmentBodyContainer then
+            tab.dlgParchmentBodyContainer:SetDimensions(510, currentHeight)
+            tab.dlgParchmentBodyContainer:SetHidden(currentHeight <= 0)
+        end
+        local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
+        if dialogueSec then
+            local targetHeight = PARCHMENT_COLLAPSED_HEIGHT + currentHeight
+            if dialogueSec.bodyHeight ~= targetHeight then
+                dialogueSec.bodyHeight = targetHeight
+                EditorPane.LayoutSections(tab)
+            end
+        end
+        if followScroll and tab.editorScroll and tab.editorScroll.scroll then
+            local scroll = tab.editorScroll.scroll
+            if scroll.GetScrollExtents and scroll.SetVerticalScroll then
+                local _, verticalExtents = scroll:GetScrollExtents()
+                if verticalExtents and verticalExtents > 0 then
+                    scroll:SetVerticalScroll(verticalExtents)
+                end
+            end
+        end
+    end
+
+    local function SetParchmentAccordionState(targetOpen, immediate)
+        local timeline = tab.dlgParchmentTimeline
+        local canAnimate = not immediate
+            and timeline ~= nil
+            and tab.panel and not tab.panel:IsHidden()
+            and tab.editorPane and not tab.editorPane:IsHidden()
+            and tab.activeEditorTab == "dialogue"
+
+        if not canAnimate then
+            if timeline and timeline:IsPlaying() then
+                timeline:Stop()
+            end
+            tab.dlgParchmentIsOpen = targetOpen
+            if tab.dlgParchmentBodyContainer then
+                tab.dlgParchmentBodyContainer:SetAlpha(targetOpen and 1 or 0)
+            end
+            ApplyParchmentAccordionProgress(targetOpen and 1 or 0, false)
+            return
+        end
+
+        if tab.dlgParchmentIsOpen == targetOpen then return end
+        tab.dlgParchmentIsOpen = targetOpen
+
+        if timeline:IsPlaying() then
+            if targetOpen then
+                timeline:PlayForward()
+            else
+                timeline:PlayBackward()
+            end
+        else
+            local customAnim = timeline:GetFirstAnimation()
+            customAnim:SetUpdateFunction(function(_, progress)
+                ApplyParchmentAccordionProgress(progress, tab.dlgParchmentIsOpen)
+            end)
+            local numAnimations = timeline:GetNumAnimations()
+            for i = 2, numAnimations do
+                timeline:GetAnimation(i):SetAnimatedControl(tab.dlgParchmentBodyContainer)
+            end
+            if targetOpen then
+                customAnim:SetEasingFunction(ZO_EaseOutQuadratic)
+                timeline:PlayFromStart()
+            else
+                customAnim:SetEasingFunction(ZO_EaseInQuadratic)
+                timeline:PlayFromEnd()
+            end
+        end
+    end
+
     local dlgParchEnabled = (selectedDlg ~= nil and selectedDlg.parchmentEnabled == true)
+    local dialogueChanged = (selectedDlg ~= tab._lastParchmentSyncDlg)
+    tab._lastParchmentSyncDlg = selectedDlg
+
     if tab.chkDlgParchmentEnabled then
         ZO_CheckButton_SetCheckState(tab.chkDlgParchmentEnabled, dlgParchEnabled)
         ZO_CheckButton_SetEnableState(tab.chkDlgParchmentEnabled, selectedDlg ~= nil)
     end
-    if tab.lblDlgParchmentTitle then tab.lblDlgParchmentTitle:SetHidden(not dlgParchEnabled) end
-    if tab.dlgParchmentTitleBg then tab.dlgParchmentTitleBg:SetHidden(not dlgParchEnabled) end
     if tab.dlgParchmentTitleBg and tab.dlgParchmentTitleEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgParchmentTitleBg, tab.dlgParchmentTitleEdit, dlgParchEnabled)
     end
     SyncUnfocusedEdit(tab.dlgParchmentTitleEdit, selectedDlg and (selectedDlg.parchmentTitle or "") or "")
-    if tab.lblDlgParchmentBody then tab.lblDlgParchmentBody:SetHidden(not dlgParchEnabled) end
-    if tab.dlgParchmentBodyBg then tab.dlgParchmentBodyBg:SetHidden(not dlgParchEnabled) end
     if tab.dlgParchmentBodyBg and tab.dlgParchmentBodyEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgParchmentBodyBg, tab.dlgParchmentBodyEdit, dlgParchEnabled)
     end
     SyncUnfocusedEdit(tab.dlgParchmentBodyEdit, selectedDlg and (selectedDlg.parchmentBody or "") or "")
-    if tab.lblDlgParchmentMedium then tab.lblDlgParchmentMedium:SetHidden(not dlgParchEnabled) end
-    if tab.dlgParchmentMediumDropdown then tab.dlgParchmentMediumDropdown:SetHidden(not dlgParchEnabled) end
     if tab.dlgParchmentMediumComboBox then
         local targetDlgMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(selectedDlg and selectedDlg.parchmentMedium)
         local selectedItem = tab.dlgParchmentMediumComboBox:GetSelectedItemData()
@@ -660,14 +734,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     SetButtonEnabled(tab.btnRemoveDialogue, hasDialogues)
     SetButtonEnabled(tab.btnClearDialogues, hasDialogues)
 
-    local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
-    if dialogueSec then
-        local targetHeight = dlgParchEnabled and 526 or 330
-        if dialogueSec.bodyHeight ~= targetHeight then
-            dialogueSec.bodyHeight = targetHeight
-            EditorPane.LayoutSections(tab)
-        end
-    end
+    SetParchmentAccordionState(dlgParchEnabled, dialogueChanged)
 
     if tab.stealthComboBox then
         local targetMode = Addon.QuestDraftStore:NormalizeStealthMode(draft.stealthMode, draft.requireUndetected)
