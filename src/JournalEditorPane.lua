@@ -131,7 +131,7 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
-    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 594)
+    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 330)
     EditorSections.BuildDialogueControls(tab, dialogueSec.body, panelName)
     EditorSections.BuildDialogueInputs(tab, dialogueSec.body, panelName)
 
@@ -537,6 +537,40 @@ local function RefreshEditorDiscoveries(tab, draft)
     SetButtonEnabled(tab.btnClearDiscoveries, hasDiscoveries)
 end
 
+local function FormatDialogueDropdownEntry(index, dlg)
+    local name = (dlg and dlg.npcName and dlg.npcName ~= "") and dlg.npcName or "?"
+    if dlg and dlg.required == true then
+        return string.format("#%d %s %s", index, name, Addon.Locale:Get("TAG_REQUIRED_SHORT"))
+    end
+    return string.format("#%d %s", index, name)
+end
+
+function EditorPane.RefreshDialogueDropdown(tab, draft)
+    local combo = tab.dialogueComboBox
+    if not combo then return end
+    local dialogues = (draft and draft.dialogues) or {}
+    local hasDialogues = #dialogues > 0
+    combo:ClearItems()
+    if hasDialogues then
+        for i, dlg in ipairs(dialogues) do
+            local label = FormatDialogueDropdownEntry(i, dlg)
+            local entry = combo:CreateItemEntry(label, function()
+                tab.selectedDialogueIndex = i
+                tab:RefreshEditorPane()
+            end)
+            entry.dialogueIndex = i
+            combo:AddItem(entry)
+        end
+        combo:SetEnabled(true)
+        combo:SetSelectedItemByEval(function(item)
+            return item.dialogueIndex == tab.selectedDialogueIndex
+        end, true)
+    else
+        combo:SetEnabled(false)
+        combo:SetSelectedItemText(Addon.Locale:Get("DIALOGUE_NOT_CAPTURED"))
+    end
+end
+
 local function RefreshEditorDialoguesAndOptions(tab, draft)
     if tab.lblLastNpc then
         local lastNpc = Addon.QuestRepository:GetLastInteractedNpc()
@@ -548,7 +582,6 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
 
     local dialogues = draft.dialogues or {}
     local totalDlg = #dialogues
-    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
     if totalDlg > 0 then
         if not tab.selectedDialogueIndex or tab.selectedDialogueIndex < 1 or tab.selectedDialogueIndex > totalDlg then
             tab.selectedDialogueIndex = totalDlg
@@ -573,18 +606,8 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     SyncUnfocusedEdit(tab.dlgAnnouncementEdit, dlgAnnText)
 
-    if tab.lblSelectedNpc then
-        if selectedDlg then
-            local npcDisplay = selectedDlg.npcName or ""
-            if selectedDlg.required == true then
-                npcDisplay = npcDisplay .. " " .. Addon.Locale:Get("TAG_REQUIRED_SHORT")
-            end
-            tab.lblSelectedNpc:SetText(Addon.Locale:Get("DIALOGUE_SELECTED_NPC_FORMAT", npcDisplay))
-            tab.lblSelectedNpc:SetHidden(false)
-        else
-            tab.lblSelectedNpc:SetHidden(true)
-        end
-    end
+    EditorPane.RefreshDialogueDropdown(tab, draft)
+
     if tab.chkDialogueRequired then
         ZO_CheckButton_SetCheckState(tab.chkDialogueRequired, selectedDlg and selectedDlg.required == true or false)
         ZO_CheckButton_SetEnableState(tab.chkDialogueRequired, selectedDlg ~= nil)
@@ -594,14 +617,20 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         ZO_CheckButton_SetCheckState(tab.chkDlgParchmentEnabled, dlgParchEnabled)
         ZO_CheckButton_SetEnableState(tab.chkDlgParchmentEnabled, selectedDlg ~= nil)
     end
+    if tab.lblDlgParchmentTitle then tab.lblDlgParchmentTitle:SetHidden(not dlgParchEnabled) end
+    if tab.dlgParchmentTitleBg then tab.dlgParchmentTitleBg:SetHidden(not dlgParchEnabled) end
     if tab.dlgParchmentTitleBg and tab.dlgParchmentTitleEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgParchmentTitleBg, tab.dlgParchmentTitleEdit, dlgParchEnabled)
     end
     SyncUnfocusedEdit(tab.dlgParchmentTitleEdit, selectedDlg and (selectedDlg.parchmentTitle or "") or "")
+    if tab.lblDlgParchmentBody then tab.lblDlgParchmentBody:SetHidden(not dlgParchEnabled) end
+    if tab.dlgParchmentBodyBg then tab.dlgParchmentBodyBg:SetHidden(not dlgParchEnabled) end
     if tab.dlgParchmentBodyBg and tab.dlgParchmentBodyEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgParchmentBodyBg, tab.dlgParchmentBodyEdit, dlgParchEnabled)
     end
     SyncUnfocusedEdit(tab.dlgParchmentBodyEdit, selectedDlg and (selectedDlg.parchmentBody or "") or "")
+    if tab.lblDlgParchmentMedium then tab.lblDlgParchmentMedium:SetHidden(not dlgParchEnabled) end
+    if tab.dlgParchmentMediumDropdown then tab.dlgParchmentMediumDropdown:SetHidden(not dlgParchEnabled) end
     if tab.dlgParchmentMediumComboBox then
         local targetDlgMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(selectedDlg and selectedDlg.parchmentMedium)
         local selectedItem = tab.dlgParchmentMediumComboBox:GetSelectedItemData()
@@ -627,28 +656,16 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         tab.lblDlgAnnouncement:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_ANNOUNCEMENT_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_DIALOGUE_ANNOUNCEMENT"))
     end
 
-    local showDlgSel = totalDlg > 0
-    if tab.btnDlgPrev then tab.btnDlgPrev:SetHidden(not showDlgSel) end
-    if tab.btnDlgNext then tab.btnDlgNext:SetHidden(not showDlgSel) end
-    if tab.btnDlgRemove then tab.btnDlgRemove:SetHidden(not showDlgSel) end
-    if tab.lblDlgIndex then
-        tab.lblDlgIndex:SetHidden(not showDlgSel)
-        if showDlgSel then tab.lblDlgIndex:SetText(Addon.Locale:Get("DIALOGUE_INDEX_FORMAT", tab.selectedDialogueIndex, totalDlg)) end
-    end
-    if tab.btnClearDialogues then tab.btnClearDialogues:SetHidden(totalDlg == 0) end
-    if tab.lblCapturedDialogues then
-        if totalDlg > 0 then
-            local names = {}
-            for i, d in ipairs(dialogues) do
-                local n = d.npcName or ""
-                if d.required == true then
-                    n = n .. " " .. Addon.Locale:Get("TAG_REQUIRED_SHORT")
-                end
-                table.insert(names, (i == tab.selectedDialogueIndex) and ("|cE8D5A0[" .. n .. "]|r") or n)
-            end
-            tab.lblCapturedDialogues:SetText(Addon.Locale:Get("DIALOGUE_CAPTURED_FORMAT", totalDlg, maxNpcs, table.concat(names, ", ")))
-        else
-            tab.lblCapturedDialogues:SetText(Addon.Locale:Get("DIALOGUE_NONE_CAPTURED"))
+    local hasDialogues = totalDlg > 0
+    SetButtonEnabled(tab.btnRemoveDialogue, hasDialogues)
+    SetButtonEnabled(tab.btnClearDialogues, hasDialogues)
+
+    local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
+    if dialogueSec then
+        local targetHeight = dlgParchEnabled and 526 or 330
+        if dialogueSec.bodyHeight ~= targetHeight then
+            dialogueSec.bodyHeight = targetHeight
+            EditorPane.LayoutSections(tab)
         end
     end
 

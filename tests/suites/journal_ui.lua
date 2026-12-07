@@ -1737,16 +1737,36 @@ return function(T)
         tab:OpenCreateEditor()
 
         local lastW = tab.lblLastNpc:GetWidth()
-        local selW = tab.lblSelectedNpc:GetWidth()
         AssertTrue(lastW >= 500 and lastW <= 510, "lblLastNpc has full available width")
-        AssertTrue(selW >= 500 and selW <= 510, "lblSelectedNpc has full available width")
 
-        local _, _, _, _, _, lastY = tab.lblLastNpc:GetAnchor(1)
-        local _, _, _, _, _, selY = tab.lblSelectedNpc:GetAnchor(1)
-        AssertTrue(selY >= lastY + 22, "lblSelectedNpc is placed on a separate row below lblLastNpc")
+        AssertEqual(tab.btnDlgPrev, nil, "Legacy btnDlgPrev removed")
+        AssertEqual(tab.btnDlgNext, nil, "Legacy btnDlgNext removed")
+        AssertEqual(tab.lblDlgIndex, nil, "Legacy lblDlgIndex removed")
+        AssertEqual(tab.btnDlgRemove, nil, "Legacy btnDlgRemove removed")
+        AssertEqual(tab.lblSelectedNpc, nil, "Legacy lblSelectedNpc removed")
+        AssertEqual(tab.lblCapturedDialogues, nil, "Legacy lblCapturedDialogues removed")
+
+        AssertEqual(tab.btnAddLastNpc:GetWidth(), 115, "btnAddLastNpc is compact 115px button")
+        AssertTrue(tab.dialogueDropdown:GetWidth() >= 315, "dialogueDropdown is ~320px wide")
+        AssertEqual(tab.btnRemoveDialogue:GetWidth(), 28, "btnRemoveDialogue is 28x28 icon")
+        AssertEqual(tab.btnClearDialogues:GetWidth(), 28, "btnClearDialogues is 28x28 icon")
+
+        local dlgRow = {
+            tab.btnAddLastNpc,
+            tab.dialogueDropdown,
+            tab.btnRemoveDialogue,
+            tab.btnClearDialogues,
+        }
+        local dlgPrevRight = -1
+        for i, ctrl in ipairs(dlgRow) do
+            local _, _, _, _, x = ctrl:GetAnchor(1)
+            AssertTrue(x >= dlgPrevRight + 1, "Dialogue row control " .. i .. " does not overlap previous")
+            dlgPrevRight = x + ctrl:GetWidth()
+        end
+        AssertTrue(dlgPrevRight <= 510, "Dialogue row fits within 510px container")
 
         local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
-        AssertTrue(dialogueSec ~= nil and dialogueSec.bodyHeight >= 264, "dialogue section bodyHeight accommodates separate NPC rows")
+        AssertTrue(dialogueSec ~= nil and dialogueSec.bodyHeight >= 264, "dialogue section bodyHeight accommodates dialogue controls")
 
         AssertEqual(tab.stealthDropdown:GetWidth(), 510, "stealthDropdown widened to 510px")
         AssertEqual(tab.mapMarkerSearchRow:GetWidth(), 495, "mapMarkerSearchRow has 495px width")
@@ -3000,8 +3020,8 @@ return function(T)
         AssertEqual(tab.chkDialogueRequired:IsEnabled(), true, "chkDialogueRequired enabled when dialogue selected")
         ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
         AssertEqual(draft.dialogues[1].required, true, "chkDialogueRequired sets dialogue[1].required=true")
-        AssertTrue(tab.lblSelectedNpc:GetText():find("[Req]", 1, true) ~= nil, "lblSelectedNpc shows [Req] for required dialogue")
-        AssertTrue(tab.lblCapturedDialogues:GetText():find("NPC Alpha [Req]", 1, true) ~= nil, "lblCapturedDialogues shows [Req] tag")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("NPC Alpha", 1, true) ~= nil, "dialogueComboBox shows NPC Alpha")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("[Req]", 1, true) ~= nil, "dialogueComboBox shows [Req] for required dialogue")
 
         -- Save draft and reopen in editor to verify persistence
         local saved = repo:SaveDraft("Seq & Req Quest", "Test persistence")
@@ -3630,6 +3650,78 @@ return function(T)
         ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
         AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), true, "dlgParchmentMediumComboBox re-enabled")
         AssertEqual(tab.dlgParchmentMediumComboBox:GetSelectedItemData().parchmentMedium, "stone_tablet", "Dialogue parchmentMedium preserved")
+    end)
+
+    RunTest("Issue #431: Dialogue dropdown syncs on add/remove/clear/required and collapses parchment fields", function()
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+
+        local dialogueSec = tab.editorSectionsByKey["dialogue"]
+        AssertEqual(tab.dialogueComboBox:IsEnabled(), false, "dialogueComboBox disabled when empty")
+        AssertEqual(tab.dialogueComboBox:GetSelectedItem(), RPQuest.Locale:Get("DIALOGUE_NOT_CAPTURED"), "dialogueComboBox shows empty placeholder")
+        AssertEqual(tab.btnRemoveDialogue:IsEnabled(), false, "btnRemoveDialogue disabled when empty")
+        AssertEqual(tab.btnClearDialogues:IsEnabled(), false, "btnClearDialogues disabled when empty")
+        AssertEqual(tab.lblDlgParchmentTitle:IsHidden(), true, "Parchment title label collapsed initially")
+        AssertEqual(tab.dlgParchmentTitleBg:IsHidden(), true, "Parchment title edit collapsed initially")
+        AssertEqual(tab.lblDlgParchmentBody:IsHidden(), true, "Parchment body label collapsed initially")
+        AssertEqual(tab.dlgParchmentBodyBg:IsHidden(), true, "Parchment body edit collapsed initially")
+        AssertEqual(tab.lblDlgParchmentMedium:IsHidden(), true, "Parchment medium label collapsed initially")
+        AssertEqual(tab.dlgParchmentMediumDropdown:IsHidden(), true, "Parchment medium dropdown collapsed initially")
+        local collapsedHeight = dialogueSec.bodyHeight
+
+        repo:SetLastInteractedNpc("Guard Lyra", 381)
+        tab.btnAddLastNpc:GetHandler("OnClicked")()
+        AssertEqual(tab.selectedDialogueIndex, 1, "Adding first NPC selects index 1")
+        AssertEqual(tab.dialogueComboBox:IsEnabled(), true, "dialogueComboBox enabled after add")
+        AssertEqual(tab.btnRemoveDialogue:IsEnabled(), true, "btnRemoveDialogue enabled after add")
+        AssertEqual(tab.btnClearDialogues:IsEnabled(), true, "btnClearDialogues enabled after add")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("Guard Lyra", 1, true) ~= nil, "Dropdown shows Guard Lyra")
+
+        repo:SetLastInteractedNpc("Scholar Vane", 381)
+        tab.btnAddLastNpc:GetHandler("OnClicked")()
+        AssertEqual(tab.selectedDialogueIndex, 2, "Adding second NPC selects latest index 2")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("Scholar Vane", 1, true) ~= nil, "Dropdown shows Scholar Vane")
+
+        -- Toggle parchment on NPC 2: expands fields and increases bodyHeight
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.lblDlgParchmentTitle:IsHidden(), false, "Parchment title label visible when checked")
+        AssertEqual(tab.dlgParchmentTitleBg:IsHidden(), false, "Parchment title edit visible when checked")
+        AssertEqual(tab.lblDlgParchmentBody:IsHidden(), false, "Parchment body label visible when checked")
+        AssertEqual(tab.dlgParchmentBodyBg:IsHidden(), false, "Parchment body edit visible when checked")
+        AssertEqual(tab.lblDlgParchmentMedium:IsHidden(), false, "Parchment medium label visible when checked")
+        AssertEqual(tab.dlgParchmentMediumDropdown:IsHidden(), false, "Parchment medium dropdown visible when checked")
+        AssertTrue(dialogueSec.bodyHeight > collapsedHeight, "dialogueSec.bodyHeight expands when parchment enabled")
+
+        -- Switch to NPC 1 (parchment off): collapses fields and shrinks bodyHeight
+        tab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 1 end)
+        AssertEqual(tab.selectedDialogueIndex, 1, "Dropdown switches selection to NPC 1")
+        AssertEqual(tab.dlgParchmentTitleBg:IsHidden(), true, "Parchment fields collapse when switching to NPC without parchment")
+        AssertEqual(dialogueSec.bodyHeight, collapsedHeight, "dialogueSec.bodyHeight returns to collapsed height")
+
+        -- Toggle Required updates dropdown entry suffix
+        ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("[Req]", 1, true) ~= nil, "Dropdown adds [Req] when required toggled on")
+        ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("[Req]", 1, true) == nil, "Dropdown removes [Req] when required toggled off")
+
+        -- Remove selected NPC 1 -> selects valid remaining index 1 (Scholar Vane)
+        tab.btnRemoveDialogue:GetHandler("OnClicked")()
+        AssertEqual(#repo:GetDraft().dialogues, 1, "btnRemoveDialogue removes selected dialogue")
+        AssertEqual(tab.selectedDialogueIndex, 1, "Valid index selected after remove")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("Scholar Vane", 1, true) ~= nil, "Remaining NPC Scholar Vane selected")
+
+        -- Clear all -> resets dropdown and buttons
+        tab.btnClearDialogues:GetHandler("OnClicked")()
+        AssertEqual(#repo:GetDraft().dialogues, 0, "btnClearDialogues clears all dialogues")
+        AssertEqual(tab.selectedDialogueIndex, nil, "selectedDialogueIndex reset to nil")
+        AssertEqual(tab.dialogueComboBox:IsEnabled(), false, "dialogueComboBox disabled after clear")
+        AssertEqual(tab.btnRemoveDialogue:IsEnabled(), false, "btnRemoveDialogue disabled after clear")
+        AssertEqual(tab.btnClearDialogues:IsEnabled(), false, "btnClearDialogues disabled after clear")
     end)
 
     RunTest("Issue #407: RPQuest:OnCycleParchmentsKeybind cycles quest and unlocked dialogue parchments and resets cleanly", function()
