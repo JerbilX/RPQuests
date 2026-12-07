@@ -656,4 +656,85 @@ return function(T)
         _G.ZO_Interaction = origZOInteraction
     end)
 
+    RunTest("Vampire stage 4 NPC interact refusal emits CSA_CATEGORY_LARGE_TEXT with cooldown (Issue #416)", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize()
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        RPQuest.QuestRepository:Initialize({
+            nextId = 903,
+            quests = {
+                {
+                    id = 902,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Vampire Test Quest",
+                    description = "Talk to the wary NPC.",
+                    role = roles.RECEIVED,
+                    lifecycle = RPQuest.Constants.QUEST_LIFECYCLE.RECEIVED,
+                    resolution = RPQuest.Constants.QUEST_RESOLUTION.ACCEPTED,
+                    status = statuses.ACTIVE,
+                    zoneId = 381,
+                    targets = { { name = "Target", currentCount = 0, requiredCount = 1 } },
+                    dialogues = {
+                        {
+                            npcName = "Pending Merchant",
+                            zoneId = 381,
+                            clue = "Ask about rumors",
+                            response = "I saw them leave.",
+                            executed = false,
+                        },
+                        {
+                            npcName = "Already Spoken Guard",
+                            zoneId = 381,
+                            clue = "Ask about gate",
+                            response = "Nothing to add.",
+                            executed = true,
+                        },
+                    },
+                },
+            },
+        })
+        RPQuest.DialogueInjector:Initialize()
+        RPQuest.DialogueInjector:ClearSeenDialoguesForQuest(902)
+        RPQuest.QuestRepository:SetActiveQuest(902)
+
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        _G.GetUnitWorldPosition = function() return 381, 0, 0, 0 end
+
+        -- 1. Pending dialogue NPC + FEARFUL_VAMPIRE -> emits large CSA warning
+        mockState.now = 1000
+        mockState.csaMessages = {}
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Pending Merchant^m")
+        AssertEqual(#mockState.csaMessages, 1, "Pending NPC fearful vampire emits 1 CSA message")
+        AssertEqual(mockState.csaMessages[1].category, CSA_CATEGORY_LARGE_TEXT, "Vampire warning uses CSA_CATEGORY_LARGE_TEXT")
+        AssertEqual(mockState.csaMessages[1].mainText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_TITLE"), "CSA mainText uses localized title")
+        AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_SUBTITLE"), "CSA subText uses localized subtitle")
+
+        -- 2. Repeated interact within 5s cooldown -> suppressed
+        mockState.now = 1003
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE, "Pending Merchant")
+        AssertEqual(#mockState.csaMessages, 1, "Cooldown suppresses repeated warning within 5s")
+
+        -- 3. After cooldown expires (>= 5s) + SHUNNED_FEARFUL_VAMPIRE -> emits again
+        mockState.now = 1005
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE, "Pending Merchant")
+        AssertEqual(#mockState.csaMessages, 2, "Warning emitted again after 5s cooldown expires")
+
+        -- 4. Already executed dialogue NPC -> ignored
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Already Spoken Guard")
+        AssertEqual(#mockState.csaMessages, 2, "Already executed dialogue NPC does not emit warning")
+
+        -- 5. Unrelated NPC -> ignored
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Random Townsfolk")
+        AssertEqual(#mockState.csaMessages, 2, "Unrelated NPC does not emit warning")
+
+        -- 6. Non-vampire interact result -> ignored
+        mockState.now = 1020
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_GENERIC_ERROR, "Pending Merchant")
+        AssertEqual(#mockState.csaMessages, 2, "Non-vampire interact result does not emit warning")
+
+        mockState.now = nil
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+    end)
+
 end

@@ -387,4 +387,6 @@ RPQuest.Locales["de"] = {
     LABEL_DIALOGUE_PARCHMENT_TITLE = "Pergamenttitel",
     LABEL_DIALOGUE_PARCHMENT_BODY = "Pergamenttext",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "FREIGESCHALTETE PERGAMENTE",
+    CSA_VAMPIRE_REFUSAL_TITLE = "Unnatürliche Präsenz",
+    CSA_VAMPIRE_REFUSAL_SUBTITLE = "Deine vampirische Natur flößt Furcht ein. Vielleicht solltest du sie hypnotisieren, um ihren Geist zu beruhigen...?",
 }

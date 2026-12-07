@@ -387,4 +387,6 @@ RPQuest.Locales["en"] = {
     LABEL_DIALOGUE_PARCHMENT_TITLE = "Parchment Title",
     LABEL_DIALOGUE_PARCHMENT_BODY = "Parchment Text",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "UNLOCKED PARCHMENTS",
+    CSA_VAMPIRE_REFUSAL_TITLE = "Unnatural Presence",
+    CSA_VAMPIRE_REFUSAL_SUBTITLE = "Your vampiric nature frightens them. Perhaps Mesmerize them to calm their mind...?",
 }

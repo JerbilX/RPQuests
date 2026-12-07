@@ -387,4 +387,6 @@ RPQuest.Locales["ru"] = {
     LABEL_DIALOGUE_PARCHMENT_TITLE = "Заголовок пергамента",
     LABEL_DIALOGUE_PARCHMENT_BODY = "Текст пергамента",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "ОТКРЫТЫЕ ПЕРГАМЕНТЫ",
+    CSA_VAMPIRE_REFUSAL_TITLE = "Противоестественное присутствие",
+    CSA_VAMPIRE_REFUSAL_SUBTITLE = "Ваша вампирская природа пугает. Возможно, стоит применить гипноз, чтобы успокоить разум...?",
 }
