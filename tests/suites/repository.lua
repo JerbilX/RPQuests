@@ -1888,7 +1888,7 @@ return function(T)
         AssertEqual(saved.dialogues[1].parchmentUnlocked, false, "ResetQuest resets parchmentUnlocked to false")
     end)
 
-    RunTest("Issue #418: schema v10 migration, vampire alternative & Vampire Trace draft/save/load/dup, and unlock/reset lifecycle", function()
+    RunTest("Issue #418: schema v10 migration, vampire Feed draft/save/load/dup, and unlock/reset lifecycle", function()
         local repo = RPQuest.QuestRepository
         local roles = RPQuest.Constants.QUEST_ROLE
         local sv = {
@@ -1903,13 +1903,12 @@ return function(T)
                     dialogues = {
                         { npcName = "Townsman", zoneId = 381, clue = "Ask", response = "Nothing." },
                         {
-                            npcName = "Archivist",
+                            npcName = "Citizen",
                             zoneId = 381,
                             clue = "Inspect",
                             response = "Go away.",
                             vampireAltEnabled = true,
                             vampireAltText = "Ledger entry.",
-                            vampireAltPoint = { zoneId = 381, worldX = 12000, worldZ = 24000, mapId = 32, x = 0.45, y = 0.55 },
                         },
                     },
                 },
@@ -1921,11 +1920,9 @@ return function(T)
         AssertEqual(q1.schemaVersion, 10, "v9 quest migrated to v10")
         AssertEqual(q1.dialogues[1].vampireAltEnabled, false, "v9 dialogue defaults vampireAltEnabled to false")
         AssertEqual(q1.dialogues[1].vampireAltText, "", "v9 dialogue defaults vampireAltText to empty")
-        AssertEqual(q1.dialogues[1].vampireAltPoint, nil, "v9 dialogue defaults vampireAltPoint to nil")
-        AssertEqual(q1.dialogues[1].vampireTraceActive, false, "v9 dialogue defaults vampireTraceActive to false")
         AssertEqual(q1.dialogues[1].vampireAltUnlocked, false, "v9 dialogue defaults vampireAltUnlocked to false")
         AssertEqual(q1.dialogues[2].vampireAltEnabled, true, "v9 vampireAltEnabled preserved")
-        AssertEqual(q1.dialogues[2].vampireAltPoint.radius, RPQuest.Constants.DISCOVERY_RADIUS.TINY, "v9 trace point defaults radius to TINY (800)")
+        AssertEqual(q1.dialogues[2].vampireAltText, "Ledger entry.", "v9 vampireAltText preserved")
 
         repo:ResetDraft()
         repo:UpdateDraftFields({ title = "Vampire Contract", description = "Uncover the ledger." })
@@ -1934,50 +1931,25 @@ return function(T)
             vampireAltEnabled = true,
             vampireAltText = "Hidden ledger page found nearby.",
         })
-        repo:SetDraftDialogueVampireTrace(idx, {
-            zoneId = 381,
-            worldX = 14500,
-            worldY = 320,
-            worldZ = 25500,
-            mapId = 32,
-            mapName = "Auridon",
-            x = 0.44,
-            y = 0.62,
-            radius = 900,
-            poiIndex = 3,
-            masterPoiCompleted = true,
-        })
         local saved = repo:SaveDraft()
         AssertEqual(saved.dialogues[1].vampireAltEnabled, true, "SaveDraft persists vampireAltEnabled")
         AssertEqual(saved.dialogues[1].vampireAltText, "Hidden ledger page found nearby.", "SaveDraft persists vampireAltText")
-        AssertEqual(saved.dialogues[1].vampireAltPoint.worldX, 14500, "SaveDraft persists vampireAltPoint.worldX")
-        AssertEqual(saved.dialogues[1].vampireAltPoint.radius, 900, "SaveDraft persists vampireAltPoint.radius")
-        AssertEqual(saved.dialogues[1].vampireAltPoint.poiIndex, 3, "SaveDraft persists vampireAltPoint.poiIndex")
 
         local loaded = repo:LoadQuestIntoDraft(saved.id)
         AssertEqual(loaded.dialogues[1].vampireAltEnabled, true, "LoadQuestIntoDraft restores vampireAltEnabled")
-        AssertEqual(loaded.dialogues[1].vampireAltPoint.worldZ, 25500, "LoadQuestIntoDraft restores vampireAltPoint.worldZ")
-        repo:ClearDraftDialogueVampireTrace(1)
-        AssertEqual(repo:GetDraft().dialogues[1].vampireAltPoint, nil, "ClearDraftDialogueVampireTrace clears trace point")
+        AssertEqual(loaded.dialogues[1].vampireAltText, "Hidden ledger page found nearby.", "LoadQuestIntoDraft restores vampireAltText")
 
         local dup = repo:DuplicateQuest(saved.id)
         AssertEqual(dup.dialogues[1].vampireAltEnabled, true, "DuplicateQuest preserves vampireAltEnabled")
-        AssertEqual(dup.dialogues[1].vampireAltPoint.worldX, 14500, "DuplicateQuest preserves vampireAltPoint")
+        AssertEqual(dup.dialogues[1].vampireAltText, "Hidden ledger page found nearby.", "DuplicateQuest preserves vampireAltText")
 
         repo:SetActiveQuest(saved.id)
-        local actOk, _, _, wasActivated = repo:ActivateDialogueVampireTrace(saved.id, 1)
-        AssertEqual(actOk, true, "ActivateDialogueVampireTrace succeeds")
-        AssertEqual(wasActivated, true, "First trace activation reports newly activated")
-        AssertEqual(saved.dialogues[1].vampireTraceActive, true, "vampireTraceActive set to true")
-
-        local trigOk = repo:MarkDialogueTriggered(saved.id, 1, { viaVampireAlt = true, viaVampireTrace = true })
+        local trigOk = repo:MarkDialogueTriggered(saved.id, 1, { viaVampireAlt = true })
         AssertEqual(trigOk, true, "MarkDialogueTriggered viaVampireAlt succeeds")
         AssertEqual(saved.dialogues[1].executed, true, "Dialogue marked executed")
-        AssertEqual(saved.dialogues[1].vampireTraceActive, false, "vampireTraceActive cleared upon execution")
         AssertEqual(saved.dialogues[1].vampireAltUnlocked, true, "vampireAltUnlocked set to true")
 
         repo:ResetQuest(saved.id)
-        AssertEqual(saved.dialogues[1].vampireTraceActive, false, "ResetQuest clears vampireTraceActive")
         AssertEqual(saved.dialogues[1].vampireAltUnlocked, false, "ResetQuest clears vampireAltUnlocked")
     end)
 

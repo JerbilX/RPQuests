@@ -2020,7 +2020,7 @@ return function(T)
         _G.GetNormalizedWorldPosition = origGetNormWorld
     end)
 
-    RunTest("Issue #418: CombatTracker detects Vampire Feed (ignoring normal kills & Blade of Woe) and opens LORE_READER with vampireAltText", function()
+    RunTest("Issue #418: CombatTracker detects Vampire Feed (ignoring normal kills & Blade of Woe) and emits discovery-style message", function()
         mockState.language = "en"
         RPQuest.Locale:Initialize("en")
         mockState.playerInCombat = false
@@ -2028,6 +2028,7 @@ return function(T)
         mockState.showingDialog = false
         mockState.loreReaderCalls = {}
         mockState.csaMessages = {}
+        mockState.chatMessages = {}
         mockState.abilityIcons = {
             [101] = "/esoui/art/icons/ability_1handed_001.dds",
             [202] = "/esoui/art/icons/ability_darkbrotherhood_bladeofwoe.dds",
@@ -2058,9 +2059,7 @@ return function(T)
                             response = "Normal talk.",
                             executed = false,
                             vampireAltEnabled = true,
-                            vampireAltText = "Courier scroll: 'Deliver the seal to the chapel.'",
-                            parchmentMedium = "bloody_yellowed_paper",
-                            vampireTraceActive = false,
+                            vampireAltText = "Courier clue: 'Deliver the seal to the chapel.'",
                             vampireAltUnlocked = false,
                         },
                         {
@@ -2070,8 +2069,7 @@ return function(T)
                             response = "Normal watch.",
                             executed = false,
                             vampireAltEnabled = true,
-                            vampireAltText = "Watch log: 'Gate unlocked after midnight.'",
-                            vampireTraceActive = false,
+                            vampireAltText = "Watch clue: 'Gate unlocked after midnight.'",
                             vampireAltUnlocked = false,
                         },
                     },
@@ -2091,17 +2089,18 @@ return function(T)
         AssertEqual(q.dialogues[1].executed, false, "Normal weapon kill does not execute dialogue")
         EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED, false, "Blade of Woe", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Night Courier", 2, 100, 0, 0, false, 1, 502, 202)
         AssertEqual(q.dialogues[1].executed, false, "Blade of Woe kill does not execute dialogue")
-        AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER not opened on non-feed kills")
+        AssertEqual(#mockState.csaMessages, 0, "No CSA emitted on non-feed kills")
 
-        -- 2. Direct Vampire Feed abilityId kill resolves dialogue 1 and opens LORE_READER
+        -- 2. Direct Vampire Feed abilityId kill resolves dialogue 1 and emits discovery-style message (no LORE_READER)
         EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED, false, "Feed", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Night Courier^m", 2, 100, 0, 0, false, 1, 503, 33152)
         AssertEqual(q.dialogues[1].executed, true, "Vampire Feed executes dialogue 1")
         AssertEqual(q.dialogues[1].vampireAltUnlocked, true, "Vampire Feed unlocks vampireAltUnlocked")
         AssertEqual(q.completed, false, "Quest still pending dialogue 2")
-        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER opened for dialogue 1")
-        AssertEqual(mockState.loreReaderCalls[1].title, "Night Courier", "LORE_READER title is NPC name")
-        AssertEqual(mockState.loreReaderCalls[1].body, "Courier scroll: 'Deliver the seal to the chapel.'", "LORE_READER body is vampireAltText")
-        AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_BLOODY_YELLOWED_PAPER, "LORE_READER uses dialogue parchmentMedium")
+        AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER is not opened on Vampire Feed")
+        AssertTrue(#mockState.csaMessages >= 2, "Dialogue progress + discovery-style Feed clue emitted")
+        AssertEqual(mockState.csaMessages[#mockState.csaMessages].category, CSA_CATEGORY_SMALL_TEXT, "Feed clue uses small discovery-style CSA")
+        AssertEqual(mockState.csaMessages[#mockState.csaMessages].mainText, "Courier clue: 'Deliver the seal to the chapel.'", "Feed clue CSA shows vampireAltText")
+        AssertTrue(string.find(mockState.chatMessages[#mockState.chatMessages], "Courier clue: 'Deliver the seal to the chapel.'", 1, true) ~= nil, "Feed clue logged to chat")
 
         -- 3. Synergy prompt + killcam death with abilityId=0 resolves dialogue 2 and completes quest
         mockState.now = 3000
@@ -2118,138 +2117,19 @@ return function(T)
         EVENT_MANAGER:FireEvent(EVENT_SYNERGY_ABILITY_CHANGED)
         mockState.currentSynergy = nil
         mockState.now = 3003
+        mockState.csaMessages = {}
+        mockState.chatMessages = {}
         EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED_XP, false, "", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Harbor Watch", 2, 100, 0, 0, false, 1, 504, 0)
         AssertEqual(q.dialogues[2].executed, true, "Synergy-window Vampire Feed executes dialogue 2")
         AssertEqual(q.completed, true, "Dialogue-only quest completes after second Vampire Feed")
-        AssertEqual(#mockState.loreReaderCalls, 2, "LORE_READER opened for dialogue 2")
-        AssertEqual(mockState.loreReaderCalls[2].body, "Watch log: 'Gate unlocked after midnight.'", "Second LORE_READER body matches dialogue 2 vampireAltText")
+        AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER not opened on second Vampire Feed")
+        AssertEqual(mockState.csaMessages[#mockState.csaMessages].mainText, "Watch clue: 'Gate unlocked after midnight.'", "Second Feed clue CSA shows dialogue 2 vampireAltText")
         AssertEqual(RPQuest.CombatTracker._isSynergyRegistered, false, "Synergy listener unregistered after quest completion")
 
-        SCENE_MANAGER:Hide("loreReaderDefault")
         mockState.abilityIcons = nil
         mockState.currentSynergy = nil
         mockState.now = nil
         _G.GetUnitWorldPosition = origGetUnitWorldPosition
-    end)
-
-    RunTest("Issue #418: Vampire Trace stays inactive until vampire refusal, then resolves via DiscoveryTracker and opens LORE_READER", function()
-        mockState.language = "en"
-        RPQuest.Locale:Initialize("en")
-        mockState.playerInCombat = false
-        mockState.isInteracting = false
-        mockState.showingDialog = false
-        mockState.loreReaderCalls = {}
-        mockState.csaMessages = {}
-        mockState.chatMessages = {}
-
-        local roles = RPQuest.Constants.QUEST_ROLE
-        local statuses = RPQuest.Constants.QUEST_STATUS
-        local resolutions = RPQuest.Constants.QUEST_RESOLUTION
-        RPQuest.QuestRepository:Initialize({
-            nextId = 20,
-            quests = {
-                {
-                    id = 5,
-                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
-                    title = "Silent Archive",
-                    description = "Consult the invulnerable archivist.",
-                    role = roles.RECEIVED,
-                    status = statuses.ACTIVE,
-                    resolution = resolutions.ACCEPTED,
-                    completed = false,
-                    mapId = 32,
-                    zoneId = 381,
-                    showDiscoveryAreas = true,
-                    dialogues = {
-                        {
-                            npcName = "High Archivist",
-                            zoneId = 381,
-                            clue = "Request tome",
-                            response = "Here is the tome.",
-                            executed = false,
-                            vampireAltEnabled = true,
-                            vampireAltText = "Open tome on the lectern: 'The relic lies beneath the crypt.'",
-                            vampireAltPoint = {
-                                zoneId = 381,
-                                worldX = 15000,
-                                worldY = 0,
-                                worldZ = 25000,
-                                mapId = 32,
-                                x = 0.52,
-                                y = 0.48,
-                                radius = 800,
-                            },
-                            vampireTraceActive = false,
-                            vampireAltUnlocked = false,
-                        },
-                    },
-                },
-            },
-        })
-        RPQuest.DialogueInjector:Initialize()
-        RPQuest.DialogueInjector:ClearSeenDialoguesForQuest(5)
-        RPQuest.DiscoveryTracker:Initialize()
-        RPQuest.WorldMapArea:Initialize()
-        RPQuest.QuestRepository:SetActiveQuest(5)
-
-        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
-        local origGetMapId = _G.GetCurrentMapId
-        local origGetMapType = _G.GetMapType
-        local origGetNormWorld = _G.GetNormalizedWorldPosition
-        _G.GetUnitWorldPosition = function() return 381, 10000, 0, 20000 end
-        _G.GetCurrentMapId = function() return 32 end
-        _G.GetMapType = function() return MAPTYPE_ZONE end
-        _G.GetNormalizedWorldPosition = function(_, wx, _, wz)
-            if wx == 15000 and wz == 25000 then
-                return 0.52, 0.48
-            end
-            return 0.53, 0.48
-        end
-
-        local q = RPQuest.QuestRepository:GetQuestById(5)
-
-        -- 1. Before vampire refusal: trace is inactive, hidden on map, and walking over it does NOT trigger
-        AssertEqual(RPQuest.QuestRepository:HasPendingDiscoveries(q), false, "No pending discoveries before vampire refusal")
-        RPQuest.WorldMapArea:RefreshPins()
-        AssertEqual(#mockPinManager._createdPins, 0, "Vampire Trace pin hidden from player before refusal")
-        AssertEqual(RPQuest.DiscoveryTracker:EvaluatePlayerPosition(381, 15000, 0, 25000, q), false, "Walking over inactive Vampire Trace does not trigger")
-        AssertEqual(q.dialogues[1].executed, false, "Dialogue still pending before refusal")
-
-        -- 2. Trigger Stage 4 refusal on invulnerable non-service NPC -> activates Vampire Trace
-        mockState.now = 4000
-        mockState.reticleExists = true
-        mockState.reticleIsPlayer = false
-        mockState.reticleIsDead = false
-        mockState.reticleName = "High Archivist"
-        mockState.reticleAttackable = false
-        mockState.reticleCaption = ""
-        mockState.reticleReaction = UNIT_REACTION_FRIENDLY
-        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "High Archivist")
-
-        AssertEqual(q.dialogues[1].vampireTraceActive, true, "Refusal activates Vampire Trace")
-        AssertEqual(RPQuest.QuestRepository:HasPendingDiscoveries(q), true, "HasPendingDiscoveries true while Vampire Trace active")
-        AssertEqual(RPQuest.DiscoveryTracker._isPolling, true, "DiscoveryTracker starts polling when Vampire Trace activates")
-        RPQuest.WorldMapArea:RefreshPins()
-        AssertEqual(#mockPinManager._createdPins, 1, "Active Vampire Trace pin shown when showDiscoveryAreas=true")
-        AssertEqual(mockPinManager._createdPins[1].pinTag.kind, "vampireTrace", "Pin tag marks vampireTrace")
-
-        -- 3. Reach Vampire Trace -> resolves dialogue, opens LORE_READER, completes quest, clears pin
-        AssertEqual(RPQuest.DiscoveryTracker:EvaluatePlayerPosition(381, 15200, 0, 25100), true, "Reaching active Vampire Trace triggers resolution")
-        AssertEqual(q.dialogues[1].executed, true, "Dialogue marked executed by Vampire Trace")
-        AssertEqual(q.dialogues[1].vampireTraceActive, false, "vampireTraceActive cleared after reaching trace")
-        AssertEqual(q.dialogues[1].vampireAltUnlocked, true, "vampireAltUnlocked set after reaching trace")
-        AssertEqual(q.completed, true, "Quest completed upon resolving sole dialogue via Vampire Trace")
-        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER opened upon reaching Vampire Trace")
-        AssertEqual(mockState.loreReaderCalls[1].body, "Open tome on the lectern: 'The relic lies beneath the crypt.'", "LORE_READER displays vampireAltText")
-
-        SCENE_MANAGER:Hide("loreReaderDefault")
-        mockState.now = nil
-        mockState.reticleAttackable = true
-        mockState.reticleReaction = UNIT_REACTION_NEUTRAL
-        _G.GetUnitWorldPosition = origGetUnitWorldPosition
-        _G.GetCurrentMapId = origGetMapId
-        _G.GetMapType = origGetMapType
-        _G.GetNormalizedWorldPosition = origGetNormWorld
     end)
 
 end

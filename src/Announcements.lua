@@ -111,28 +111,6 @@ function Announcements:ShowDialogueParchment(quest, dialogue, options)
     return true
 end
 
-function Announcements:ShowDialogueVampireParchment(quest, dialogue, options)
-    if type(dialogue) ~= "table" or dialogue.vampireAltEnabled ~= true then
-        return false
-    end
-    local autoOpen = (type(options) == "table" and options.autoOpen == true)
-    if autoOpen then
-        if IsUnitInCombat("player") or IsInteracting() or ZO_Dialogs_IsShowingDialog() then
-            return false
-        end
-    end
-
-    local title = (type(dialogue.npcName) == "string" and dialogue.npcName ~= "")
-        and dialogue.npcName
-        or (type(quest) == "table" and type(quest.title) == "string" and quest.title or "")
-    local body = (type(dialogue.vampireAltText) == "string") and dialogue.vampireAltText or ""
-    local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
-        and Addon.QuestDraftStore:GetParchmentMediumConstant(dialogue.parchmentMedium)
-        or BOOK_MEDIUM_SCROLL
-    LORE_READER:Show(title, body, medium, true)
-    return true
-end
-
 local LORE_READER_SCENES = {
     "loreReaderDefault",
     "loreReaderCustomKeyboard",
@@ -241,8 +219,6 @@ function Announcements:GetAvailableParchments(quest)
             if type(dlg) == "table" then
                 if dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true then
                     table.insert(items, { kind = "dialogue", quest = quest, dialogue = dlg })
-                elseif dlg.vampireAltEnabled == true and dlg.vampireAltUnlocked == true then
-                    table.insert(items, { kind = "vampire_alt", quest = quest, dialogue = dlg })
                 end
             end
         end
@@ -283,8 +259,6 @@ function Announcements:CycleQuestParchments()
     local entry = parchments[cycle.index]
     if entry.kind == "quest" then
         return self:ShowQuestParchment(entry.quest, { autoOpen = false })
-    elseif entry.kind == "vampire_alt" then
-        return self:ShowDialogueVampireParchment(entry.quest, entry.dialogue, { autoOpen = false })
     end
     return self:ShowDialogueParchment(entry.quest, entry.dialogue, { autoOpen = false })
 end
@@ -333,6 +307,21 @@ function Announcements:AnnounceDiscovery(_quest, point)
     emitDiscoveryStyleMessage(point.message)
 end
 
+function Announcements:AnnounceDialogueVampireFeed(_quest, dialogue)
+    if type(dialogue) ~= "table" then
+        return
+    end
+    local rawText = type(dialogue.vampireAltText) == "string" and dialogue.vampireAltText or ""
+    local text = rawText:gsub("^%s+", ""):gsub("%s+$", "")
+    if text == "" and type(dialogue.response) == "string" then
+        text = dialogue.response:gsub("^%s+", ""):gsub("%s+$", "")
+    end
+    if text == "" then
+        return
+    end
+    emitDiscoveryStyleMessage(text)
+end
+
 function Announcements:AnnounceTargetCustomMessage(_quest, target, overrideText)
     local rawText = (type(overrideText) == "string" and overrideText ~= "")
         and overrideText
@@ -378,13 +367,7 @@ function Announcements:AnnounceMailDecodeError(message, senderDisplayName)
     CHAT_SYSTEM:AddMessage(Addon.Constants.UI.CHAT_PREFIX .. "|cFF4444" .. chatText .. "|r")
 end
 
-function Announcements:AnnounceVampireInteractRefusal(variant, match)
-    if variant == "trace" then
-        local npcName = (type(match) == "table" and type(match.npcName) == "string") and match.npcName or ""
-        emitDiscoveryStyleMessage(Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_TRACE", npcName))
-        return
-    end
-
+function Announcements:AnnounceVampireInteractRefusal(variant)
     local mainText = Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_TITLE")
     local subKey = "CSA_VAMPIRE_REFUSAL_SUBTITLE"
     if variant == "mesmerize" then

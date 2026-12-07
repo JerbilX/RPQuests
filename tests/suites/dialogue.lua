@@ -737,7 +737,7 @@ return function(T)
         _G.GetUnitWorldPosition = origGetUnitWorldPosition
     end)
 
-    RunTest("Issue #418: Vampire interact refusal prioritizes Mesmerize > Feed > Vampire Trace > Fallback", function()
+    RunTest("Issue #418: Vampire interact refusal prioritizes Mesmerize > Feed > Fallback", function()
         mockState.language = "en"
         RPQuest.Locale:Initialize("en")
 
@@ -766,8 +766,6 @@ return function(T)
                             executed = false,
                             vampireAltEnabled = true,
                             vampireAltText = "Merchant ledger.",
-                            vampireAltPoint = { zoneId = 381, worldX = 11000, worldZ = 21000, radius = 800 },
-                            vampireTraceActive = false,
                             vampireAltUnlocked = false,
                         },
                         {
@@ -778,7 +776,6 @@ return function(T)
                             executed = false,
                             vampireAltEnabled = true,
                             vampireAltText = "Blood-stained note.",
-                            vampireTraceActive = false,
                             vampireAltUnlocked = false,
                         },
                         {
@@ -788,9 +785,7 @@ return function(T)
                             response = "Leave me.",
                             executed = false,
                             vampireAltEnabled = true,
-                            vampireAltText = "Diary left on the terrace.",
-                            vampireAltPoint = { zoneId = 381, worldX = 12000, worldZ = 22000, radius = 800 },
-                            vampireTraceActive = false,
+                            vampireAltText = "Ignored without Feed.",
                             vampireAltUnlocked = false,
                         },
                         {
@@ -800,7 +795,6 @@ return function(T)
                             response = "Hello.",
                             executed = false,
                             vampireAltEnabled = false,
-                            vampireTraceActive = false,
                             vampireAltUnlocked = false,
                         },
                     },
@@ -813,9 +807,8 @@ return function(T)
 
         local origGetUnitWorldPosition = _G.GetUnitWorldPosition
         _G.GetUnitWorldPosition = function() return 381, 10000, 0, 20000 end
-        local quest = RPQuest.QuestRepository:GetQuestById(910)
 
-        -- 1. Priority 1 (Mesmerize): Invulnerable NPC with occupation caption -> Mesmerize wins even if Vampire Trace is configured
+        -- 1. Priority 1 (Mesmerize): Invulnerable NPC with occupation caption -> Mesmerize wins
         mockState.now = 2000
         mockState.reticleExists = true
         mockState.reticleIsPlayer = false
@@ -830,7 +823,6 @@ return function(T)
         AssertEqual(#mockState.csaMessages, 1, "Mesmerize variant emits 1 large CSA")
         AssertEqual(mockState.csaMessages[1].category, CSA_CATEGORY_LARGE_TEXT, "Mesmerize variant uses large CSA")
         AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_MESMERIZE"), "Mesmerize subtitle emitted")
-        AssertEqual(quest.dialogues[1].vampireTraceActive, false, "Mesmerize priority does not activate Vampire Trace")
 
         -- 2. Priority 2 (Vampire Feed): Vulnerable citizen (attackable, no occupation) + vampireAltEnabled -> Feed message
         mockState.now = 2010
@@ -843,7 +835,7 @@ return function(T)
         AssertEqual(#mockState.csaMessages, 1, "Feed variant emits 1 large CSA")
         AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_FEED"), "Feed subtitle emitted")
 
-        -- 3. Priority 3 (Vampire Trace): Invulnerable NPC without occupation + vampireAltPoint -> activates trace & discovery-style message
+        -- 3. Fallback when invulnerable without occupation (neither Mesmerize nor Feed applies)
         mockState.now = 2020
         mockState.reticleName = "Invulnerable Noble"
         mockState.reticleAttackable = false
@@ -852,11 +844,8 @@ return function(T)
         mockState.csaMessages = {}
         mockState.chatMessages = {}
         EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE, "Invulnerable Noble")
-        AssertEqual(quest.dialogues[3].vampireTraceActive, true, "Priority 3 activates vampireTraceActive on dialogue")
-        AssertEqual(#mockState.csaMessages, 1, "Vampire Trace variant emits discovery-style small CSA")
-        AssertEqual(mockState.csaMessages[1].category, CSA_CATEGORY_SMALL_TEXT, "Vampire Trace uses small discovery-style CSA")
-        AssertEqual(mockState.csaMessages[1].mainText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_TRACE", "Invulnerable Noble"), "Vampire Trace text names NPC")
-        AssertEqual(#mockState.chatMessages, 1, "Vampire Trace also logs discovery-style chat message")
+        AssertEqual(#mockState.csaMessages, 1, "Invulnerable non-service NPC falls back to generic refusal CSA")
+        AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_SUBTITLE"), "Invulnerable non-service NPC uses generic refusal subtitle")
 
         -- 4. Fallback: Vulnerable citizen with vampireAltEnabled == false -> generic refusal warning
         mockState.now = 2030

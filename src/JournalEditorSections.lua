@@ -625,8 +625,6 @@ end
 function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     local CreateEditBox = Addon.JournalWidgets.CreateEditBoxWithBackdrop
     local CreateCheckButton = Addon.JournalWidgets.CreateCheckButton
-    local CreateStyledButton = Addon.JournalWidgets.CreateStyledButton
-    local CreateIconButton = Addon.JournalWidgets.CreateIconButton
     local limits = Addon.Constants.TEXT_LIMITS
 
     local lblLastNpc = WINDOW_MANAGER:CreateControl(panelName .. "_LblLastNpc", dlgBody, CT_LABEL)
@@ -849,50 +847,6 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     dlgVampireAltTextBg:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 28)
     tab.dlgVampireAltTextBg = dlgVampireAltTextBg
     tab.dlgVampireAltTextEdit = dlgVampireAltTextEdit
-
-    local lblVampireTraceStatus = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireTraceStatus", vampireContainer, CT_LABEL)
-    lblVampireTraceStatus:SetDimensions(510, 20)
-    lblVampireTraceStatus:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 88)
-    if lblVampireTraceStatus.SetFont then lblVampireTraceStatus:SetFont("ZoFontGameSmall") end
-    if lblVampireTraceStatus.SetColor then lblVampireTraceStatus:SetColor(0.84, 0.80, 0.72, 1) end
-    lblVampireTraceStatus:SetText(Addon.Locale:Get("VAMPIRE_TRACE_STATUS_NONE"))
-    tab.lblDlgVampireTraceStatus = lblVampireTraceStatus
-
-    tab.btnCaptureVampireTrace = CreateStyledButton(
-        panelName .. "_BtnCaptureVampireTrace", vampireContainer, 190, 28,
-        Addon.Locale:Get("BTN_CAPTURE_VAMPIRE_TRACE"),
-        function()
-            local idx = tab.selectedDialogueIndex
-            if not idx then return end
-            local updated = Addon.TargetCapture:CaptureDialogueVampireTrace(idx)
-            if updated then
-                tab:RefreshEditorPane()
-            end
-        end
-    )
-    tab.btnCaptureVampireTrace:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 112)
-    tab.btnCaptureVampireTrace:SetHandler("OnMouseEnter", function(ctrl)
-        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_CAPTURE_VAMPIRE_TRACE"))
-    end)
-    tab.btnCaptureVampireTrace:SetHandler("OnMouseExit", function()
-        ZO_Tooltips_HideTextTooltip()
-    end)
-
-    tab.btnClearVampireTrace = CreateIconButton(
-        panelName .. "_BtnClearVampireTrace", vampireContainer, 28,
-        "/esoui/art/buttons/decline_up.dds",
-        "/esoui/art/buttons/decline_down.dds",
-        "/esoui/art/buttons/decline_over.dds",
-        "/esoui/art/buttons/decline_disabled.dds",
-        Addon.Locale:Get("TOOLTIP_CLEAR_VAMPIRE_TRACE"),
-        function()
-            local idx = tab.selectedDialogueIndex
-            if idx then
-                Addon.QuestRepository:ClearDraftDialogueVampireTrace(idx)
-            end
-        end
-    )
-    tab.btnClearVampireTrace:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 198, 112)
 end
 
 function EditorSections.BuildRulesSection(tab, rulesBody, panelName)

@@ -72,28 +72,8 @@ function QuestRuntime:HasQuestSearchAreas(_repo, quest)
     return quest.areaCenterX ~= nil and quest.areaCenterY ~= nil and quest.areaRadius ~= nil and quest.areaRadius > 0
 end
 
-local function HasValidVampireTracePoint(point)
-    return type(point) == "table" and point.worldX ~= nil and point.worldZ ~= nil
-end
-
-function QuestRuntime:HasQuestDiscoveryPoints(repo, quest)
-    if type(quest) ~= "table" then
-        return false
-    end
-    if type(quest.discoveries) == "table" and #quest.discoveries > 0 then
-        return true
-    end
-    if type(quest.dialogues) == "table" then
-        local isPrepared = repo and repo.IsPreparedQuest and repo:IsPreparedQuest(quest) or false
-        for _, dlg in ipairs(quest.dialogues) do
-            if type(dlg) == "table" and dlg.vampireAltEnabled == true and HasValidVampireTracePoint(dlg.vampireAltPoint) then
-                if isPrepared or (dlg.vampireTraceActive == true and dlg.executed ~= true) then
-                    return true
-                end
-            end
-        end
-    end
-    return false
+function QuestRuntime:HasQuestDiscoveryPoints(_repo, quest)
+    return type(quest) == "table" and type(quest.discoveries) == "table" and #quest.discoveries > 0
 end
 
 function QuestRuntime:SetQuestMapVisibility(repo, questId, key, enabled)
@@ -228,17 +208,6 @@ function QuestRuntime:HasPendingDiscoveries(_repo, quest)
             end
         end
     end
-    if type(quest.dialogues) == "table" then
-        for _, dlg in ipairs(quest.dialogues) do
-            if type(dlg) == "table"
-                and dlg.vampireAltEnabled == true
-                and dlg.vampireTraceActive == true
-                and not dlg.executed
-                and HasValidVampireTracePoint(dlg.vampireAltPoint) then
-                return true
-            end
-        end
-    end
     return false
 end
 
@@ -278,9 +247,7 @@ function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex, option
     end
 
     local viaVampireAlt = (type(options) == "table" and options.viaVampireAlt == true)
-    local viaVampireTrace = (type(options) == "table" and options.viaVampireTrace == true) or (dialogue.vampireTraceActive == true)
     dialogue.executed = true
-    dialogue.vampireTraceActive = false
     if viaVampireAlt then
         if dialogue.vampireAltEnabled == true then
             dialogue.vampireAltUnlocked = true
@@ -290,30 +257,12 @@ function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex, option
     end
 
     if repo:AreAllObjectivesCompleted(quest) then
-        local preNotify = viaVampireTrace and "DISCOVERY_TRIGGERED" or nil
-        local _, questFailed, failReason = Addon.QuestLifecycle:ResolveQuestCompletion(repo, quest, preNotify)
+        local _, questFailed, failReason = Addon.QuestLifecycle:ResolveQuestCompletion(repo, quest)
         return true, quest, quest.completed, dialogue, questFailed, failReason
     end
 
-    repo:NotifyListeners(viaVampireTrace and "DISCOVERY_TRIGGERED" or "QUEST_PROGRESS", quest)
+    repo:NotifyListeners("QUEST_PROGRESS", quest)
     return true, quest, false, dialogue, false, nil
-end
-
-function QuestRuntime:ActivateDialogueVampireTrace(repo, questId, dialogueIndex)
-    local quest = repo:GetQuestById(questId)
-    if not quest or quest.completed or quest.failed or type(quest.dialogues) ~= "table" then
-        return false, nil, nil, false
-    end
-    local dialogue = quest.dialogues[dialogueIndex]
-    if not dialogue or dialogue.executed or dialogue.vampireAltEnabled ~= true or not HasValidVampireTracePoint(dialogue.vampireAltPoint) then
-        return false, nil, nil, false
-    end
-    if dialogue.vampireTraceActive == true then
-        return true, quest, dialogue, false
-    end
-    dialogue.vampireTraceActive = true
-    repo:NotifyListeners("DISCOVERY_TRIGGERED", quest)
-    return true, quest, dialogue, true
 end
 
 function QuestRuntime:FindPendingVampireFeedDialogue(repo, rawNpcName, zoneId)
@@ -418,8 +367,6 @@ function QuestRuntime:FindDialogueForActiveQuest(repo, rawNpcName, zoneId)
                     executed = (entry.executed == true),
                     vampireAltEnabled = (entry.vampireAltEnabled == true),
                     vampireAltText = type(entry.vampireAltText) == "string" and entry.vampireAltText or "",
-                    vampireAltPoint = entry.vampireAltPoint,
-                    vampireTraceActive = (entry.vampireTraceActive == true),
                 }
             end
         end

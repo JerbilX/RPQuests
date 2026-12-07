@@ -179,9 +179,6 @@ function WorldProfile:CollectQuestRequirements(quest)
         end
         for _, dlg in ipairs(quest.dialogues or {}) do
             AddPoi(dlg, quest.zoneId)
-            if dlg.vampireAltEnabled == true and type(dlg.vampireAltPoint) == "table" then
-                AddPoi(dlg.vampireAltPoint, quest.zoneId)
-            end
         end
     end
 

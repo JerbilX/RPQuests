@@ -303,18 +303,13 @@ function DialogueInjector:OnClientInteractResult(result, interactTargetName)
 
     local canMesmerize, canFeed = ClassifyRefusedReticleNpc(interactTargetName)
     local hasVampireAlt = (match.vampireAltEnabled == true)
-    local pt = match.vampireAltPoint
-    local hasVampireTrace = hasVampireAlt and (type(pt) == "table" and pt.worldX ~= nil and pt.worldZ ~= nil)
 
     if canMesmerize then
-        Addon.Announcements:AnnounceVampireInteractRefusal("mesmerize", match)
+        Addon.Announcements:AnnounceVampireInteractRefusal("mesmerize")
     elseif canFeed and hasVampireAlt then
-        Addon.Announcements:AnnounceVampireInteractRefusal("feed", match)
-    elseif hasVampireTrace then
-        Addon.QuestRepository:ActivateDialogueVampireTrace(match.questId, match.dialogueIndex)
-        Addon.Announcements:AnnounceVampireInteractRefusal("trace", match)
+        Addon.Announcements:AnnounceVampireInteractRefusal("feed")
     else
-        Addon.Announcements:AnnounceVampireInteractRefusal("default", match)
+        Addon.Announcements:AnnounceVampireInteractRefusal("default")
     end
     return true
 end

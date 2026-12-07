@@ -616,7 +616,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     local PARCHMENT_COLLAPSED_HEIGHT = 374
     local PARCHMENT_BODY_FULL_HEIGHT = 204
-    local VAMPIRE_BODY_FULL_HEIGHT = 148
+    local VAMPIRE_BODY_FULL_HEIGHT = 90
     local dlgVampireEnabled = (selectedDlg ~= nil and selectedDlg.vampireAltEnabled == true)
     local vampireBodyHeight = dlgVampireEnabled and VAMPIRE_BODY_FULL_HEIGHT or 0
 
@@ -757,19 +757,6 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgVampireAltTextBg, tab.dlgVampireAltTextEdit, dlgVampireEnabled)
     end
     SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, selectedDlg and (selectedDlg.vampireAltText or "") or "")
-    local vPoint = selectedDlg and selectedDlg.vampireAltPoint or nil
-    local hasVampireTrace = (type(vPoint) == "table" and vPoint.worldX ~= nil and vPoint.worldZ ~= nil)
-    if tab.lblDlgVampireTraceStatus then
-        if hasVampireTrace then
-            local defaultTraceRad = (Addon.Constants and Addon.Constants.DISCOVERY_RADIUS and Addon.Constants.DISCOVERY_RADIUS.TINY) or 800
-            local meters = math.floor(((tonumber(vPoint.radius) or defaultTraceRad) / 100) + 0.5)
-            tab.lblDlgVampireTraceStatus:SetText(Addon.Locale:Get("VAMPIRE_TRACE_STATUS_SET", meters))
-        else
-            tab.lblDlgVampireTraceStatus:SetText(Addon.Locale:Get("VAMPIRE_TRACE_STATUS_NONE"))
-        end
-    end
-    SetButtonEnabled(tab.btnCaptureVampireTrace, dlgVampireEnabled)
-    SetButtonEnabled(tab.btnClearVampireTrace, dlgVampireEnabled and hasVampireTrace)
     UpdateDialogueSectionHeight()
 
     SetParchmentAccordionState(dlgParchEnabled, dialogueChanged)

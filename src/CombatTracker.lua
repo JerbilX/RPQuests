@@ -353,8 +353,8 @@ local function TryResolveVampireFeedDialogue(self, sourceType, targetName, abili
     else
         Addon.Announcements:AnnounceDialogueProgress(quest, triggeredDialogue)
     end
-    if not questFailed and triggeredDialogue and Addon.Announcements.ShowDialogueVampireParchment then
-        Addon.Announcements:ShowDialogueVampireParchment(quest, triggeredDialogue, { autoOpen = true })
+    if not questFailed and triggeredDialogue and Addon.Announcements.AnnounceDialogueVampireFeed then
+        Addon.Announcements:AnnounceDialogueVampireFeed(quest, triggeredDialogue)
     end
     return true
 end

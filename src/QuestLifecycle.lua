@@ -428,7 +428,6 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
     for _, dlg in ipairs(q.dialogues or {}) do
         dlg.executed = false
         dlg.parchmentUnlocked = false
-        dlg.vampireTraceActive = false
         dlg.vampireAltUnlocked = false
     end
     q.completed = false

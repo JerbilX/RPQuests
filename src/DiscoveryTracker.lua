@@ -1,6 +1,5 @@
 -- Ref: docs/adr/0006-puntos-de-descubrimiento-ocultos.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
--- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -75,90 +74,42 @@ function DiscoveryTracker:EvaluatePlayerPosition(zoneId, worldX, _worldY, worldZ
         self:UpdatePollingState()
         return false
     end
-    if not activeQuest or activeQuest.completed or activeQuest.failed then
+    if not activeQuest or activeQuest.completed or activeQuest.failed or type(activeQuest.discoveries) ~= "table" then
         return false
     end
 
     local defaultRadius = Addon.Constants.DISCOVERY_RADIUS.MEDIUM
-    local traceDefaultRadius = Addon.Constants.DISCOVERY_RADIUS.TINY or defaultRadius
     local isSequential = (activeQuest.sequentialDiscoveries == true)
     local triggeredAny = false
-    if type(activeQuest.discoveries) == "table" then
-        for idx, point in ipairs(activeQuest.discoveries) do
-            if not point.discovered then
-                if isSequential and idx > 1 and not (activeQuest.discoveries[idx - 1] and activeQuest.discoveries[idx - 1].discovered == true) then
-                    break
-                end
-                if point.worldX and point.worldZ then
-                    local zoneMatches = (point.zoneId == 0) or (zoneId == 0) or (point.zoneId == zoneId)
-                    if zoneMatches then
-                        local dx = worldX - point.worldX
-                        local dz = worldZ - point.worldZ
-                        local radius = point.radius or defaultRadius
-                        if ((dx * dx) + (dz * dz)) <= (radius * radius) then
-                            local ok, quest, isCompleted, triggeredPoint, questFailed, failReason = Addon.QuestRepository:MarkDiscoveryTriggered(activeQuest.id, idx)
-                            if ok and triggeredPoint then
-                                triggeredAny = true
-                                Addon.Announcements:AnnounceDiscovery(quest, triggeredPoint)
-                                if questFailed then
-                                    Addon.Announcements:AnnounceQuestFailed(quest, nil, failReason)
-                                    break
-                                elseif isCompleted then
-                                    Addon.Announcements:AnnounceQuestCompleted(quest)
-                                    break
-                                end
+    for idx, point in ipairs(activeQuest.discoveries) do
+        if not point.discovered then
+            if isSequential and idx > 1 and not (activeQuest.discoveries[idx - 1] and activeQuest.discoveries[idx - 1].discovered == true) then
+                break
+            end
+            if point.worldX and point.worldZ then
+                local zoneMatches = (point.zoneId == 0) or (zoneId == 0) or (point.zoneId == zoneId)
+                if zoneMatches then
+                    local dx = worldX - point.worldX
+                    local dz = worldZ - point.worldZ
+                    local radius = point.radius or defaultRadius
+                    if ((dx * dx) + (dz * dz)) <= (radius * radius) then
+                        local ok, quest, isCompleted, triggeredPoint, questFailed, failReason = Addon.QuestRepository:MarkDiscoveryTriggered(activeQuest.id, idx)
+                        if ok and triggeredPoint then
+                            triggeredAny = true
+                            Addon.Announcements:AnnounceDiscovery(quest, triggeredPoint)
+                            if questFailed then
+                                Addon.Announcements:AnnounceQuestFailed(quest, nil, failReason)
+                                break
+                            elseif isCompleted then
+                                Addon.Announcements:AnnounceQuestCompleted(quest)
+                                break
                             end
                         end
                     end
-                end
-                if isSequential then
-                    break
                 end
             end
-        end
-    end
-
-    if not activeQuest.completed and not activeQuest.failed and type(activeQuest.dialogues) == "table" then
-        for dlgIdx, dlg in ipairs(activeQuest.dialogues) do
-            if type(dlg) == "table"
-                and dlg.vampireAltEnabled == true
-                and dlg.vampireTraceActive == true
-                and not dlg.executed
-                and type(dlg.vampireAltPoint) == "table" then
-                local pt = dlg.vampireAltPoint
-                if pt.worldX and pt.worldZ then
-                    local ptZone = tonumber(pt.zoneId) or 0
-                    local zoneMatches = (ptZone == 0) or (zoneId == 0) or (ptZone == zoneId)
-                    if zoneMatches then
-                        local dx = worldX - pt.worldX
-                        local dz = worldZ - pt.worldZ
-                        local radius = pt.radius or traceDefaultRadius
-                        if ((dx * dx) + (dz * dz)) <= (radius * radius) then
-                            local ok, quest, isCompleted, triggeredDlg, questFailed, failReason = Addon.QuestRepository:MarkDialogueTriggered(
-                                activeQuest.id,
-                                dlgIdx,
-                                { viaVampireAlt = true, viaVampireTrace = true }
-                            )
-                            if ok and quest then
-                                triggeredAny = true
-                                if questFailed then
-                                    Addon.Announcements:AnnounceQuestFailed(quest, nil, failReason)
-                                    break
-                                elseif isCompleted then
-                                    Addon.Announcements:AnnounceQuestCompleted(quest)
-                                else
-                                    Addon.Announcements:AnnounceDialogueProgress(quest, triggeredDlg)
-                                end
-                                if not questFailed and triggeredDlg and Addon.Announcements.ShowDialogueVampireParchment then
-                                    Addon.Announcements:ShowDialogueVampireParchment(quest, triggeredDlg, { autoOpen = true })
-                                end
-                                if isCompleted then
-                                    break
-                                end
-                            end
-                        end
-                    end
-                end
+            if isSequential then
+                break
             end
         end
     end

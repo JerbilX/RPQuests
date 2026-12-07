@@ -585,27 +585,11 @@ local function PackQuestBinary(quest)
                 end
             end
             if hasDlgVampireAlts and #dialogues > 0 then
-                local traceDefaultRad = (Addon.Constants and Addon.Constants.DISCOVERY_RADIUS and Addon.Constants.DISCOVERY_RADIUS.TINY) or 800
                 BinaryCodec:WriteBitset(buf, dialogues, #dialogues, "vampireAltEnabled")
                 for i = 1, #dialogues do
                     local dlg = dialogues[i]
                     if dlg.vampireAltEnabled == true then
                         BinaryCodec:WriteStr(buf, dlg.vampireAltText or "")
-                        local pt = dlg.vampireAltPoint
-                        local hasPoint = (type(pt) == "table" and pt.worldX ~= nil and pt.worldZ ~= nil)
-                        local poiIdx = hasPoint and math.floor(tonumber(pt.poiIndex) or 0) or 0
-                        local hasPoi = (poiIdx > 0)
-                        local poiDone = (hasPoi and pt.masterPoiCompleted == true)
-                        local ptFlags = (hasPoint and 1 or 0)
-                            + (hasPoi and 2 or 0)
-                            + (poiDone and 4 or 0)
-                        BinaryCodec:WriteByte(buf, ptFlags)
-                        if hasPoint then
-                            BinaryCodec:WriteWorldPoint(buf, pt, traceDefaultRad)
-                            if hasPoi then
-                                BinaryCodec:WriteUVarint(buf, poiIdx)
-                            end
-                        end
                     end
                 end
             end
@@ -967,7 +951,6 @@ local function UnpackQuestBinary(data)
                     end
                 end
                 if floor(extFlags2 / 8) % 2 == 1 and #decodedDialogues > 0 then
-                    local traceDefaultRad = (Addon.Constants and Addon.Constants.DISCOVERY_RADIUS and Addon.Constants.DISCOVERY_RADIUS.TINY) or 800
                     local vampBits
                     vampBits, pos = BinaryCodec:ReadBitset(data, pos, len, #decodedDialogues)
                     if not vampBits then
@@ -977,33 +960,11 @@ local function UnpackQuestBinary(data)
                         if vampBits[i] then
                             local vText
                             vText, pos = BinaryCodec:ReadStr(data, pos, len)
-                            local ptFlags
-                            ptFlags, pos = BinaryCodec:ReadByte(data, pos, len)
-                            if not vText or not ptFlags then
+                            if not vText then
                                 return nil, "ERR_IMPORT_INCOMPLETE_DATA"
-                            end
-                            local hasPoint = (ptFlags % 2) == 1
-                            local hasPoi = (floor(ptFlags / 2) % 2) == 1
-                            local poiDone = (floor(ptFlags / 4) % 2) == 1
-                            local vPoint = nil
-                            if hasPoint then
-                                vPoint, pos = BinaryCodec:ReadWorldPoint(data, pos, len, traceDefaultRad)
-                                if not vPoint then
-                                    return nil, "ERR_IMPORT_INCOMPLETE_DATA"
-                                end
-                                if hasPoi then
-                                    local poiIdx
-                                    poiIdx, pos = BinaryCodec:ReadUVarint(data, pos, len)
-                                    if not poiIdx then
-                                        return nil, "ERR_IMPORT_INCOMPLETE_DATA"
-                                    end
-                                    vPoint.poiIndex = floor(poiIdx)
-                                    vPoint.masterPoiCompleted = poiDone
-                                end
                             end
                             decodedDialogues[i].vampireAltEnabled = true
                             decodedDialogues[i].vampireAltText = vText
-                            decodedDialogues[i].vampireAltPoint = vPoint
                         end
                     end
                 end
