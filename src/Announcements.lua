@@ -3,6 +3,7 @@
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -103,6 +104,28 @@ function Announcements:ShowDialogueParchment(quest, dialogue, options)
         or ((type(dialogue.npcName) == "string" and dialogue.npcName ~= "") and dialogue.npcName
             or (type(quest) == "table" and type(quest.title) == "string" and quest.title or ""))
     local body = (type(dialogue.parchmentBody) == "string") and dialogue.parchmentBody or ""
+    local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
+        and Addon.QuestDraftStore:GetParchmentMediumConstant(dialogue.parchmentMedium)
+        or BOOK_MEDIUM_SCROLL
+    LORE_READER:Show(title, body, medium, true)
+    return true
+end
+
+function Announcements:ShowDialogueVampireParchment(quest, dialogue, options)
+    if type(dialogue) ~= "table" or dialogue.vampireAltEnabled ~= true then
+        return false
+    end
+    local autoOpen = (type(options) == "table" and options.autoOpen == true)
+    if autoOpen then
+        if IsUnitInCombat("player") or IsInteracting() or ZO_Dialogs_IsShowingDialog() then
+            return false
+        end
+    end
+
+    local title = (type(dialogue.npcName) == "string" and dialogue.npcName ~= "")
+        and dialogue.npcName
+        or (type(quest) == "table" and type(quest.title) == "string" and quest.title or "")
+    local body = (type(dialogue.vampireAltText) == "string") and dialogue.vampireAltText or ""
     local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
         and Addon.QuestDraftStore:GetParchmentMediumConstant(dialogue.parchmentMedium)
         or BOOK_MEDIUM_SCROLL
@@ -215,8 +238,12 @@ function Announcements:GetAvailableParchments(quest)
     end
     if type(quest.dialogues) == "table" then
         for _, dlg in ipairs(quest.dialogues) do
-            if type(dlg) == "table" and dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true then
-                table.insert(items, { kind = "dialogue", quest = quest, dialogue = dlg })
+            if type(dlg) == "table" then
+                if dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true then
+                    table.insert(items, { kind = "dialogue", quest = quest, dialogue = dlg })
+                elseif dlg.vampireAltEnabled == true and dlg.vampireAltUnlocked == true then
+                    table.insert(items, { kind = "vampire_alt", quest = quest, dialogue = dlg })
+                end
             end
         end
     end
@@ -256,6 +283,8 @@ function Announcements:CycleQuestParchments()
     local entry = parchments[cycle.index]
     if entry.kind == "quest" then
         return self:ShowQuestParchment(entry.quest, { autoOpen = false })
+    elseif entry.kind == "vampire_alt" then
+        return self:ShowDialogueVampireParchment(entry.quest, entry.dialogue, { autoOpen = false })
     end
     return self:ShowDialogueParchment(entry.quest, entry.dialogue, { autoOpen = false })
 end
@@ -349,9 +378,21 @@ function Announcements:AnnounceMailDecodeError(message, senderDisplayName)
     CHAT_SYSTEM:AddMessage(Addon.Constants.UI.CHAT_PREFIX .. "|cFF4444" .. chatText .. "|r")
 end
 
-function Announcements:AnnounceVampireInteractRefusal()
+function Announcements:AnnounceVampireInteractRefusal(variant, match)
+    if variant == "trace" then
+        local npcName = (type(match) == "table" and type(match.npcName) == "string") and match.npcName or ""
+        emitDiscoveryStyleMessage(Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_TRACE", npcName))
+        return
+    end
+
     local mainText = Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_TITLE")
-    local subText = Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_SUBTITLE")
+    local subKey = "CSA_VAMPIRE_REFUSAL_SUBTITLE"
+    if variant == "mesmerize" then
+        subKey = "CSA_VAMPIRE_REFUSAL_MESMERIZE"
+    elseif variant == "feed" then
+        subKey = "CSA_VAMPIRE_REFUSAL_FEED"
+    end
+    local subText = Addon.Locale:Get(subKey)
     local soundId = SOUNDS.GENERAL_ALERT_ERROR or SOUNDS.QUEST_STEP_FAILED
     emitLargeBanner(mainText, subText, soundId, CENTER_SCREEN_ANNOUNCE_TYPE_QUEST_PROGRESSION_CHANGED)
 end

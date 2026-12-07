@@ -201,7 +201,14 @@ local function BuildDetailMapControls(tab, contentParent, panelName)
             local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
             local dlgIdx = btn._rpqDialogueIndex
             local dlg = q and q.dialogues and dlgIdx and q.dialogues[dlgIdx]
-            if q and dlg and dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true and Addon.Announcements and Addon.Announcements.ShowDialogueParchment then
+            if not q or not dlg or not Addon.Announcements then
+                return
+            end
+            if btn._rpqParchmentKind == "vampire_alt" then
+                if dlg.vampireAltEnabled == true and dlg.vampireAltUnlocked == true and Addon.Announcements.ShowDialogueVampireParchment then
+                    Addon.Announcements:ShowDialogueVampireParchment(q, dlg, { autoOpen = false })
+                end
+            elseif dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true and Addon.Announcements.ShowDialogueParchment then
                 Addon.Announcements:ShowDialogueParchment(q, dlg, { autoOpen = false })
             end
         end)
@@ -743,8 +750,9 @@ local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary,
         for _, dlg in ipairs(selectedQuest.dialogues or {}) do
             if dlg.executed == true then
                 local npcName = dlg.npcName or ""
-                local response = type(dlg.response) == "string"
-                    and dlg.response:gsub("^%s+", ""):gsub("%s+$", "")
+                local rawLine = (dlg.vampireAltUnlocked == true) and dlg.vampireAltText or dlg.response
+                local response = type(rawLine) == "string"
+                    and rawLine:gsub("^%s+", ""):gsub("%s+$", "")
                     or ""
                 if response ~= "" then
                     table.insert(spokenLines, bullet .. "|cE8D5A0" .. npcName .. ":|r " .. response)
@@ -804,13 +812,16 @@ local function UpdateUnlockedParchmentsSection(tab, selectedQuest, isMasterSumma
     if not isMasterSummary then
         for idx, dlg in ipairs(selectedQuest.dialogues or {}) do
             if dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true then
-                table.insert(unlocked, { index = idx, dialogue = dlg })
+                table.insert(unlocked, { index = idx, dialogue = dlg, kind = "dialogue" })
+            elseif dlg.vampireAltEnabled == true and dlg.vampireAltUnlocked == true then
+                table.insert(unlocked, { index = idx, dialogue = dlg, kind = "vampire_alt" })
             end
         end
     end
 
     for _, btn in ipairs(tab.detailDlgParchmentButtons) do
         btn._rpqDialogueIndex = nil
+        btn._rpqParchmentKind = nil
         btn:SetHidden(true)
     end
 
@@ -828,10 +839,18 @@ local function UpdateUnlockedParchmentsSection(tab, selectedQuest, isMasterSumma
         local btn = tab.detailDlgParchmentButtons[i]
         if not btn then break end
         local dlg = entry.dialogue
-        local label = (type(dlg.parchmentTitle) == "string" and dlg.parchmentTitle ~= "")
-            and dlg.parchmentTitle
-            or (dlg.npcName or Addon.Locale:Get("BTN_READ_PARCHMENT"))
+        local label
+        if entry.kind == "vampire_alt" then
+            label = (type(dlg.npcName) == "string" and dlg.npcName ~= "")
+                and dlg.npcName
+                or Addon.Locale:Get("BTN_READ_PARCHMENT")
+        else
+            label = (type(dlg.parchmentTitle) == "string" and dlg.parchmentTitle ~= "")
+                and dlg.parchmentTitle
+                or (dlg.npcName or Addon.Locale:Get("BTN_READ_PARCHMENT"))
+        end
         btn._rpqDialogueIndex = entry.index
+        btn._rpqParchmentKind = entry.kind
         btn:SetText(label)
         btn:ClearAnchors()
         if i == 1 then

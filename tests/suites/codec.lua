@@ -957,4 +957,115 @@ return function(T)
         AssertEqual(dec.dialogues[3].parchmentMedium, "bloody_yellowed_paper", "Dialogue 3 parchmentMedium preserved")
     end)
 
+    RunTest("Issue #418: BinaryCodec WorldPoint & ShareCodec RPQ3 round-trip vampireAltEnabled, vampireAltText, and vampireAltPoint with zero-byte overhead when disabled", function()
+        local buf = {}
+        RPQuest.BinaryCodec:WriteWorldPoint(buf, {
+            zoneId = 3,
+            worldX = -105400,
+            worldY = 16700,
+            worldZ = 295100,
+            mapId = 63,
+            x = 0.5123,
+            y = 0.1987,
+            radius = 800,
+        }, 800)
+        local raw = table.concat(buf)
+        local pt, nextPos = RPQuest.BinaryCodec:ReadWorldPoint(raw, 1, #raw, 800)
+        AssertTrue(pt ~= nil, "BinaryCodec:ReadWorldPoint decodes written point")
+        AssertEqual(nextPos, #raw + 1, "ReadWorldPoint consumes exact byte length")
+        AssertEqual(pt.zoneId, 3, "WorldPoint zoneId preserved")
+        AssertEqual(pt.worldX, -105400, "WorldPoint negative worldX preserved")
+        AssertEqual(pt.worldY, 16700, "WorldPoint worldY preserved")
+        AssertEqual(pt.worldZ, 295100, "WorldPoint worldZ preserved")
+        AssertEqual(pt.mapId, 63, "WorldPoint mapId preserved")
+        AssertEqual(pt.radius, 800, "WorldPoint radius preserved")
+
+        local baseQuest = {
+            title = "Night Whispers",
+            description = "Investigate the docks.",
+            mapId = 63,
+            zoneId = 3,
+            mapName = "Daggerfall",
+            dialogues = {
+                { npcName = "Watchman", zoneId = 3, clue = "Ask", response = "All clear.", vampireAltEnabled = false },
+            },
+        }
+        local baseCode = RPQuest.ShareCodec:EncodeQuest(baseQuest)
+        baseQuest.dialogues[1].vampireAltEnabled = nil
+        local legacyCode = RPQuest.ShareCodec:EncodeQuest(baseQuest)
+        AssertEqual(baseCode, legacyCode, "Disabled vampireAltEnabled adds 0 bytes and produces identical RPQ3 code")
+
+        local vampQuest = {
+            title = "Night Whispers",
+            description = "Investigate the docks.",
+            mapId = 63,
+            zoneId = 3,
+            mapName = "Daggerfall",
+            dialogues = {
+                {
+                    npcName = "Citizen Feed",
+                    zoneId = 3,
+                    clue = "Ask about ship",
+                    response = "It left at dawn.",
+                    vampireAltEnabled = true,
+                    vampireAltText = "A crumpled manifest in his pocket names Pier 3.",
+                },
+                {
+                    npcName = "Plain Guard",
+                    zoneId = 3,
+                    clue = "Ask guard",
+                    response = "Move along.",
+                    vampireAltEnabled = false,
+                },
+                {
+                    npcName = "Invulnerable Chronicler",
+                    zoneId = 3,
+                    clue = "Consult records",
+                    response = "Check the archive.",
+                    parchmentEnabled = true,
+                    parchmentTitle = "Official Receipt",
+                    parchmentBody = "Paid in full.",
+                    parchmentMedium = "note",
+                    vampireAltEnabled = true,
+                    vampireAltText = "An open ledger on the nearby desk reveals Pier 3.",
+                    vampireAltPoint = {
+                        zoneId = 3,
+                        worldX = 106200,
+                        worldY = 16750,
+                        worldZ = 295600,
+                        mapId = 63,
+                        x = 0.5350,
+                        y = 0.1950,
+                        radius = 850,
+                        poiIndex = 4,
+                        masterPoiCompleted = true,
+                    },
+                },
+            },
+        }
+
+        local code, err = RPQuest.ShareCodec:EncodeQuest(vampQuest)
+        AssertTrue(code ~= nil, "Quest with vampire alternatives encodes cleanly: " .. tostring(err))
+        local dec, decErr = RPQuest.ShareCodec:DecodeQuest(code)
+        AssertTrue(dec ~= nil, "Quest with vampire alternatives decodes cleanly: " .. tostring(decErr))
+        AssertEqual(#dec.dialogues, 3, "All 3 dialogues decoded")
+
+        AssertEqual(dec.dialogues[1].vampireAltEnabled, true, "Dialogue 1 vampireAltEnabled=true")
+        AssertEqual(dec.dialogues[1].vampireAltText, "A crumpled manifest in his pocket names Pier 3.", "Dialogue 1 vampireAltText preserved")
+        AssertEqual(dec.dialogues[1].vampireAltPoint, nil, "Dialogue 1 nil vampireAltPoint preserved")
+
+        AssertEqual(dec.dialogues[2].vampireAltEnabled, false, "Dialogue 2 vampireAltEnabled=false preserved")
+        AssertEqual(dec.dialogues[2].vampireAltPoint, nil, "Dialogue 2 vampireAltPoint nil")
+
+        AssertEqual(dec.dialogues[3].parchmentEnabled, true, "Dialogue 3 normal parchment coexists with vampireAlt")
+        AssertEqual(dec.dialogues[3].vampireAltEnabled, true, "Dialogue 3 vampireAltEnabled=true")
+        AssertEqual(dec.dialogues[3].vampireAltText, "An open ledger on the nearby desk reveals Pier 3.", "Dialogue 3 vampireAltText preserved")
+        AssertTrue(type(dec.dialogues[3].vampireAltPoint) == "table", "Dialogue 3 vampireAltPoint decoded")
+        AssertEqual(dec.dialogues[3].vampireAltPoint.worldX, 106200, "Dialogue 3 vampireAltPoint.worldX preserved")
+        AssertEqual(dec.dialogues[3].vampireAltPoint.worldZ, 295600, "Dialogue 3 vampireAltPoint.worldZ preserved")
+        AssertEqual(dec.dialogues[3].vampireAltPoint.radius, 850, "Dialogue 3 vampireAltPoint.radius preserved")
+        AssertEqual(dec.dialogues[3].vampireAltPoint.poiIndex, 4, "Dialogue 3 vampireAltPoint.poiIndex preserved")
+        AssertEqual(dec.dialogues[3].vampireAltPoint.masterPoiCompleted, true, "Dialogue 3 vampireAltPoint.masterPoiCompleted preserved")
+    end)
+
 end

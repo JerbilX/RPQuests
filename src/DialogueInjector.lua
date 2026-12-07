@@ -1,5 +1,6 @@
 -- Ref: docs/adr/0007-dialogos-inyectados-en-npcs-nativos.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -244,6 +245,36 @@ function DialogueInjector:ClearSeenDialoguesForQuest(questId)
     end
 end
 
+local function ClassifyRefusedReticleNpc(interactTargetName)
+    if not DoesUnitExist("reticleover") or IsUnitPlayer("reticleover") or IsUnitDead("reticleover") then
+        return false, false
+    end
+    local repo = Addon.QuestRepository
+    local reticleName = repo:NormalizeName(GetUnitName("reticleover") or ""):lower()
+    local targetName = repo:NormalizeName(interactTargetName or ""):lower()
+    if reticleName == "" or reticleName ~= targetName then
+        return false, false
+    end
+
+    local isAttackable = IsUnitAttackable("reticleover")
+    local isInvulnGuard = IsUnitInvulnerableGuard("reticleover")
+    local rawCaption = GetUnitCaption("reticleover") or ""
+    local hasOccupation = (rawCaption:gsub("^%s+", ""):gsub("%s+$", "") ~= "")
+    local canMesmerize = (not isAttackable) and hasOccupation and (not isInvulnGuard)
+
+    local reaction = GetUnitReaction("reticleover")
+    local isAllied = (reaction == UNIT_REACTION_PLAYER_ALLY)
+        or (reaction == UNIT_REACTION_COMPANION)
+        or (reaction == UNIT_REACTION_NPC_ALLY)
+    local canFeed = isAttackable
+        and (not isAllied)
+        and (not isInvulnGuard)
+        and (not IsUnitJusticeGuard("reticleover"))
+        and (not IsUnitLivestock("reticleover"))
+
+    return canMesmerize, canFeed
+end
+
 function DialogueInjector:OnClientInteractResult(result, interactTargetName)
     if result ~= CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE
         and result ~= CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE then
@@ -269,7 +300,22 @@ function DialogueInjector:OnClientInteractResult(result, interactTargetName)
     if cooldownKey then
         vampireWarningCooldowns[cooldownKey] = now
     end
-    Addon.Announcements:AnnounceVampireInteractRefusal()
+
+    local canMesmerize, canFeed = ClassifyRefusedReticleNpc(interactTargetName)
+    local hasVampireAlt = (match.vampireAltEnabled == true)
+    local pt = match.vampireAltPoint
+    local hasVampireTrace = hasVampireAlt and (type(pt) == "table" and pt.worldX ~= nil and pt.worldZ ~= nil)
+
+    if canMesmerize then
+        Addon.Announcements:AnnounceVampireInteractRefusal("mesmerize", match)
+    elseif canFeed and hasVampireAlt then
+        Addon.Announcements:AnnounceVampireInteractRefusal("feed", match)
+    elseif hasVampireTrace then
+        Addon.QuestRepository:ActivateDialogueVampireTrace(match.questId, match.dialogueIndex)
+        Addon.Announcements:AnnounceVampireInteractRefusal("trace", match)
+    else
+        Addon.Announcements:AnnounceVampireInteractRefusal("default", match)
+    end
     return true
 end
 

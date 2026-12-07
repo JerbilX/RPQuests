@@ -140,6 +140,7 @@ BindDelegates(Addon.QuestDraftStore, {
     "GetDraft", "ResetDraft", "ClearDraftTargets", "AddDraftDiscoveryPoint",
     "ClearDraftDiscoveries", "UpdateDraftDiscoveryPoint", "RemoveDraftDiscoveryPoint", "MoveDraftDiscoveryPoint",
     "AddDraftDialogue", "AddDraftDialogueFromLastNpc", "UpdateDraftDialogue",
+    "SetDraftDialogueVampireTrace", "ClearDraftDialogueVampireTrace",
     "RemoveDraftDialogue", "ClearDraftDialogues", "LoadQuestIntoDraft",
     "UpdateDraftFields", "SetDraftCapturedTarget", "SaveDraft",
     "CreateNewPreparedDraft", "CommitDraftChanges",
@@ -179,6 +180,7 @@ BindDelegates(Addon.QuestRuntime, {
     "IsPlayerInsideTargetLocation", "IsPlayerInsideQuestArea",
     "FindPendingTarget", "RecordTargetEliminated",
     "HasPendingDiscoveries", "MarkDiscoveryTriggered", "MarkDialogueTriggered",
+    "ActivateDialogueVampireTrace", "FindPendingVampireFeedDialogue",
     "RecordPlayerDetected", "FindDialogueForActiveQuest",
 })
 

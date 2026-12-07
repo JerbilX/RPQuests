@@ -3907,4 +3907,88 @@ return function(T)
         tab.selectedQuestId = nil
     end)
 
+    RunTest("Issue #418: Editor vampire alternative controls, Vampire Trace capture/clear, unlocked re-read button, and 7-locale coverage", function()
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        local requiredKeys = {
+            "CSA_VAMPIRE_REFUSAL_MESMERIZE",
+            "CSA_VAMPIRE_REFUSAL_FEED",
+            "CSA_VAMPIRE_REFUSAL_TRACE",
+            "OPT_DIALOGUE_VAMPIRE_ALT_ENABLED",
+            "LABEL_DIALOGUE_VAMPIRE_ALT_TEXT",
+            "BTN_CAPTURE_VAMPIRE_TRACE",
+            "TOOLTIP_CAPTURE_VAMPIRE_TRACE",
+            "TOOLTIP_CLEAR_VAMPIRE_TRACE",
+            "VAMPIRE_TRACE_STATUS_NONE",
+            "VAMPIRE_TRACE_STATUS_SET",
+            "ALERT_VAMPIRE_TRACE_CAPTURED",
+            "MAP_TOOLTIP_VAMPIRE_TRACE_CREATOR",
+            "MAP_TOOLTIP_VAMPIRE_TRACE_PLAYER",
+            "TUTORIAL_1_NPC_1_VAMPIRE_ALT",
+            "TUTORIAL_1_NPC_2_VAMPIRE_ALT",
+        }
+        for _, lang in ipairs(allLangs) do
+            local tbl = RPQuest.Locales[lang]
+            AssertTrue(type(tbl) == "table", "Locale table exists for " .. lang)
+            for _, key in ipairs(requiredKeys) do
+                AssertTrue(type(tbl[key]) == "string" and tbl[key] ~= "", "Missing locale key " .. key .. " in " .. lang)
+            end
+        end
+
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        mockState.loreReaderCalls = {}
+        mockState.alerts = {}
+        mockState.zoneId = 381
+        mockState.mapId = 32
+        mockState.mapName = "Auridon"
+        mockState.worldX = 18500
+        mockState.worldY = 400
+        mockState.worldZ = 28500
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+        repo:SetLastInteractedNpc("Merchant Valen", 381)
+        tab.btnAddLastNpc:GetHandler("OnClicked")(tab.btnAddLastNpc)
+
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire body container hidden when disabled")
+        ZO_CheckButton_SetCheckState(tab.chkDlgVampireAltEnabled, true)
+        tab.chkDlgVampireAltEnabled.toggleFunction(tab.chkDlgVampireAltEnabled, true)
+        tab:RefreshEditorPane()
+
+        local draft = repo:GetDraft()
+        AssertEqual(draft.dialogues[1].vampireAltEnabled, true, "Checkbox enables vampireAltEnabled on dialogue")
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), false, "Vampire body container visible when enabled")
+
+        tab.dlgVampireAltTextEdit:SetText("Hidden note behind the counter.")
+        tab.dlgVampireAltTextEdit:GetHandler("OnTextChanged")(tab.dlgVampireAltTextEdit)
+        AssertEqual(draft.dialogues[1].vampireAltText, "Hidden note behind the counter.", "EditBox updates vampireAltText")
+
+        tab.btnCaptureVampireTrace:GetHandler("OnClicked")(tab.btnCaptureVampireTrace)
+        AssertTrue(type(draft.dialogues[1].vampireAltPoint) == "table", "Capture button stores vampireAltPoint")
+        AssertEqual(draft.dialogues[1].vampireAltPoint.worldX, 18500, "Captured Vampire Trace worldX matches player")
+        AssertTrue(string.find(tab.lblDlgVampireTraceStatus:GetText(), "8m", 1, true) ~= nil, "Status label shows captured 8m radius")
+
+        local saved = repo:SaveDraft("Vampire UI Test", "Verify detail re-read.")
+        local received = repo:ImportQuestFromCode(RPQuest.ShareCodec:EncodeQuest(saved), "@Master")
+        repo:SetActiveQuest(received.id)
+        repo:MarkDialogueTriggered(received.id, 1, { viaVampireAlt = true })
+
+        tab:SelectQuest(received.id)
+        AssertEqual(tab.detailDlgParchmentsHeader:IsHidden(), false, "Unlocked parchments header visible after vampire alt unlock")
+        AssertEqual(tab.detailDlgParchmentButtons[1]:IsHidden(), false, "Unlocked vampire alt parchment button visible")
+        AssertEqual(tab.detailDlgParchmentButtons[1]:GetText(), "Merchant Valen", "Unlocked vampire alt button shows NPC name")
+
+        tab.detailDlgParchmentButtons[1]:GetHandler("OnClicked")(tab.detailDlgParchmentButtons[1])
+        AssertEqual(#mockState.loreReaderCalls, 1, "Clicking unlocked button opens LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Hidden note behind the counter.", "Unlocked button shows vampireAltText")
+        SCENE_MANAGER:Hide("loreReaderDefault")
+        SCENE_MANAGER:Hide("loreReaderCustomKeyboard")
+    end)
+
 end

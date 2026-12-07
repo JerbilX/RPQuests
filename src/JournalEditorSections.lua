@@ -6,6 +6,7 @@
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0016-limites-texto-y-entidades-presupuesto-correo.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -624,6 +625,8 @@ end
 function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     local CreateEditBox = Addon.JournalWidgets.CreateEditBoxWithBackdrop
     local CreateCheckButton = Addon.JournalWidgets.CreateCheckButton
+    local CreateStyledButton = Addon.JournalWidgets.CreateStyledButton
+    local CreateIconButton = Addon.JournalWidgets.CreateIconButton
     local limits = Addon.Constants.TEXT_LIMITS
 
     local lblLastNpc = WINDOW_MANAGER:CreateControl(panelName .. "_LblLastNpc", dlgBody, CT_LABEL)
@@ -800,6 +803,96 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     dlgParchmentBodyBg:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 146)
     tab.dlgParchmentBodyBg = dlgParchmentBodyBg
     tab.dlgParchmentBodyEdit = dlgParchmentBodyEdit
+
+    local vampireHeaderBg = WINDOW_MANAGER:CreateControl(panelName .. "_DlgVampireHeaderBg", dlgBody, CT_BACKDROP)
+    vampireHeaderBg:SetDimensions(510, 30)
+    vampireHeaderBg:SetAnchor(TOPLEFT, parchmentContainer, BOTTOMLEFT, 0, 8)
+    vampireHeaderBg:SetCenterColor(0.10, 0.06, 0.08, 0.78)
+    vampireHeaderBg:SetEdgeColor(0.48, 0.24, 0.28, 0.65)
+    tab.dlgVampireHeaderBg = vampireHeaderBg
+
+    tab.chkDlgVampireAltEnabled = CreateCheckButton(
+        panelName .. "_ChkDlgVampireAltEnabled", dlgBody,
+        Addon.Locale:Get("OPT_DIALOGUE_VAMPIRE_ALT_ENABLED"),
+        function(isChecked)
+            local idx = tab.selectedDialogueIndex
+            if idx then
+                Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltEnabled = isChecked })
+            end
+        end
+    )
+    tab.chkDlgVampireAltEnabled:SetAnchor(TOPLEFT, vampireHeaderBg, TOPLEFT, 8, 5)
+
+    local vampireContainer = WINDOW_MANAGER:CreateControl(panelName .. "_DlgVampireBodyContainer", dlgBody, CT_SCROLL)
+    vampireContainer:SetDimensions(510, 0)
+    vampireContainer:SetAnchor(TOPLEFT, vampireHeaderBg, BOTTOMLEFT, 0, 2)
+    vampireContainer:SetAlpha(0)
+    vampireContainer:SetHidden(true)
+    tab.dlgVampireBodyContainer = vampireContainer
+
+    local lblDlgVampireAltText = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireAltText", vampireContainer, CT_LABEL)
+    lblDlgVampireAltText:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 6)
+    if lblDlgVampireAltText.SetFont then lblDlgVampireAltText:SetFont("ZoFontGameBold") end
+    lblDlgVampireAltText:SetText(Addon.Locale:Get("LABEL_DIALOGUE_VAMPIRE_ALT_TEXT"))
+    tab.lblDlgVampireAltText = lblDlgVampireAltText
+
+    local dlgVampireAltTextBg, dlgVampireAltTextEdit = CreateEditBox(
+        panelName .. "_DlgVampireAltTextEdit", vampireContainer, 510, 52, limits.DIALOGUE_VAMPIRE_ALT_TEXT, true,
+        function(val)
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDialogueIndex
+            if idx and draft.dialogues and draft.dialogues[idx] then
+                Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltText = val }, true)
+            end
+        end
+    )
+    dlgVampireAltTextBg:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 28)
+    tab.dlgVampireAltTextBg = dlgVampireAltTextBg
+    tab.dlgVampireAltTextEdit = dlgVampireAltTextEdit
+
+    local lblVampireTraceStatus = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireTraceStatus", vampireContainer, CT_LABEL)
+    lblVampireTraceStatus:SetDimensions(510, 20)
+    lblVampireTraceStatus:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 88)
+    if lblVampireTraceStatus.SetFont then lblVampireTraceStatus:SetFont("ZoFontGameSmall") end
+    if lblVampireTraceStatus.SetColor then lblVampireTraceStatus:SetColor(0.84, 0.80, 0.72, 1) end
+    lblVampireTraceStatus:SetText(Addon.Locale:Get("VAMPIRE_TRACE_STATUS_NONE"))
+    tab.lblDlgVampireTraceStatus = lblVampireTraceStatus
+
+    tab.btnCaptureVampireTrace = CreateStyledButton(
+        panelName .. "_BtnCaptureVampireTrace", vampireContainer, 190, 28,
+        Addon.Locale:Get("BTN_CAPTURE_VAMPIRE_TRACE"),
+        function()
+            local idx = tab.selectedDialogueIndex
+            if not idx then return end
+            local updated = Addon.TargetCapture:CaptureDialogueVampireTrace(idx)
+            if updated then
+                tab:RefreshEditorPane()
+            end
+        end
+    )
+    tab.btnCaptureVampireTrace:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 112)
+    tab.btnCaptureVampireTrace:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_CAPTURE_VAMPIRE_TRACE"))
+    end)
+    tab.btnCaptureVampireTrace:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
+
+    tab.btnClearVampireTrace = CreateIconButton(
+        panelName .. "_BtnClearVampireTrace", vampireContainer, 28,
+        "/esoui/art/buttons/decline_up.dds",
+        "/esoui/art/buttons/decline_down.dds",
+        "/esoui/art/buttons/decline_over.dds",
+        "/esoui/art/buttons/decline_disabled.dds",
+        Addon.Locale:Get("TOOLTIP_CLEAR_VAMPIRE_TRACE"),
+        function()
+            local idx = tab.selectedDialogueIndex
+            if idx then
+                Addon.QuestRepository:ClearDraftDialogueVampireTrace(idx)
+            end
+        end
+    )
+    tab.btnClearVampireTrace:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 198, 112)
 end
 
 function EditorSections.BuildRulesSection(tab, rulesBody, panelName)

@@ -6,6 +6,7 @@
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -246,6 +247,29 @@ QuestMigration.SCHEMA_MIGRATORS[8] = function(quest)
                     dialogue.parchmentMedium = "scroll"
                 end
                 dialogue.parchmentUnlocked = (dialogue.parchmentUnlocked == true)
+            end
+        end
+    end
+    return true
+end
+
+QuestMigration.SCHEMA_MIGRATORS[9] = function(quest)
+    if type(quest) ~= "table" then
+        return true
+    end
+    local store = Addon.QuestDraftStore
+    if type(quest.dialogues) == "table" then
+        for _, dialogue in ipairs(quest.dialogues) do
+            if type(dialogue) == "table" then
+                dialogue.vampireAltEnabled = (dialogue.vampireAltEnabled == true)
+                dialogue.vampireAltText = type(dialogue.vampireAltText) == "string" and dialogue.vampireAltText or ""
+                if store and store.CloneVampireAltPoint then
+                    dialogue.vampireAltPoint = store:CloneVampireAltPoint(dialogue.vampireAltPoint)
+                elseif type(dialogue.vampireAltPoint) ~= "table" or dialogue.vampireAltPoint.worldX == nil or dialogue.vampireAltPoint.worldZ == nil then
+                    dialogue.vampireAltPoint = nil
+                end
+                dialogue.vampireTraceActive = (dialogue.vampireTraceActive == true)
+                dialogue.vampireAltUnlocked = (dialogue.vampireAltUnlocked == true)
             end
         end
     end

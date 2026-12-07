@@ -2,6 +2,7 @@
 -- Ref: docs/adr/0004-objetivos-multiples-inferidos-por-reticula.md
 -- Ref: docs/adr/0007-dialogos-inyectados-en-npcs-nativos.md
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -234,9 +235,33 @@ function WorldMapArea:Initialize()
     local discoveryPinTooltipCreator = {
         creator = function(pin)
             local targetQuest, _, tag = ResolvePinQuestAndTarget(pin)
+            if not targetQuest then return end
+            local dlgIdx = type(tag) == "table" and tag.vampireTraceDialogueIndex or nil
+            if dlgIdx then
+                local dlg = targetQuest.dialogues and targetQuest.dialogues[dlgIdx]
+                if not dlg or type(dlg.vampireAltPoint) ~= "table" then return end
+                local tooltip = InformationTooltip
+                if tooltip and tooltip.AddLine then
+                    AddTooltipHeader(tooltip, targetQuest)
+                    local npcName = dlg.npcName or "?"
+                    if IsCreatorDiscoveryQuest(targetQuest) then
+                        local msg = tostring(dlg.vampireAltText or ""):gsub("[\r\n]+", " ")
+                        if #msg > 60 then
+                            msg = msg:sub(1, 57) .. "..."
+                        end
+                        local creatorText = Addon.Locale:Get("MAP_TOOLTIP_VAMPIRE_TRACE_CREATOR", npcName, msg ~= "" and msg or "...")
+                        tooltip:AddLine(creatorText, "ZoFontGame", 1, 1, 1)
+                    else
+                        local playerText = Addon.Locale:Get("MAP_TOOLTIP_VAMPIRE_TRACE_PLAYER", npcName)
+                        tooltip:AddLine(playerText, "ZoFontGame", 1, 1, 1)
+                    end
+                end
+                return
+            end
+
             local discIndex = type(tag) == "table" and tag.discoveryIndex or nil
-            local discovery = discIndex and targetQuest and targetQuest.discoveries and targetQuest.discoveries[discIndex]
-            if not targetQuest or not discovery then return end
+            local discovery = discIndex and targetQuest.discoveries and targetQuest.discoveries[discIndex]
+            if not discovery then return end
             local tooltip = InformationTooltip
             if tooltip and tooltip.AddLine then
                 AddTooltipHeader(tooltip, targetQuest)
@@ -526,23 +551,48 @@ local function IsDiscoveryVisibleOnMap(quest, index, discovery, isCreator)
     return true
 end
 
+local function IsVampireTraceVisibleOnMap(dlg, isCreator)
+    if type(dlg) ~= "table" or dlg.vampireAltEnabled ~= true then
+        return false
+    end
+    local pt = dlg.vampireAltPoint
+    if type(pt) ~= "table" or pt.worldX == nil or pt.worldZ == nil then
+        return false
+    end
+    if isCreator then
+        return true
+    end
+    return dlg.vampireTraceActive == true and dlg.executed ~= true
+end
+
 function WorldMapArea:ShouldRenderDiscoveryAreasOnCurrentMap(quest)
     if not IsCurrentMapEligibleForQuestArea(quest) or not ShouldShowDiscoveryAreas(quest) then
         return false
     end
 
-    if type(quest.discoveries) ~= "table" then
-        return false
-    end
-
     local isCreator = IsCreatorDiscoveryQuest(quest)
     local questZoneId = tonumber(quest.zoneId) or 0
-    for i, d in ipairs(quest.discoveries) do
-        if IsDiscoveryVisibleOnMap(quest, i, d, isCreator) then
-            local hasWorld = d.worldX ~= nil and d.worldZ ~= nil and ((tonumber(d.zoneId) or questZoneId) > 0)
-            local hasMapXY = d.x ~= nil and d.y ~= nil and d.x > 0 and d.x < 1 and d.y > 0 and d.y < 1
-            if hasWorld or hasMapXY then
-                return true
+    if type(quest.discoveries) == "table" then
+        for i, d in ipairs(quest.discoveries) do
+            if IsDiscoveryVisibleOnMap(quest, i, d, isCreator) then
+                local hasWorld = d.worldX ~= nil and d.worldZ ~= nil and ((tonumber(d.zoneId) or questZoneId) > 0)
+                local hasMapXY = d.x ~= nil and d.y ~= nil and d.x > 0 and d.x < 1 and d.y > 0 and d.y < 1
+                if hasWorld or hasMapXY then
+                    return true
+                end
+            end
+        end
+    end
+
+    if type(quest.dialogues) == "table" then
+        for _, dlg in ipairs(quest.dialogues) do
+            if IsVampireTraceVisibleOnMap(dlg, isCreator) then
+                local pt = dlg.vampireAltPoint
+                local hasWorld = pt.worldX ~= nil and pt.worldZ ~= nil and ((tonumber(pt.zoneId) or questZoneId) > 0)
+                local hasMapXY = pt.x ~= nil and pt.y ~= nil and pt.x > 0 and pt.x < 1 and pt.y > 0 and pt.y < 1
+                if hasWorld or hasMapXY then
+                    return true
+                end
             end
         end
     end
@@ -577,6 +627,19 @@ local function ResolveQuestWorldPosition(quest)
                 local dz = tonumber(d.zoneId) or questZoneId
                 if dz > 0 then
                     return dz, d.worldX, d.worldY or 0, d.worldZ
+                end
+            end
+        end
+    end
+
+    local isCreator = IsCreatorDiscoveryQuest(quest)
+    if type(quest.dialogues) == "table" then
+        for _, dlg in ipairs(quest.dialogues) do
+            if IsVampireTraceVisibleOnMap(dlg, isCreator) then
+                local pt = dlg.vampireAltPoint
+                local dz = tonumber(pt.zoneId) or questZoneId
+                if dz > 0 then
+                    return dz, pt.worldX, pt.worldY or 0, pt.worldZ
                 end
             end
         end
@@ -627,7 +690,16 @@ function WorldMapArea:ResolveTargetQuest()
     local draft = Addon.QuestRepository:GetDraft()
     local hasDraftTargets = draft and draft.targets and #draft.targets > 0
     local hasDraftDiscoveries = draft and draft.discoveries and #draft.discoveries > 0
-    local draftReady = (hasDraftTargets or hasDraftDiscoveries)
+    local hasDraftVampireTraces = false
+    if draft and type(draft.dialogues) == "table" then
+        for _, dlg in ipairs(draft.dialogues) do
+            if IsVampireTraceVisibleOnMap(dlg, true) then
+                hasDraftVampireTraces = true
+                break
+            end
+        end
+    end
+    local draftReady = (hasDraftTargets or hasDraftDiscoveries or hasDraftVampireTraces)
         and (self:ShouldRenderOnCurrentMap(draft)
             or self:ShouldRenderLocationAreasOnCurrentMap(draft)
             or self:ShouldRenderDiscoveryAreasOnCurrentMap(draft))
@@ -974,6 +1046,24 @@ function WorldMapArea:OnLayoutDiscoveryPins(pinManager)
             end
         end
     end
+    for dlgIdx, dlg in ipairs(targetQuest.dialogues or {}) do
+        if IsVampireTraceVisibleOnMap(dlg, isCreator) then
+            local traceX, traceY, traceRadius = self:ProjectDiscoveryToCurrentMap(targetQuest, dlg.vampireAltPoint)
+            if traceX and traceY and traceRadius and traceRadius > 0 then
+                local pinTag = { questId = questTag, vampireTraceDialogueIndex = dlgIdx, kind = "vampireTrace" }
+                local pin = pManager:CreatePin(
+                    self.discoveryPinTypeId,
+                    pinTag,
+                    traceX,
+                    traceY,
+                    traceRadius
+                )
+                if pin and pin.pinBlob and pin.pinBlob.SetColor then
+                    pin.pinBlob:SetColor(color.r, color.g, color.b, color.a)
+                end
+            end
+        end
+    end
 end
 
 function WorldMapArea:OnResizeDiscoveryPins(pinManager)
@@ -1131,6 +1221,21 @@ local function ResolveQuestMapTarget(quest)
                 end
                 if (not panX or not panY) and d.x and d.y then
                     panX, panY = d.x, d.y
+                end
+            end
+        end
+    end
+
+    if (mapId <= 0 or not panX or not panY) and type(quest.dialogues) == "table" then
+        local isCreator = IsCreatorDiscoveryQuest(quest)
+        for _, dlg in ipairs(quest.dialogues) do
+            if IsVampireTraceVisibleOnMap(dlg, isCreator) then
+                local pt = dlg.vampireAltPoint
+                if mapId <= 0 and (tonumber(pt.mapId) or 0) > 0 then
+                    mapId = tonumber(pt.mapId)
+                end
+                if (not panX or not panY) and pt.x and pt.y then
+                    panX, panY = pt.x, pt.y
                 end
             end
         end

@@ -8,6 +8,7 @@
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -169,7 +170,7 @@ function QuestRecord:BuildQuestRecord(repo, id, title, description, targets, dat
         completionMessage = data.completionMessage or "",
         targets = targets,
         discoveries = discoveries,
-        dialogues = Addon.QuestDraftStore:CloneDialoguesList(data.dialogues, data.clue),
+        dialogues = Addon.QuestDraftStore:CloneDialoguesList(data.dialogues, data.clue, resolvedRole == roles.RECEIVED),
         sequentialDiscoveries = (data.sequentialDiscoveries == true),
         completed = false,
         role = resolvedRole,

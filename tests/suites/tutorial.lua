@@ -303,4 +303,65 @@ return function(h)
 
         Addon.Constants.METADATA.VERSION = origVersion
     end)
+
+    RunTest("Issue #418: Addon Showcase I can be completed as a Stage 4 Vampire via Feed and LORE_READER", function()
+        local mockState = h.mockState
+        local sv = ResetForTutorialTest("en")
+        Addon.DialogueInjector:Initialize()
+        Addon.CombatTracker:Initialize()
+
+        mockState.playerInCombat = false
+        mockState.isInteracting = false
+        mockState.showingDialog = false
+        mockState.loreReaderCalls = {}
+        mockState.csaMessages = {}
+        mockState.abilityIcons = {
+            [33152] = "/esoui/art/icons/ability_u26_vampire_synergy_feed.dds",
+        }
+
+        local q1 = sv.quests[1]
+        AssertEqual(q1.tutorialStep, 1, "Step 1 seeded")
+        AssertEqual(q1.dialogues[1].vampireAltEnabled, true, "Lanobert has vampireAltEnabled=true")
+        AssertTrue(q1.dialogues[1].vampireAltText ~= "", "Lanobert has localized vampireAltText")
+        AssertEqual(q1.dialogues[2].vampireAltEnabled, true, "Rodolphe has vampireAltEnabled=true")
+        AssertTrue(q1.dialogues[2].vampireAltText ~= "", "Rodolphe has localized vampireAltText")
+
+        Addon.QuestRepository:AcceptOfferedQuest(q1.id)
+        Addon.DialogueInjector:ClearSeenDialoguesForQuest(q1.id)
+
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        _G.GetUnitWorldPosition = function() return 3, 105000, 16700, 295000 end
+
+        -- Refusal on Lanobert (vulnerable citizen) hints Vampire Feed
+        mockState.now = 5000
+        mockState.reticleExists = true
+        mockState.reticleIsPlayer = false
+        mockState.reticleIsDead = false
+        mockState.reticleName = "Lanobert"
+        mockState.reticleAttackable = true
+        mockState.reticleCaption = ""
+        mockState.reticleReaction = UNIT_REACTION_NEUTRAL
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Lanobert")
+        AssertEqual(#mockState.csaMessages, 1, "Stage 4 refusal on Lanobert emits CSA")
+        AssertEqual(mockState.csaMessages[1].subText, Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_FEED"), "Lanobert refusal hints Feed")
+
+        -- Feed on Lanobert and Rodolphe -> opens LORE_READER for each, completes Showcase I, and seeds Showcase II
+        EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED, false, "Feed", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Lanobert", 2, 100, 0, 0, false, 1, 701, 33152)
+        AssertEqual(q1.dialogues[1].executed, true, "Feed resolves Lanobert dialogue")
+        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER opens with Lanobert's vampire scroll")
+        AssertEqual(mockState.loreReaderCalls[1].body, Addon.Locale:Get("TUTORIAL_1_NPC_1_VAMPIRE_ALT"), "Lanobert scroll body matches locale")
+
+        EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED, false, "Feed", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Rodolphe", 2, 100, 0, 0, false, 1, 702, 33152)
+        AssertEqual(q1.dialogues[2].executed, true, "Feed resolves Rodolphe dialogue")
+        AssertEqual(q1.completed, true, "Addon Showcase I completed via Stage 4 Vampire Feed")
+        AssertEqual(#mockState.loreReaderCalls, 2, "LORE_READER opens with Rodolphe's vampire scroll")
+        AssertEqual(mockState.loreReaderCalls[2].body, Addon.Locale:Get("TUTORIAL_1_NPC_2_VAMPIRE_ALT"), "Rodolphe scroll body matches locale")
+        AssertEqual(#sv.quests, 2, "Addon Showcase II seeded after Stage 4 completion of Showcase I")
+        AssertEqual(sv.quests[2].tutorialStep, 2, "Seeded quest is Addon Showcase II")
+
+        SCENE_MANAGER:Hide("loreReaderDefault")
+        mockState.abilityIcons = nil
+        mockState.now = nil
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+    end)
 end

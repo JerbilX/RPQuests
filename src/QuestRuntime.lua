@@ -6,6 +6,7 @@
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -71,8 +72,28 @@ function QuestRuntime:HasQuestSearchAreas(_repo, quest)
     return quest.areaCenterX ~= nil and quest.areaCenterY ~= nil and quest.areaRadius ~= nil and quest.areaRadius > 0
 end
 
-function QuestRuntime:HasQuestDiscoveryPoints(_repo, quest)
-    return type(quest) == "table" and type(quest.discoveries) == "table" and #quest.discoveries > 0
+local function HasValidVampireTracePoint(point)
+    return type(point) == "table" and point.worldX ~= nil and point.worldZ ~= nil
+end
+
+function QuestRuntime:HasQuestDiscoveryPoints(repo, quest)
+    if type(quest) ~= "table" then
+        return false
+    end
+    if type(quest.discoveries) == "table" and #quest.discoveries > 0 then
+        return true
+    end
+    if type(quest.dialogues) == "table" then
+        local isPrepared = repo and repo.IsPreparedQuest and repo:IsPreparedQuest(quest) or false
+        for _, dlg in ipairs(quest.dialogues) do
+            if type(dlg) == "table" and dlg.vampireAltEnabled == true and HasValidVampireTracePoint(dlg.vampireAltPoint) then
+                if isPrepared or (dlg.vampireTraceActive == true and dlg.executed ~= true) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
 end
 
 function QuestRuntime:SetQuestMapVisibility(repo, questId, key, enabled)
@@ -197,12 +218,25 @@ function QuestRuntime:RecordTargetEliminated(repo, rawTargetName, playerContext,
 end
 
 function QuestRuntime:HasPendingDiscoveries(_repo, quest)
-    if not quest or quest.completed or quest.failed or type(quest.discoveries) ~= "table" then
+    if not quest or quest.completed or quest.failed then
         return false
     end
-    for _, d in ipairs(quest.discoveries) do
-        if not d.discovered then
-            return true
+    if type(quest.discoveries) == "table" then
+        for _, d in ipairs(quest.discoveries) do
+            if not d.discovered then
+                return true
+            end
+        end
+    end
+    if type(quest.dialogues) == "table" then
+        for _, dlg in ipairs(quest.dialogues) do
+            if type(dlg) == "table"
+                and dlg.vampireAltEnabled == true
+                and dlg.vampireTraceActive == true
+                and not dlg.executed
+                and HasValidVampireTracePoint(dlg.vampireAltPoint) then
+                return true
+            end
         end
     end
     return false
@@ -232,7 +266,8 @@ end
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
-function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex)
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
+function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex, options)
     local quest = repo:GetQuestById(questId)
     if not quest or quest.completed or quest.failed or type(quest.dialogues) ~= "table" then
         return false, nil, false, nil, false, nil
@@ -242,18 +277,70 @@ function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex)
         return false, nil, false, nil, false, nil
     end
 
+    local viaVampireAlt = (type(options) == "table" and options.viaVampireAlt == true)
+    local viaVampireTrace = (type(options) == "table" and options.viaVampireTrace == true) or (dialogue.vampireTraceActive == true)
     dialogue.executed = true
-    if dialogue.parchmentEnabled == true then
+    dialogue.vampireTraceActive = false
+    if viaVampireAlt then
+        if dialogue.vampireAltEnabled == true then
+            dialogue.vampireAltUnlocked = true
+        end
+    elseif dialogue.parchmentEnabled == true then
         dialogue.parchmentUnlocked = true
     end
 
     if repo:AreAllObjectivesCompleted(quest) then
-        local _, questFailed, failReason = Addon.QuestLifecycle:ResolveQuestCompletion(repo, quest)
+        local preNotify = viaVampireTrace and "DISCOVERY_TRIGGERED" or nil
+        local _, questFailed, failReason = Addon.QuestLifecycle:ResolveQuestCompletion(repo, quest, preNotify)
         return true, quest, quest.completed, dialogue, questFailed, failReason
     end
 
-    repo:NotifyListeners("QUEST_PROGRESS", quest)
+    repo:NotifyListeners(viaVampireTrace and "DISCOVERY_TRIGGERED" or "QUEST_PROGRESS", quest)
     return true, quest, false, dialogue, false, nil
+end
+
+function QuestRuntime:ActivateDialogueVampireTrace(repo, questId, dialogueIndex)
+    local quest = repo:GetQuestById(questId)
+    if not quest or quest.completed or quest.failed or type(quest.dialogues) ~= "table" then
+        return false, nil, nil, false
+    end
+    local dialogue = quest.dialogues[dialogueIndex]
+    if not dialogue or dialogue.executed or dialogue.vampireAltEnabled ~= true or not HasValidVampireTracePoint(dialogue.vampireAltPoint) then
+        return false, nil, nil, false
+    end
+    if dialogue.vampireTraceActive == true then
+        return true, quest, dialogue, false
+    end
+    dialogue.vampireTraceActive = true
+    repo:NotifyListeners("DISCOVERY_TRIGGERED", quest)
+    return true, quest, dialogue, true
+end
+
+function QuestRuntime:FindPendingVampireFeedDialogue(repo, rawNpcName, zoneId)
+    local activeQuest = repo:GetActiveQuest()
+    if not activeQuest or activeQuest.completed or activeQuest.failed or type(activeQuest.dialogues) ~= "table" then
+        return nil, nil, nil
+    end
+    local cleanNpc = repo:NormalizeName(rawNpcName)
+    if cleanNpc == "" then
+        return nil, nil, nil
+    end
+    local lowerNpc = cleanNpc:lower()
+    local z = math.floor(tonumber(zoneId) or 0)
+    for idx, entry in ipairs(activeQuest.dialogues) do
+        if type(entry) == "table"
+            and entry.executed ~= true
+            and entry.vampireAltEnabled == true
+            and type(entry.npcName) == "string"
+            and entry.npcName ~= "" then
+            local entryName = repo:NormalizeName(entry.npcName):lower()
+            local entryZone = math.floor(tonumber(entry.zoneId) or 0)
+            if entryName == lowerNpc and (entryZone == 0 or z == 0 or entryZone == z) then
+                return activeQuest, idx, entry
+            end
+        end
+    end
+    return nil, nil, nil
 end
 
 function QuestRuntime:RecordPlayerDetected(repo, playerContext)
@@ -329,6 +416,10 @@ function QuestRuntime:FindDialogueForActiveQuest(repo, rawNpcName, zoneId)
                     zoneId = entryZone,
                     response = type(entry.response) == "string" and entry.response or "",
                     executed = (entry.executed == true),
+                    vampireAltEnabled = (entry.vampireAltEnabled == true),
+                    vampireAltText = type(entry.vampireAltText) == "string" and entry.vampireAltText or "",
+                    vampireAltPoint = entry.vampireAltPoint,
+                    vampireTraceActive = (entry.vampireTraceActive == true),
                 }
             end
         end

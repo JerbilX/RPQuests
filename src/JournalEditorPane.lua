@@ -5,6 +5,7 @@
 -- Ref: docs/adr/0007-dialogos-inyectados-en-npcs-nativos.md
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0016-limites-texto-y-entidades-presupuesto-correo.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -131,7 +132,7 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
-    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 336)
+    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 374)
     EditorSections.BuildDialogueControls(tab, dialogueSec.body, panelName)
     EditorSections.BuildDialogueInputs(tab, dialogueSec.body, panelName)
 
@@ -156,6 +157,7 @@ function EditorPane.Build(tab, parent)
         tab.dlgAnnouncementEdit,
         tab.dlgParchmentTitleEdit,
         tab.dlgParchmentBodyEdit,
+        tab.dlgVampireAltTextEdit,
         tab.completionEdit,
     }, tab.editorScroll)
 end
@@ -612,8 +614,23 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         ZO_CheckButton_SetCheckState(tab.chkDialogueRequired, selectedDlg and selectedDlg.required == true or false)
         ZO_CheckButton_SetEnableState(tab.chkDialogueRequired, selectedDlg ~= nil)
     end
-    local PARCHMENT_COLLAPSED_HEIGHT = 336
+    local PARCHMENT_COLLAPSED_HEIGHT = 374
     local PARCHMENT_BODY_FULL_HEIGHT = 204
+    local VAMPIRE_BODY_FULL_HEIGHT = 148
+    local dlgVampireEnabled = (selectedDlg ~= nil and selectedDlg.vampireAltEnabled == true)
+    local vampireBodyHeight = dlgVampireEnabled and VAMPIRE_BODY_FULL_HEIGHT or 0
+
+    local function UpdateDialogueSectionHeight()
+        local parchHeight = math.floor(PARCHMENT_BODY_FULL_HEIGHT * (tab.dlgParchmentOpenPercentage or 0) + 0.5)
+        local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
+        if dialogueSec then
+            local targetHeight = PARCHMENT_COLLAPSED_HEIGHT + parchHeight + vampireBodyHeight
+            if dialogueSec.bodyHeight ~= targetHeight then
+                dialogueSec.bodyHeight = targetHeight
+                EditorPane.LayoutSections(tab)
+            end
+        end
+    end
 
     local function ApplyParchmentAccordionProgress(progress, followScroll)
         tab.dlgParchmentOpenPercentage = progress
@@ -622,14 +639,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
             tab.dlgParchmentBodyContainer:SetDimensions(510, currentHeight)
             tab.dlgParchmentBodyContainer:SetHidden(currentHeight <= 0)
         end
-        local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
-        if dialogueSec then
-            local targetHeight = PARCHMENT_COLLAPSED_HEIGHT + currentHeight
-            if dialogueSec.bodyHeight ~= targetHeight then
-                dialogueSec.bodyHeight = targetHeight
-                EditorPane.LayoutSections(tab)
-            end
-        end
+        UpdateDialogueSectionHeight()
         if followScroll and tab.editorScroll and tab.editorScroll.scroll then
             local scroll = tab.editorScroll.scroll
             if scroll.GetScrollExtents and scroll.SetVerticalScroll then
@@ -733,6 +743,34 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     local hasDialogues = totalDlg > 0
     SetButtonEnabled(tab.btnRemoveDialogue, hasDialogues)
     SetButtonEnabled(tab.btnClearDialogues, hasDialogues)
+
+    if tab.chkDlgVampireAltEnabled then
+        ZO_CheckButton_SetCheckState(tab.chkDlgVampireAltEnabled, dlgVampireEnabled)
+        ZO_CheckButton_SetEnableState(tab.chkDlgVampireAltEnabled, selectedDlg ~= nil)
+    end
+    if tab.dlgVampireBodyContainer then
+        tab.dlgVampireBodyContainer:SetDimensions(510, vampireBodyHeight)
+        tab.dlgVampireBodyContainer:SetAlpha(dlgVampireEnabled and 1 or 0)
+        tab.dlgVampireBodyContainer:SetHidden(not dlgVampireEnabled)
+    end
+    if tab.dlgVampireAltTextBg and tab.dlgVampireAltTextEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgVampireAltTextBg, tab.dlgVampireAltTextEdit, dlgVampireEnabled)
+    end
+    SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, selectedDlg and (selectedDlg.vampireAltText or "") or "")
+    local vPoint = selectedDlg and selectedDlg.vampireAltPoint or nil
+    local hasVampireTrace = (type(vPoint) == "table" and vPoint.worldX ~= nil and vPoint.worldZ ~= nil)
+    if tab.lblDlgVampireTraceStatus then
+        if hasVampireTrace then
+            local defaultTraceRad = (Addon.Constants and Addon.Constants.DISCOVERY_RADIUS and Addon.Constants.DISCOVERY_RADIUS.TINY) or 800
+            local meters = math.floor(((tonumber(vPoint.radius) or defaultTraceRad) / 100) + 0.5)
+            tab.lblDlgVampireTraceStatus:SetText(Addon.Locale:Get("VAMPIRE_TRACE_STATUS_SET", meters))
+        else
+            tab.lblDlgVampireTraceStatus:SetText(Addon.Locale:Get("VAMPIRE_TRACE_STATUS_NONE"))
+        end
+    end
+    SetButtonEnabled(tab.btnCaptureVampireTrace, dlgVampireEnabled)
+    SetButtonEnabled(tab.btnClearVampireTrace, dlgVampireEnabled and hasVampireTrace)
+    UpdateDialogueSectionHeight()
 
     SetParchmentAccordionState(dlgParchEnabled, dialogueChanged)
 

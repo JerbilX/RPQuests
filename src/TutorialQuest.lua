@@ -1,6 +1,7 @@
 -- Ref: docs/adr/0012-savedvars-account-wide-y-migracion-por-personaje.md
 -- Ref: docs/adr/0013-protocolo-versionado-de-esquema-y-migraciones-de-misiones.md
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -39,6 +40,8 @@ local STEP_DEFINITIONS = {
                     zoneId = 3,
                     clue = L:Get("TUTORIAL_1_NPC_1_CLUE"),
                     response = L:Get("TUTORIAL_1_NPC_1_RESPONSE"),
+                    vampireAltEnabled = true,
+                    vampireAltText = L:Get("TUTORIAL_1_NPC_1_VAMPIRE_ALT"),
                     required = false,
                     executed = false,
                 },
@@ -47,6 +50,8 @@ local STEP_DEFINITIONS = {
                     zoneId = 3,
                     clue = L:Get("TUTORIAL_1_NPC_2_CLUE"),
                     response = L:Get("TUTORIAL_1_NPC_2_RESPONSE"),
+                    vampireAltEnabled = true,
+                    vampireAltText = L:Get("TUTORIAL_1_NPC_2_VAMPIRE_ALT"),
                     required = false,
                     executed = false,
                 },
@@ -296,6 +301,9 @@ local function SyncDialoguesWithCanonical(existingDialogues, canonicalDialogues)
         local prev = type(existingDialogues) == "table" and existingDialogues[i] or nil
         if type(prev) == "table" then
             canon.executed = (prev.executed == true)
+            canon.parchmentUnlocked = (prev.parchmentUnlocked == true)
+            canon.vampireAltUnlocked = (prev.vampireAltUnlocked == true)
+            canon.vampireTraceActive = (prev.vampireTraceActive == true)
         end
         updated[i] = canon
     end

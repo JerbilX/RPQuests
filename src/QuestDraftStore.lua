@@ -10,6 +10,7 @@
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -182,6 +183,11 @@ function QuestDraftStore:EnsureDraft(draft)
         if type(dlg) == "table" then
             dlg.required = (dlg.required == true)
             dlg.executed = false
+            dlg.vampireAltEnabled = (dlg.vampireAltEnabled == true)
+            dlg.vampireAltText = type(dlg.vampireAltText) == "string" and dlg.vampireAltText or ""
+            dlg.vampireAltPoint = self:CloneVampireAltPoint(dlg.vampireAltPoint)
+            dlg.vampireTraceActive = false
+            dlg.vampireAltUnlocked = false
             if type(dlg.announcementMessage) ~= "string" then
                 dlg.announcementMessage = nil
             end
@@ -199,6 +205,26 @@ function QuestDraftStore:EnsureDraft(draft)
     draft.requireUndetected = nil
     draft.icon = self:NormalizeQuestIcon(draft.icon)
     return draft
+end
+
+function QuestDraftStore:CloneVampireAltPoint(point)
+    if type(point) ~= "table" or point.worldX == nil or point.worldZ == nil then
+        return nil
+    end
+    local defaultRad = (Addon.Constants and Addon.Constants.DISCOVERY_RADIUS and Addon.Constants.DISCOVERY_RADIUS.TINY) or 800
+    local pPoi, pPoiDone = ResolvePoiFingerprint(point.poiIndex, point.masterPoiCompleted)
+    return {
+        zoneId = math.floor(tonumber(point.zoneId) or 0),
+        worldX = tonumber(point.worldX) or 0,
+        worldY = tonumber(point.worldY) or 0,
+        worldZ = tonumber(point.worldZ) or 0,
+        mapId = math.floor(tonumber(point.mapId) or 0),
+        x = tonumber(point.x),
+        y = tonumber(point.y),
+        radius = math.max(100, math.floor(tonumber(point.radius) or defaultRad)),
+        poiIndex = pPoi,
+        masterPoiCompleted = pPoiDone,
+    }
 end
 
 function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExecuted)
@@ -225,6 +251,11 @@ function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExe
                     parchmentBody = type(d.parchmentBody) == "string" and d.parchmentBody or "",
                     parchmentMedium = self:NormalizeParchmentMedium(d.parchmentMedium),
                     parchmentUnlocked = preserveExecuted and (d.parchmentUnlocked == true) or false,
+                    vampireAltEnabled = (d.vampireAltEnabled == true),
+                    vampireAltText = type(d.vampireAltText) == "string" and d.vampireAltText or "",
+                    vampireAltPoint = self:CloneVampireAltPoint(d.vampireAltPoint),
+                    vampireTraceActive = preserveExecuted and (d.vampireTraceActive == true) or false,
+                    vampireAltUnlocked = preserveExecuted and (d.vampireAltUnlocked == true) or false,
                     poiIndex = dPoi,
                     masterPoiCompleted = dPoiDone,
                 })
@@ -534,6 +565,11 @@ function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, c
         parchmentBody = "",
         parchmentMedium = self:NormalizeParchmentMedium(nil),
         parchmentUnlocked = false,
+        vampireAltEnabled = false,
+        vampireAltText = "",
+        vampireAltPoint = nil,
+        vampireTraceActive = false,
+        vampireAltUnlocked = false,
         poiIndex = pIdx,
         masterPoiCompleted = pDone,
     })
@@ -592,10 +628,52 @@ function QuestDraftStore:UpdateDraftDialogue(repo, index, fields, silent)
     if fields.parchmentMedium ~= nil then
         entry.parchmentMedium = self:NormalizeParchmentMedium(fields.parchmentMedium)
     end
+    if fields.vampireAltEnabled ~= nil then
+        entry.vampireAltEnabled = (fields.vampireAltEnabled == true)
+    end
+    if fields.vampireAltText ~= nil then
+        entry.vampireAltText = tostring(fields.vampireAltText)
+    end
+    if fields.clearVampireAltPoint == true then
+        entry.vampireAltPoint = nil
+    elseif fields.vampireAltPoint ~= nil then
+        entry.vampireAltPoint = self:CloneVampireAltPoint(fields.vampireAltPoint)
+    end
     if not silent then
         repo:NotifyListeners("DRAFT_UPDATED", draft)
     end
     return entry
+end
+
+function QuestDraftStore:SetDraftDialogueVampireTrace(repo, index, data)
+    if type(data) ~= "table" or data.worldX == nil or data.worldZ == nil then
+        return nil
+    end
+    local draft = self:GetDraft(repo)
+    local entry = draft.dialogues and draft.dialogues[index]
+    if not entry then
+        return nil
+    end
+    local point = self:CloneVampireAltPoint(data)
+    if not point then
+        return nil
+    end
+    entry.vampireAltPoint = point
+    if (not draft.mapId or draft.mapId == 0) and point.mapId > 0 then
+        draft.mapId = point.mapId
+    end
+    if (not draft.zoneId or draft.zoneId == 0) and point.zoneId > 0 then
+        draft.zoneId = point.zoneId
+    end
+    if (not draft.mapName or draft.mapName == "") and type(data.mapName) == "string" and data.mapName ~= "" then
+        draft.mapName = data.mapName
+    end
+    repo:NotifyListeners("DRAFT_UPDATED", draft)
+    return entry
+end
+
+function QuestDraftStore:ClearDraftDialogueVampireTrace(repo, index)
+    return self:UpdateDraftDialogue(repo, index, { clearVampireAltPoint = true })
 end
 
 function QuestDraftStore:RemoveDraftDialogue(repo, index)
