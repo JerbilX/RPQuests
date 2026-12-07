@@ -1,8 +1,8 @@
 # RPQuest
 
 [![Build](https://github.com/JerbilX/RPQuests/actions/workflows/ci.yml/badge.svg)](https://github.com/JerbilX/RPQuests/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.14.2-blue)
-![ESO API](https://img.shields.io/badge/ESO%20API-101051-orange)
+![Version](https://img.shields.io/badge/version-1.14.3-blue)
+![ESO API](https://img.shields.io/badge/ESO%20API-101051%20%7C%20101052-orange)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![Languages](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20ES%20%7C%20FR%20%7C%20JP%20%7C%20RU%20%7C%20ZH-informational)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
@@ -10,7 +10,7 @@
 
 **English** | [Espa√±ol](README.es.md)
 
-A native, **zero-dependency** add-on for **The Elder Scrolls Online** (`APIVersion: 101051`) that lets you create, play, complete, and share **custom Roleplay quests** directly inside ESO's native UI.
+A native, **zero-dependency** add-on for **The Elder Scrolls Online** (`APIVersion: 101051 101052`) that lets you create, play, complete, and share **custom Roleplay quests** directly inside ESO's native UI.
 
 ---
 
@@ -90,7 +90,7 @@ The **RPQuests** tab inside the Quest Journal (`J`) uses an exclusive accordion‚
 
 ## Requirements & Compatibility
 
-- **Game Version:** The Elder Scrolls Online (`APIVersion: 101051`)
+- **Game Version:** The Elder Scrolls Online (`APIVersion: 101051 101052`)
 - **External Libraries:** None (`Zero-Dependency`)
 - **SavedVariables:** `RPQuest_SavedVariables` (account-wide)
 - **Supported Languages:** English (`en`), German (`de`), Spanish (`es`), French (`fr`), Japanese (`jp`), Russian (`ru`), Simplified Chinese (`zh`)

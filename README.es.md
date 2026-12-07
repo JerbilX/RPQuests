@@ -1,8 +1,8 @@
 # RPQuest
 
 [![Build](https://github.com/JerbilX/RPQuests/actions/workflows/ci.yml/badge.svg)](https://github.com/JerbilX/RPQuests/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.14.2-blue)
-![ESO API](https://img.shields.io/badge/ESO%20API-101051-orange)
+![Version](https://img.shields.io/badge/version-1.14.3-blue)
+![ESO API](https://img.shields.io/badge/ESO%20API-101051%20%7C%20101052-orange)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![Languages](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20ES%20%7C%20FR%20%7C%20JP%20%7C%20RU%20%7C%20ZH-informational)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
@@ -10,7 +10,7 @@
 
 [English](README.md) | **Español**
 
-Addon nativo y **sin dependencias externas** (`Zero-Dependency`) para **The Elder Scrolls Online** (`APIVersion: 101051`) que permite crear, jugar, completar y compartir **misiones personalizadas de rol (Roleplay / Custom Quests)** directamente dentro de la interfaz oficial del juego.
+Addon nativo y **sin dependencias externas** (`Zero-Dependency`) para **The Elder Scrolls Online** (`APIVersion: 101051 101052`) que permite crear, jugar, completar y compartir **misiones personalizadas de rol (Roleplay / Custom Quests)** directamente dentro de la interfaz oficial del juego.
 
 ---
 
@@ -90,7 +90,7 @@ La pestaña **RPQuests** dentro del Diario de Misiones (`J`) usa un acordeón ex
 
 ## Requisitos y Compatibilidad
 
-- **Versión del Juego:** The Elder Scrolls Online (`APIVersion: 101051`)
+- **Versión del Juego:** The Elder Scrolls Online (`APIVersion: 101051 101052`)
 - **Librerías Externas:** Ninguna (`Zero-Dependency`)
 - **SavedVariables:** `RPQuest_SavedVariables` (por cuenta / account-wide)
 - **Idiomas Soportados:** Inglés (`en`), Alemán (`de`), Español (`es`), Francés (`fr`), Japonés (`jp`), Ruso (`ru`), Chino Simplificado (`zh`)
