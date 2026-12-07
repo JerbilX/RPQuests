@@ -12,7 +12,7 @@ local Addon = RPQuest
 Addon.JournalEditorPane = {}
 local EditorPane = Addon.JournalEditorPane
 
-local EDITOR_SCROLL_HEIGHT = 382
+local EDITOR_SCROLL_HEIGHT = 378
 
 local function BuildTabBar(tab, pane, panelName)
     local tabBar = WINDOW_MANAGER:CreateControl(panelName .. "_EditorTabBar", pane, CT_CONTROL)
@@ -56,14 +56,15 @@ local function BuildTabBar(tab, pane, panelName)
     end
 
     local activeTabLabel = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabLabel", pane, CT_LABEL)
-    activeTabLabel:SetDimensions(510, 22)
+    activeTabLabel:SetDimensions(510, 26)
     activeTabLabel:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 92)
-    if activeTabLabel.SetFont then activeTabLabel:SetFont("ZoFontGameBold") end
+    if activeTabLabel.SetFont then activeTabLabel:SetFont("ZoFontWinH3") end
+    if activeTabLabel.SetColor then activeTabLabel:SetColor(0.95, 0.88, 0.65, 1) end
     tab.editorActiveTabLabel = activeTabLabel
 
     local activeTabDivider = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabDivider", pane, CT_TEXTURE)
     activeTabDivider:SetDimensions(512, 4)
-    activeTabDivider:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 116)
+    activeTabDivider:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 120)
     activeTabDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
     tab.editorActiveTabDivider = activeTabDivider
 end
@@ -97,7 +98,7 @@ function EditorPane.Build(tab, parent)
     local scrollContainer = WINDOW_MANAGER.CreateControlFromVirtual
         and WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_EditorScroll", pane, "ZO_ScrollContainer")
     if scrollContainer then
-        scrollContainer:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 124)
+        scrollContainer:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 128)
         scrollContainer:SetDimensions(550, EDITOR_SCROLL_HEIGHT)
         local scrollChild = scrollContainer.GetNamedChild and scrollContainer:GetNamedChild("ScrollChild")
         if scrollChild then
@@ -237,7 +238,7 @@ function EditorPane.LayoutSections(tab)
 
     if tab.editorActiveTabLabel and activeSec then
         local badge = EditorPane.GetSectionBadge(draft, activeKey)
-        tab.editorActiveTabLabel:SetText(string.format("|cFFFFFF%s|r%s", Addon.Locale:Get(activeSec.localeKey), badge))
+        tab.editorActiveTabLabel:SetText(Addon.Locale:Get(activeSec.localeKey) .. badge)
     end
 
     if tab.editorScrollChild and activeSec then
