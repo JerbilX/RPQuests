@@ -185,10 +185,75 @@ if [[ -z "$CURRENT_VERSION" || ! "$CURRENT_VERSION" =~ $SEMVER_REGEX ]]; then
 fi
 
 BASE_CORE="${CURRENT_VERSION%%-*}"
-IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_CORE"
 CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
 
+resolve_stable_tag() {
+  local tag=""
+  tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' origin/main 2>/dev/null || true)"
+  if [[ -z "$tag" ]]; then
+    tag="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)"
+  fi
+  printf '%s' "$tag"
+}
+
+detect_bump_from_range() {
+  local range="$1"
+  local commit_count
+  local commit_subjects
+  local commit_bodies
+
+  commit_count="$(git rev-list --count --no-merges "$range")"
+  if [[ "$commit_count" -eq 0 ]]; then
+    commit_subjects="$(git log "$range" --pretty=format:"%s")"
+    commit_bodies="$(git log "$range" --pretty=format:"%b")"
+  else
+    commit_subjects="$(git log "$range" --no-merges --pretty=format:"%s")"
+    commit_bodies="$(git log "$range" --no-merges --pretty=format:"%b")"
+  fi
+
+  if [[ -z "$commit_subjects" ]]; then
+    BUMP_TYPE="patch"
+    BUMP_REASON="no commits in $range (default patch)"
+  elif printf '%s\n' "$commit_subjects" | grep -qE '^[a-zA-Z0-9_-]+(\([^)]+\))?!:' \
+    || printf '%s\n%s\n' "$commit_subjects" "$commit_bodies" | grep -qE 'BREAKING[ -]CHANGE:'; then
+    BUMP_TYPE="major"
+    BUMP_REASON="Conventional Commits (breaking change detected in $range)"
+  elif printf '%s\n' "$commit_subjects" | grep -qE '^feat(\([^)]+\))?:'; then
+    BUMP_TYPE="minor"
+    BUMP_REASON="Conventional Commits (feat detected in $range)"
+  else
+    BUMP_TYPE="patch"
+    BUMP_REASON="Conventional Commits (no feat/breaking in $range)"
+  fi
+}
+
+compute_next_core() {
+  local core="$1"
+  local bump="$2"
+  local maj min pat
+  IFS='.' read -r maj min pat <<< "$core"
+  case "$bump" in
+    major) printf '%s.0.0' "$((maj + 1))" ;;
+    minor) printf '%s.%s.0' "$maj" "$((min + 1))" ;;
+    patch) printf '%s.%s.%s' "$maj" "$min" "$((pat + 1))" ;;
+  esac
+}
+
+STABLE_TAG="$(resolve_stable_tag)"
+
 if [[ "$RELEASE_MODE" -eq 1 ]]; then
+  if [[ -n "$STABLE_TAG" ]]; then
+    STABLE_CORE="${STABLE_TAG#v}"
+    COMMITS_SINCE_TAG="$(git rev-list --count "${STABLE_TAG}..HEAD" 2>/dev/null || echo 0)"
+    if [[ "$COMMITS_SINCE_TAG" -gt 0 ]]; then
+      detect_bump_from_range "${STABLE_TAG}..HEAD"
+      EXPECTED_CORE="$(compute_next_core "$STABLE_CORE" "$BUMP_TYPE")"
+      if [[ "$BASE_CORE" != "$EXPECTED_CORE" ]]; then
+        echo "Error: RPQuest.txt version '$CURRENT_VERSION' resolves to '$BASE_CORE', which does not match expected '$EXPECTED_CORE' from ${STABLE_TAG}..HEAD ($BUMP_REASON). Pass --version $EXPECTED_CORE to override." >&2
+        exit 1
+      fi
+    fi
+  fi
   TARGET_VERSION="$BASE_CORE"
   BUMP_REASON="release cleanup (stripped prerelease suffix from $CURRENT_VERSION)"
 elif [[ -n "$EXPLICIT_VERSION" ]]; then
@@ -198,43 +263,21 @@ else
   if [[ -n "$OVERRIDE_BUMP" ]]; then
     BUMP_TYPE="$OVERRIDE_BUMP"
     BUMP_REASON="manual override ($OVERRIDE_BUMP)"
+    NEXT_CORE="$(compute_next_core "$BASE_CORE" "$BUMP_TYPE")"
+  elif [[ -n "$STABLE_TAG" ]]; then
+    STABLE_CORE="${STABLE_TAG#v}"
+    COMMITS_SINCE_TAG="$(git rev-list --count "${STABLE_TAG}..HEAD" 2>/dev/null || echo 0)"
+    if [[ "$COMMITS_SINCE_TAG" -eq 0 ]]; then
+      NEXT_CORE="$STABLE_CORE"
+      BUMP_REASON="no commits since $STABLE_TAG"
+    else
+      detect_bump_from_range "${STABLE_TAG}..HEAD"
+      NEXT_CORE="$(compute_next_core "$STABLE_CORE" "$BUMP_TYPE")"
+    fi
   else
-    COMMIT_COUNT="$(git rev-list --count --no-merges "$LOG_RANGE")"
-    if [[ "$COMMIT_COUNT" -eq 0 ]]; then
-      COMMIT_SUBJECTS="$(git log "$LOG_RANGE" --pretty=format:"%s")"
-      COMMIT_BODIES="$(git log "$LOG_RANGE" --pretty=format:"%b")"
-    else
-      COMMIT_SUBJECTS="$(git log "$LOG_RANGE" --no-merges --pretty=format:"%s")"
-      COMMIT_BODIES="$(git log "$LOG_RANGE" --no-merges --pretty=format:"%b")"
-    fi
-
-    if [[ -z "$COMMIT_SUBJECTS" ]]; then
-      BUMP_TYPE="patch"
-      BUMP_REASON="no commits in $LOG_RANGE (default patch)"
-    elif printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '^[a-zA-Z0-9_-]+(\([^)]+\))?!:' \
-      || printf '%s\n%s\n' "$COMMIT_SUBJECTS" "$COMMIT_BODIES" | grep -qE 'BREAKING[ -]CHANGE:'; then
-      BUMP_TYPE="major"
-      BUMP_REASON="Conventional Commits (breaking change detected in $LOG_RANGE)"
-    elif printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '^feat(\([^)]+\))?:'; then
-      BUMP_TYPE="minor"
-      BUMP_REASON="Conventional Commits (feat detected in $LOG_RANGE)"
-    else
-      BUMP_TYPE="patch"
-      BUMP_REASON="Conventional Commits (no feat/breaking in $LOG_RANGE)"
-    fi
+    detect_bump_from_range "$LOG_RANGE"
+    NEXT_CORE="$(compute_next_core "$BASE_CORE" "$BUMP_TYPE")"
   fi
-
-  case "$BUMP_TYPE" in
-    major)
-      NEXT_CORE="$((MAJOR + 1)).0.0"
-      ;;
-    minor)
-      NEXT_CORE="${MAJOR}.$((MINOR + 1)).0"
-      ;;
-    patch)
-      NEXT_CORE="${MAJOR}.${MINOR}.$((PATCH + 1))"
-      ;;
-  esac
 
   if [[ "$DEV_MODE" -eq 1 || "$CURRENT_BRANCH" != "main" ]]; then
     TARGET_VERSION="${NEXT_CORE}-dev"
