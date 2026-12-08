@@ -82,7 +82,7 @@ function EditorSections.BuildBaseFields(tab, formParent, panelName)
     tab.lblInputDesc = lblDesc
 
     local descBg, descEdit = CreateEditBox(
-        panelName .. "_DescEdit", formParent, 510, 72, limits.DESCRIPTION, true,
+        panelName .. "_DescEdit", formParent, 510, 148, limits.DESCRIPTION, true,
         function(val) Addon.QuestRepository:UpdateDraftFields({ description = val }, true) end
     )
     descBg:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 86)
@@ -90,7 +90,7 @@ function EditorSections.BuildBaseFields(tab, formParent, panelName)
     tab.descEdit = descEdit
 
     local lblRecipient = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputRecipient", formParent, CT_LABEL)
-    lblRecipient:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 166)
+    lblRecipient:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 242)
     if lblRecipient.SetFont then lblRecipient:SetFont("ZoFontGameBold") end
     lblRecipient:SetText(Addon.Locale:Get("LABEL_INPUT_RECIPIENT"))
     tab.lblInputRecipient = lblRecipient
@@ -104,12 +104,12 @@ function EditorSections.BuildBaseFields(tab, formParent, panelName)
             end
         end
     )
-    recipientBg:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 188)
+    recipientBg:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 264)
     tab.recipientBg = recipientBg
     tab.recipientEdit = recipientEdit
 
     local lblRecipientChar = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputRecipientChar", formParent, CT_LABEL)
-    lblRecipientChar:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 166)
+    lblRecipientChar:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 242)
     if lblRecipientChar.SetFont then lblRecipientChar:SetFont("ZoFontGameBold") end
     lblRecipientChar:SetText(Addon.Locale:Get("LABEL_INPUT_RECIPIENT_CHAR"))
     tab.lblInputRecipientChar = lblRecipientChar
@@ -123,19 +123,19 @@ function EditorSections.BuildBaseFields(tab, formParent, panelName)
             end
         end
     )
-    recipientCharBg:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 188)
+    recipientCharBg:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 264)
     tab.recipientCharBg = recipientCharBg
     tab.recipientCharEdit = recipientCharEdit
 
     local lblSenderChar = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputSenderChar", formParent, CT_LABEL)
-    lblSenderChar:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 228)
+    lblSenderChar:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 304)
     if lblSenderChar.SetFont then lblSenderChar:SetFont("ZoFontGameBold") end
     lblSenderChar:SetText(Addon.Locale:Get("LABEL_INPUT_SENDER_CHAR"))
     tab.lblInputSenderChar = lblSenderChar
 
     local senderCharDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_SenderCharDropdown", formParent, "ZO_ComboBox")
     senderCharDropdown:SetDimensions(250, 28)
-    senderCharDropdown:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 250)
+    senderCharDropdown:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 326)
     tab.senderCharDropdown = senderCharDropdown
 
     local senderCharCombo = ZO_ComboBox_ObjectFromContainer(senderCharDropdown)
@@ -145,14 +145,14 @@ function EditorSections.BuildBaseFields(tab, formParent, panelName)
     end
 
     local lblQuestIcon = WINDOW_MANAGER:CreateControl(panelName .. "_LblQuestIcon", formParent, CT_LABEL)
-    lblQuestIcon:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 228)
+    lblQuestIcon:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 304)
     if lblQuestIcon.SetFont then lblQuestIcon:SetFont("ZoFontGameBold") end
     lblQuestIcon:SetText(Addon.Locale:Get("LABEL_QUEST_ICON"))
     tab.lblQuestIcon = lblQuestIcon
 
     local iconDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_QuestIconDropdown", formParent, "ZO_ComboBox")
     iconDropdown:SetDimensions(250, 28)
-    iconDropdown:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 250)
+    iconDropdown:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 326)
     tab.questIconDropdown = iconDropdown
 
     local iconCombo = ZO_ComboBox_ObjectFromContainer(iconDropdown)
