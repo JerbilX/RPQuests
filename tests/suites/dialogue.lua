@@ -835,6 +835,18 @@ return function(T)
         AssertEqual(#mockState.csaMessages, 1, "Feed variant emits 1 large CSA")
         AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_FEED"), "Feed subtitle emitted")
 
+        -- 2b. Empty interactTargetName falls back to reticleover unit name
+        mockState.now = 2015
+        mockState.reticleName = "Vulnerable Citizen"
+        mockState.reticleAttackable = true
+        mockState.reticleCaption = ""
+        mockState.reticleReaction = UNIT_REACTION_NEUTRAL
+        mockState.csaMessages = {}
+        RPQuest.DialogueInjector:ClearSeenDialoguesForQuest(910)
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE, "")
+        AssertEqual(#mockState.csaMessages, 1, "Empty interactTargetName falls back to reticleover")
+        AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_FEED"), "Empty interactTargetName still emits Feed subtitle")
+
         -- 3. Fallback when invulnerable without occupation (neither Mesmerize nor Feed applies)
         mockState.now = 2020
         mockState.reticleName = "Invulnerable Noble"

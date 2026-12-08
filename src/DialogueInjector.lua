@@ -280,12 +280,15 @@ function DialogueInjector:OnClientInteractResult(result, interactTargetName)
         and result ~= CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE then
         return false
     end
-    if type(interactTargetName) ~= "string" or interactTargetName == "" then
+    local targetName = (type(interactTargetName) == "string" and interactTargetName ~= "")
+        and interactTargetName
+        or (DoesUnitExist("reticleover") and GetUnitName("reticleover") or "")
+    if targetName == "" then
         return false
     end
 
     local zoneId = GetCurrentPlayerZoneId()
-    local match = Addon.QuestRepository:FindDialogueForActiveQuest(interactTargetName, zoneId)
+    local match = Addon.QuestRepository:FindDialogueForActiveQuest(targetName, zoneId)
     if not match or match.executed == true then
         return false
     end
@@ -301,7 +304,7 @@ function DialogueInjector:OnClientInteractResult(result, interactTargetName)
         vampireWarningCooldowns[cooldownKey] = now
     end
 
-    local canMesmerize, canFeed = ClassifyRefusedReticleNpc(interactTargetName)
+    local canMesmerize, canFeed = ClassifyRefusedReticleNpc(targetName)
     local hasVampireAlt = (match.vampireAltEnabled == true)
 
     if canMesmerize then
