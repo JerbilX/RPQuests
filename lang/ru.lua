@@ -382,7 +382,6 @@ RPQuest.Locales["ru"] = {
     ERR_COOP_GROUP_TOO_LARGE = "Кооп-обмен доступен только для стандартных групп до 4 игроков.",
     ERR_COOP_TOO_MANY_PARTNERS = "Кооп-обмен ограничен максимум 3 @аккаунтами напарников.",
     ERR_COOP_NO_PARTNERS_ONLINE = "В группе нет доступных игроков в сети.",
-    ERR_COOP_PARTNER_OUT_OF_RANGE = "Все участники группы должны находиться в одной зоне и ближе 60м (%s).",
     BTN_READ_PARCHMENT = "Читать свиток",
     OPT_PARCHMENT_ENABLED = "Показывать задание в виде свитка (LORE_READER)",
     LABEL_PARCHMENT_MEDIUM = "Стиль свитка",

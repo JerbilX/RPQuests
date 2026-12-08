@@ -382,7 +382,6 @@ RPQuest.Locales["jp"] = {
     ERR_COOP_GROUP_TOO_LARGE = "協力共有は最大4人の通常グループに制限されています。",
     ERR_COOP_TOO_MANY_PARTNERS = "協力共有は最大3件のパートナー@アカウントまでに制限されています。",
     ERR_COOP_NO_PARTNERS_ONLINE = "共有可能なオンラインのグループメンバーがいません。",
-    ERR_COOP_PARTNER_OUT_OF_RANGE = "共有するには全員が同じゾーンの60m以内にいる必要があります (%s)。",
     BTN_READ_PARCHMENT = "羊皮紙を読む",
     OPT_PARCHMENT_ENABLED = "羊皮紙リーダーでクエストを表示 (LORE_READER)",
     LABEL_PARCHMENT_MEDIUM = "羊皮紙のスタイル",

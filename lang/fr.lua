@@ -382,7 +382,6 @@ RPQuest.Locales["fr"] = {
     ERR_COOP_GROUP_TOO_LARGE = "Le partage coop est limité aux groupes standards de 4 joueurs maximum.",
     ERR_COOP_TOO_MANY_PARTNERS = "Le partage coop est limité à 3 @comptes partenaires maximum.",
     ERR_COOP_NO_PARTNERS_ONLINE = "Aucun membre du groupe en ligne disponible pour le partage.",
-    ERR_COOP_PARTNER_OUT_OF_RANGE = "Tous les membres du groupe doivent être dans la même zone et à moins de 60m (%s).",
     BTN_READ_PARCHMENT = "Lire le parchemin",
     OPT_PARCHMENT_ENABLED = "Afficher la quête en parchemin (LORE_READER)",
     LABEL_PARCHMENT_MEDIUM = "Style de parchemin",

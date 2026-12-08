@@ -382,7 +382,6 @@ RPQuest.Locales["zh"] = {
     ERR_COOP_GROUP_TOO_LARGE = "合作共享仅限最多 4 名玩家的标准小队。",
     ERR_COOP_TOO_MANY_PARTNERS = "合作共享最多只能指定 3 个队友 @账号。",
     ERR_COOP_NO_PARTNERS_ONLINE = "小队中没有在线成员可供共享。",
-    ERR_COOP_PARTNER_OUT_OF_RANGE = "所有小队成员必须位于同一区域且在 60米以内才能共享 (%s)。",
     BTN_READ_PARCHMENT = "阅读羊皮纸",
     OPT_PARCHMENT_ENABLED = "使用羊皮纸阅读器显示任务 (LORE_READER)",
     LABEL_PARCHMENT_MEDIUM = "羊皮纸样式",

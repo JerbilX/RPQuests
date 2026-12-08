@@ -382,7 +382,6 @@ RPQuest.Locales["es"] = {
     ERR_COOP_GROUP_TOO_LARGE = "La compartición cooperativa está limitada a grupos estándar de hasta 4 jugadores.",
     ERR_COOP_TOO_MANY_PARTNERS = "La compartición cooperativa está limitada a un máximo de 3 @cuentas compañeras.",
     ERR_COOP_NO_PARTNERS_ONLINE = "No hay miembros del grupo conectados para compartir.",
-    ERR_COOP_PARTNER_OUT_OF_RANGE = "Todos los miembros del grupo deben estar en la misma zona y a menos de 60m para compartir (%s).",
     BTN_READ_PARCHMENT = "Leer pergamino",
     OPT_PARCHMENT_ENABLED = "Mostrar misión en formato pergamino (LORE_READER)",
     LABEL_PARCHMENT_MEDIUM = "Estilo de pergamino",

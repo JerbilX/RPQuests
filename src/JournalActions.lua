@@ -339,15 +339,9 @@ function JournalActions:ShareSelectedQuestWithGroup(tab)
     local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
     if not q then return false end
 
-    local ok, errKey, extra = Addon.MailTransport:SendCoopQuestToGroup(q)
+    local ok, errKey = Addon.MailTransport:SendCoopQuestToGroup(q)
     if not ok then
-        local errMsg
-        if errKey == "ERR_COOP_PARTNER_OUT_OF_RANGE" then
-            errMsg = Addon.Locale:Get(errKey, (type(extra) == "string" and extra ~= "") and extra or "?")
-        else
-            errMsg = Addon.Locale:Get(errKey or "ERR_INVALID_CODE")
-        end
-        Addon.Announcements:ShowAlert(errMsg, true)
+        Addon.Announcements:ShowAlert(Addon.Locale:Get(errKey or "ERR_INVALID_CODE"), true)
         return false
     end
     return true

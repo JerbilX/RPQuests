@@ -382,7 +382,6 @@ RPQuest.Locales["en"] = {
     ERR_COOP_GROUP_TOO_LARGE = "Co-op sharing is limited to standard groups of up to 4 players.",
     ERR_COOP_TOO_MANY_PARTNERS = "Co-op sharing is limited to at most 3 partner @accounts.",
     ERR_COOP_NO_PARTNERS_ONLINE = "No online group members available to share with.",
-    ERR_COOP_PARTNER_OUT_OF_RANGE = "All group members must be in the same zone and within 60m to share (%s).",
     BTN_READ_PARCHMENT = "Read Parchment",
     OPT_PARCHMENT_ENABLED = "Show quest in parchment reader (LORE_READER)",
     LABEL_PARCHMENT_MEDIUM = "Parchment Style",

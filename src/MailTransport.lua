@@ -712,9 +712,9 @@ function MailTransport:SendCoopQuestToGroup(quest)
         return false, valErr
     end
 
-    local partners, grpErr, grpExtra = self:CollectCoopGroupPartners()
+    local partners, grpErr = self:CollectCoopGroupPartners()
     if not partners then
-        return false, grpErr, grpExtra
+        return false, grpErr
     end
 
     return EnqueueCoopQuestToPartners(self, quest, partners)

@@ -382,7 +382,6 @@ RPQuest.Locales["de"] = {
     ERR_COOP_GROUP_TOO_LARGE = "Koop-Teilen ist auf Standardgruppen mit bis zu 4 Spielern begrenzt.",
     ERR_COOP_TOO_MANY_PARTNERS = "Koop-Teilen ist auf maximal 3 Partner-@Konten begrenzt.",
     ERR_COOP_NO_PARTNERS_ONLINE = "Keine Online-Gruppenmitglieder zum Teilen verfügbar.",
-    ERR_COOP_PARTNER_OUT_OF_RANGE = "Alle Gruppenmitglieder müssen in derselben Zone und innerhalb von 60m sein (%s).",
     BTN_READ_PARCHMENT = "Pergament lesen",
     OPT_PARCHMENT_ENABLED = "Quest im Pergamentleser anzeigen (LORE_READER)",
     LABEL_PARCHMENT_MEDIUM = "Pergamentstil",
