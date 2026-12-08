@@ -235,15 +235,15 @@ return function(h)
         AssertEqual(#sv.quests, 3, "Resetting Pill I does not duplicate Pill II")
     end)
 
-    RunTest("Showcase: all 7 locales use Addon Showcase branding in step titles", function()
+    RunTest("Showcase: all 7 locales use RPQuest Showcase branding in step titles", function()
         local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
         for _, lang in ipairs(allLangs) do
             Addon.Locale:Initialize(lang)
             for step = 1, 3 do
                 local title = Addon.Locale:Get("TUTORIAL_" .. step .. "_TITLE")
                 AssertTrue(
-                    type(title) == "string" and string.find(title, "Addon Showcase", 1, true) ~= nil,
-                    "Expected 'Addon Showcase' in TUTORIAL_" .. step .. "_TITLE for " .. lang .. ", got: " .. tostring(title)
+                    type(title) == "string" and string.find(title, "RPQuest Showcase", 1, true) ~= nil,
+                    "Expected 'RPQuest Showcase' in TUTORIAL_" .. step .. "_TITLE for " .. lang .. ", got: " .. tostring(title)
                 )
             end
         end
