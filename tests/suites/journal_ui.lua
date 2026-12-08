@@ -3419,7 +3419,7 @@ return function(T)
         local roles = RPQuest.Constants.QUEST_ROLE
         local statuses = RPQuest.Constants.QUEST_STATUS
         repo:Initialize({
-            nextId = 3,
+            nextId = 4,
             quests = {
                 {
                     id = 1,
@@ -3443,6 +3443,17 @@ return function(T)
                     parchmentMedium = "scroll",
                     targets = { { name = "Guard", requiredCount = 1, currentCount = 0 } },
                 },
+                {
+                    id = 3,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Prepared Scroll",
+                    description = "Prepared parchment preview.",
+                    role = roles.PREPARED,
+                    status = statuses.ACTIVE,
+                    parchmentEnabled = true,
+                    parchmentMedium = "scroll",
+                    targets = { { name = "Scout", requiredCount = 1, currentCount = 0 } },
+                },
             },
         })
 
@@ -3462,8 +3473,16 @@ return function(T)
         tab:SelectQuest(2)
         AssertEqual(tab.btnReadParchment:IsHidden(), true, "btnReadParchment hidden when parchmentEnabled=false")
 
+        tab:SelectQuest(3)
+        AssertEqual(tab.btnReadParchment:IsHidden(), false, "btnReadParchment visible on PREPARING quest when parchmentEnabled=true")
+
         tab:SelectQuest(1)
-        AssertEqual(tab.btnReadParchment:IsHidden(), false, "btnReadParchment visible when parchmentEnabled=true")
+        AssertEqual(tab.btnReadParchment:IsHidden(), true, "btnReadParchment hidden on PENDING/OFFERED quest even when parchmentEnabled=true")
+
+        repo:AcceptOfferedQuest(1)
+        mockState.loreReaderCalls = {}
+        tab:SelectQuest(1)
+        AssertEqual(tab.btnReadParchment:IsHidden(), false, "btnReadParchment visible after accepting quest when parchmentEnabled=true")
         tab.btnReadParchment:GetHandler("OnClicked")()
         AssertEqual(#mockState.loreReaderCalls, 1, "Manual click opens LORE_READER")
         AssertEqual(mockState.loreReaderCalls[1].title, "Sealed Contract", "LORE_READER receives quest title")
