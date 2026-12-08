@@ -23,6 +23,27 @@ return function(h)
         AssertEqual(#(q1.targets or {}), 0, "Pill I must have 0 targets")
         AssertEqual(#(q1.discoveries or {}), 0, "Pill I must have 0 discoveries")
         AssertEqual(#(q1.dialogues or {}), 2, "Pill I must have 2 NPC dialogues")
+        AssertEqual(q1.recommendHideMapAreas, true, "Pill I recommends hiding map areas")
+        AssertEqual(q1.parchmentEnabled, true, "Pill I enables quest parchment")
+        AssertEqual(q1.parchmentMedium, "animal_skin", "Pill I uses animal_skin parchment medium")
+
+        local d1 = q1.dialogues[1]
+        AssertEqual(d1.npcName, "Rodolphe", "Pill I dialogue 1 NPC is Rodolphe")
+        AssertEqual(d1.zoneId, 3, "Pill I dialogue 1 zoneId is 3")
+        AssertEqual(d1.announcementMessage, "Got information from Rodolphe", "Pill I dialogue 1 announcement")
+        AssertEqual(d1.vampireAltEnabled, true, "Pill I dialogue 1 enables vampire alternative")
+        AssertTrue(type(d1.vampireAltText) == "string" and d1.vampireAltText ~= "", "Pill I dialogue 1 vampireAltText set")
+
+        local d2 = q1.dialogues[2]
+        AssertEqual(d2.npcName, "Fabio Previa", "Pill I dialogue 2 NPC is Fabio Previa")
+        AssertEqual(d2.zoneId, 3, "Pill I dialogue 2 zoneId is 3")
+        AssertEqual(d2.poiIndex, 68, "Pill I dialogue 2 poiIndex is 68")
+        AssertEqual(d2.masterPoiCompleted, true, "Pill I dialogue 2 masterPoiCompleted is true")
+        AssertEqual(d2.announcementMessage, "Information gathered", "Pill I dialogue 2 announcement")
+        AssertEqual(d2.parchmentEnabled, true, "Pill I dialogue 2 enables note parchment")
+        AssertEqual(d2.parchmentMedium, "note", "Pill I dialogue 2 uses note medium")
+        AssertEqual(d2.parchmentTitle, "A Rat Problem!", "Pill I dialogue 2 parchment title")
+        AssertTrue(type(d2.parchmentBody) == "string" and string.find(d2.parchmentBody, "Near the outer wall", 1, true) ~= nil, "Pill I dialogue 2 parchment body set")
     end)
 
     RunTest("Tutorial: progressive seeding 1 -> 2 -> 3 on completion", function()
@@ -113,8 +134,10 @@ return function(h)
         local requiredKeys = {
             "TUTORIAL_SENDER_NAME", "TUTORIAL_MAP_DAGGERFALL",
             "TUTORIAL_1_TITLE", "TUTORIAL_1_DESC", "TUTORIAL_1_NPC_1_NAME", "TUTORIAL_1_NPC_1_CLUE",
-            "TUTORIAL_1_NPC_1_RESPONSE", "TUTORIAL_1_NPC_2_NAME", "TUTORIAL_1_NPC_2_CLUE",
-            "TUTORIAL_1_NPC_2_RESPONSE", "TUTORIAL_1_COMPLETION_MSG",
+            "TUTORIAL_1_NPC_1_RESPONSE", "TUTORIAL_1_NPC_1_ANNOUNCE", "TUTORIAL_1_NPC_1_VAMPIRE_ALT",
+            "TUTORIAL_1_NPC_2_NAME", "TUTORIAL_1_NPC_2_CLUE", "TUTORIAL_1_NPC_2_RESPONSE",
+            "TUTORIAL_1_NPC_2_ANNOUNCE", "TUTORIAL_1_NPC_2_PARCHMENT_TITLE", "TUTORIAL_1_NPC_2_PARCHMENT_BODY",
+            "TUTORIAL_1_COMPLETION_MSG",
             "TUTORIAL_2_TITLE", "TUTORIAL_2_DESC", "TUTORIAL_2_DISC_1_MSG",
             "TUTORIAL_2_DISC_2_MSG", "TUTORIAL_2_DISC_3_MSG", "TUTORIAL_2_COMPLETION_MSG",
             "TUTORIAL_3_TITLE", "TUTORIAL_3_DESC", "TUTORIAL_3_TARGET_1_NAME",
@@ -186,8 +209,10 @@ return function(h)
         local sv = ResetForTutorialTest("es")
         local q1 = sv.quests[1]
         Addon.QuestRepository:AcceptOfferedQuest(q1.id)
-        local match = Addon.QuestRepository:FindDialogueForActiveQuest("Lanobert^m", 3)
-        AssertTrue(match ~= nil, "Pill I dialogue matches Lanobert in zone 3")
+        local match1 = Addon.QuestRepository:FindDialogueForActiveQuest("Rodolphe^m", 3)
+        AssertTrue(match1 ~= nil, "Pill I dialogue matches Rodolphe in zone 3")
+        local match2 = Addon.QuestRepository:FindDialogueForActiveQuest("Fabio Previa^m", 3)
+        AssertTrue(match2 ~= nil, "Pill I dialogue matches Fabio Previa in zone 3")
 
         local q3 = Addon.TutorialQuest:BuildQuestRecordForStep(Addon.QuestRepository, 3, 500)
         AssertEqual(q3.targets[1].name, "Rata", "ES target 1 is Rata")
