@@ -1977,18 +1977,16 @@ return function(T)
         local blankQuest = repo:SaveDraft("Whitespace Only", "   \n  \r\n\t ")
         AssertEqual(blankQuest.description, "", "Whitespace-only description normalizes to empty string")
 
-        -- TutorialQuest refresh preserves canonical description formatting
-        local tut = RPQuest.TutorialQuest:BuildQuestRecordForStep(repo, 1, 900)
-        tut.description = "stale"
+        -- TutorialQuest canonical build preserves description formatting
         local prevLocaleDesc = RPQuest.Locale:Get("TUTORIAL_1_DESC")
         local activeLang = RPQuest.Locale:GetLanguage()
         local langTable = RPQuest.Locales and RPQuest.Locales[activeLang]
         if langTable then
             langTable.TUTORIAL_1_DESC = indentedDesc
-            local refreshed = RPQuest.TutorialQuest:RefreshExistingQuest(repo, tut)
+            local tut = RPQuest.TutorialQuest:BuildQuestRecordForStep(repo, 1, 900)
             langTable.TUTORIAL_1_DESC = prevLocaleDesc
-            AssertEqual(refreshed, true, "TutorialQuest:RefreshExistingQuest succeeds")
-            AssertEqual(tut.description, indentedDesc, "TutorialQuest refresh preserves description line breaks and indentation")
+            AssertTrue(tut ~= nil, "TutorialQuest:BuildQuestRecordForStep succeeds")
+            AssertEqual(tut.description, indentedDesc, "TutorialQuest build preserves description line breaks and indentation")
         end
     end)
 

@@ -57,7 +57,9 @@ end
 
 function JournalQuestList:GetQuestSectionKey(quest)
     if not quest then return nil end
-    if Addon.QuestRepository:IsPreparedQuest(quest) then
+    if quest.isTutorial == true then
+        return "showcase"
+    elseif Addon.QuestRepository:IsPreparedQuest(quest) then
         local lifecycle = Addon.QuestRepository:GetQuestLifecycle(quest)
         return (lifecycle == Addon.Constants.QUEST_LIFECYCLE.DRAFT) and "preparing" or "sent"
     elseif Addon.QuestRepository:IsOfferedQuest(quest) then
@@ -71,6 +73,7 @@ end
 function JournalQuestList:PartitionQuestsBySection(allQuests)
     local lifecycles = Addon.Constants.QUEST_LIFECYCLE
     local buckets = {
+        showcase = {},
         pending = {},
         missions = {},
         completed = {},
@@ -78,7 +81,9 @@ function JournalQuestList:PartitionQuestsBySection(allQuests)
         sent = {},
     }
     for _, q in ipairs(allQuests) do
-        if Addon.QuestRepository:IsPreparedQuest(q) then
+        if q.isTutorial == true then
+            table.insert(buckets.showcase, q)
+        elseif Addon.QuestRepository:IsPreparedQuest(q) then
             local lifecycle = Addon.QuestRepository:GetQuestLifecycle(q)
             if lifecycle == lifecycles.DRAFT then
                 table.insert(buckets.preparing, q)
@@ -128,7 +133,7 @@ function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQu
 
     if not targetKey then
         for _, key in ipairs(QUEST_SECTIONS) do
-            if #buckets[key] > 0 then
+            if key ~= "showcase" and #buckets[key] > 0 then
                 targetKey = key
                 break
             end
@@ -136,7 +141,7 @@ function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQu
     end
 
     if not targetKey then
-        targetKey = "missions"
+        targetKey = "showcase"
     end
 
     self:ExpandOnlySection(tab, targetKey)
@@ -144,7 +149,7 @@ end
 
 function JournalQuestList:RestoreUiState(tab)
     local uiState = Addon.QuestRepository and Addon.QuestRepository.GetJournalUiState and Addon.QuestRepository:GetJournalUiState() or {}
-    local targetSection = self:IsValidSectionKey(uiState.lastSectionKey) and uiState.lastSectionKey or "missions"
+    local targetSection = self:IsValidSectionKey(uiState.lastSectionKey) and uiState.lastSectionKey or nil
     tab.collapsedSections = {}
     for _, key in ipairs(QUEST_SECTIONS) do
         tab.collapsedSections[key] = (key ~= targetSection)
@@ -178,27 +183,6 @@ local function EnsureShareWorldProfileDialog()
                         if not ok and errKey and Addon.Announcements and Addon.Announcements.ShowAlert then
                             Addon.Announcements:ShowAlert(Addon.Locale:Get(errKey), true)
                         end
-                    end
-                end,
-            },
-            { text = SI_DIALOG_CANCEL },
-        },
-    }
-end
-
-local function EnsureResetTutorialDialog()
-    if ESO_Dialogs["RPQUEST_RESET_TUTORIAL"] then
-        return
-    end
-    ESO_Dialogs["RPQUEST_RESET_TUTORIAL"] = {
-        title = { text = Addon.Locale:Get("DLG_RESET_TUTORIAL_TITLE") },
-        mainText = { text = Addon.Locale:Get("DLG_RESET_TUTORIAL_TEXT") },
-        buttons = {
-            {
-                text = Addon.Locale:Get("BTN_RESET_TUTORIAL"),
-                callback = function()
-                    if Addon.TutorialQuest and Addon.QuestRepository then
-                        Addon.TutorialQuest:ResetTutorial(Addon.QuestRepository)
                     end
                 end,
             },
@@ -271,7 +255,7 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     chkAutoOpen:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -10)
     local chkLabel = chkAutoOpen.GetNamedChild and chkAutoOpen:GetNamedChild("Label")
     if chkLabel and chkLabel.SetWidth then
-        chkLabel:SetWidth(175)
+        chkLabel:SetWidth(280)
     end
     ZO_CheckButton_SetCheckState(
         chkAutoOpen,
@@ -279,20 +263,7 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     )
     tab.chkAutoOpenJournalOnReceive = chkAutoOpen
 
-    tab.resetTutorialBtn = CreateStyledButton(
-        PANEL_NAME .. "_ResetTutorialBtn",
-        leftCol,
-        124,
-        28,
-        Addon.Locale:Get("BTN_RESET_TUTORIAL"),
-        function()
-            ZO_Dialogs_ShowDialog("RPQUEST_RESET_TUTORIAL")
-        end
-    )
-    tab.resetTutorialBtn:SetAnchor(BOTTOMRIGHT, leftCol, BOTTOMRIGHT, -8, -4)
-
     EnsureShareWorldProfileDialog()
-    EnsureResetTutorialDialog()
 end
 
 function JournalQuestList:ToggleSection(tab, sectionKey)

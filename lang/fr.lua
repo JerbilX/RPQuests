@@ -14,6 +14,7 @@ RPQuest.Locales["fr"] = {
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
+    SECTION_SHOWCASE_QUESTS = "SHOWCASE (%d)",
     SECTION_PENDING_QUESTS = "EN ATTENTE (%d)",
     SECTION_ACTIVE_QUESTS = "QUÊTES (%d)",
     SECTION_PREPARED_QUESTS = "EN PRÉPARATION (%d)",
@@ -342,9 +343,6 @@ RPQuest.Locales["fr"] = {
     TUTORIAL_3_TARGET_2_NAME = "Mouton",
     TUTORIAL_3_TARGET_2_MSG = "Cible facultative éliminée !",
     TUTORIAL_3_COMPLETION_MSG = "RPQuest Showcase terminé ! Vous êtes prêt à créer vos propres quêtes.",
-    BTN_RESET_TUTORIAL = "Réinitialiser tuto",
-    DLG_RESET_TUTORIAL_TITLE = "Réinitialiser RPQuest Showcase",
-    DLG_RESET_TUTORIAL_TEXT = "Cela supprimera toutes les quêtes intégrées RPQuest Showcase et recommencera à l'étape 1. Vos propres quêtes et copies ne seront pas affectées. Continuer ?",
     WORLD_PROFILE_STATUS_GREEN = "Profil du monde (%s) : Compatible (DLC & phasing OK).",
     WORLD_PROFILE_STATUS_RED_DLC = "Profil du monde (%s) : Accès au DLC/Chapitre manquant !",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "Profil du monde (%s) : Phasing/état de POI différent détecté.",

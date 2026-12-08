@@ -14,6 +14,7 @@ RPQuest.Locales["jp"] = {
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
+    SECTION_SHOWCASE_QUESTS = "SHOWCASE (%d)",
     SECTION_PENDING_QUESTS = "保留中 (%d)",
     SECTION_ACTIVE_QUESTS = "クエスト (%d)",
     SECTION_PREPARED_QUESTS = "準備中 (%d)",
@@ -342,9 +343,6 @@ RPQuest.Locales["jp"] = {
     TUTORIAL_3_TARGET_2_NAME = "Sheep",
     TUTORIAL_3_TARGET_2_MSG = "任意ターゲットを撃破しました！",
     TUTORIAL_3_COMPLETION_MSG = "RPQuest Showcase完了！自分のクエストを作成してメールで共有してみましょう。",
-    BTN_RESET_TUTORIAL = "チュートリアル初期化",
-    DLG_RESET_TUTORIAL_TITLE = "RPQuest Showcaseをリセット",
-    DLG_RESET_TUTORIAL_TEXT = "組み込みのRPQuest Showcaseクエストをすべて削除し、ステップ1からやり直します。自作やコピーしたクエストには影響しません。続行しますか？",
     WORLD_PROFILE_STATUS_GREEN = "ワールドプロファイル (%s): 互換性あり (DLC・フェージングOK)。",
     WORLD_PROFILE_STATUS_RED_DLC = "ワールドプロファイル (%s): 必要なDLC/チャプターへのアクセスがありません！",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "ワールドプロファイル (%s): マップのフェージング/POI状態が異なります。",

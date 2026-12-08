@@ -14,6 +14,7 @@ RPQuest.Locales["es"] = {
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
+    SECTION_SHOWCASE_QUESTS = "SHOWCASE (%d)",
     SECTION_PENDING_QUESTS = "PENDIENTES (%d)",
     SECTION_ACTIVE_QUESTS = "MISIONES (%d)",
     SECTION_PREPARED_QUESTS = "PREPARANDO (%d)",
@@ -342,9 +343,6 @@ RPQuest.Locales["es"] = {
     TUTORIAL_3_TARGET_2_NAME = "Oveja",
     TUTORIAL_3_TARGET_2_MSG = "¡Objetivo opcional eliminado!",
     TUTORIAL_3_COMPLETION_MSG = "¡RPQuest Showcase completado! Ya estás listo para crear tus propias misiones en Preparando y enviarlas por correo.",
-    BTN_RESET_TUTORIAL = "Reiniciar tutorial",
-    DLG_RESET_TUTORIAL_TITLE = "Reiniciar RPQuest Showcase",
-    DLG_RESET_TUTORIAL_TEXT = "Esto eliminará todas las misiones integradas de RPQuest Showcase y reiniciará desde el Paso 1. Tus propias misiones y las copiadas no se verán afectadas. ¿Continuar?",
     WORLD_PROFILE_STATUS_GREEN = "Perfil de Mundo (%s): Compatible (DLC y phasing OK).",
     WORLD_PROFILE_STATUS_RED_DLC = "Perfil de Mundo (%s): ¡Sin acceso al DLC/Capítulo requerido!",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "Perfil de Mundo (%s): Phasing/estado de POI distinto detectado.",

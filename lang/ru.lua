@@ -14,6 +14,7 @@ RPQuest.Locales["ru"] = {
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
+    SECTION_SHOWCASE_QUESTS = "SHOWCASE (%d)",
     SECTION_PENDING_QUESTS = "ОЖИДАЮЩИЕ (%d)",
     SECTION_ACTIVE_QUESTS = "ЗАДАНИЯ (%d)",
     SECTION_PREPARED_QUESTS = "ПОДГОТОВКА (%d)",
@@ -342,9 +343,6 @@ RPQuest.Locales["ru"] = {
     TUTORIAL_3_TARGET_2_NAME = "Овца",
     TUTORIAL_3_TARGET_2_MSG = "Дополнительная цель устранена!",
     TUTORIAL_3_COMPLETION_MSG = "RPQuest Showcase завершён! Теперь вы можете создавать собственные задания и отправлять их по почте.",
-    BTN_RESET_TUTORIAL = "Сбросить обучение",
-    DLG_RESET_TUTORIAL_TITLE = "Сбросить RPQuest Showcase",
-    DLG_RESET_TUTORIAL_TEXT = "Все встроенные задания RPQuest Showcase будут удалены, а обучение начнётся с шага 1. Ваши собственные и скопированные задания не пострадают. Продолжить?",
     WORLD_PROFILE_STATUS_GREEN = "Профиль мира (%s): Совместимо (DLC и фазирование ОК).",
     WORLD_PROFILE_STATUS_RED_DLC = "Профиль мира (%s): Нет доступа к требуемому DLC/главе!",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "Профиль мира (%s): Обнаружено отличие фазирования/статуса POI.",
