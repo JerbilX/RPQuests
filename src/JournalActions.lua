@@ -353,6 +353,38 @@ function JournalActions:ShareSelectedQuestWithGroup(tab)
     return true
 end
 
+function JournalActions:ShareQuestWithAccounts(_tab, questId, rawRecipients)
+    if not questId or not Addon.MailTransport then return false end
+    local q = Addon.QuestRepository:GetQuestById(questId)
+    if not q then return false end
+
+    local ok, errKey = Addon.MailTransport:SendCoopQuestToAccounts(q, rawRecipients)
+    if not ok then
+        Addon.Announcements:ShowAlert(Addon.Locale:Get(errKey or "ERR_INVALID_CODE"), true)
+        return false
+    end
+    return true
+end
+
+function JournalActions:ShareSelectedQuestWithAccounts(tab, rawRecipients)
+    return self:ShareQuestWithAccounts(tab, tab.selectedQuestId, rawRecipients)
+end
+
+function JournalActions:OpenShareCoopAccountsDialog(tab)
+    if not tab.selectedQuestId then return false end
+    local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
+    if not q then return false end
+    local canShare, errKey = Addon.QuestRepository:CanShareQuestCoop(q)
+    if not canShare then
+        if errKey then
+            Addon.Announcements:ShowAlert(Addon.Locale:Get(errKey), true)
+        end
+        return false
+    end
+    ZO_Dialogs_ShowDialog("RPQUEST_SHARE_COOP_ACCOUNTS", { questId = q.id })
+    return true
+end
+
 function JournalActions:ConfirmAbandonQuest(_tab, questId)
     local q = Addon.QuestRepository:GetQuestById(questId)
     if not q or (Addon.QuestRepository:IsOfferedQuest(q) and q.isTutorial ~= true) then return false end

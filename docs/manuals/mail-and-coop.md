@@ -23,7 +23,7 @@
 
 ---
 
-## Co-op Group Sharing
+## Co-op Sharing
 
-- Enable **Allow co-op group sharing** in the **Rules & Gameplay** tab so a player can click **Share with Group** to share an active quest with 2–4 party members.
-- Group members stay linked within a 60m proximity tether (with a 15-second grace warning if separated); leaving or disconnecting transitions the quest cleanly to individual continuation.
+- Enable **Allow co-op group sharing** in the **Rules & Gameplay** tab so the recipient can share an active quest via **Share with Group** (current party of 2–4 players, at any distance) or **Share with @Account** (up to 3 `@Account` names asynchronously, even before grouping up). Any player—including a Quest Master who holds `Preparing` or `Sent` quests—can receive, accept, and play a `[RPQuest:Coop]` copy.
+- **First-Encounter Tether & 15s Countdown:** Co-op links start in *waiting for encounter* mode (no distance penalty while mail arrives or teammates travel). Once teammates accept the quest and meet within `<= 60m` in the same zone/instance, the 60m tether activates, all participants run the quest locally with identical progress/discovery announcements, and moving `> 60m` displays a live 15-second on-screen countdown timer (leaving the group or disconnecting transitions cleanly to individual continuation).

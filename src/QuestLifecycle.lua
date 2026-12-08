@@ -401,6 +401,11 @@ function QuestLifecycle:SetActiveQuest(repo, questId)
         return false, "ERR_DISCOVERY_MISSING_MSG"
     end
 
+    local prevActive = self:GetActiveQuest(repo)
+    if prevActive and prevActive.id ~= q.id and not repo:IsPreparedQuest(q) and repo:IsPreparedQuest(prevActive) then
+        self:ResetQuest(repo, prevActive.id, { activate = false })
+    end
+
     repo.savedVars.activeQuestId = q.id
     repo:InvalidateActiveTargetCache()
     repo:NotifyListeners("ACTIVE_QUEST_CHANGED", q)
@@ -437,6 +442,7 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
     q.failureReported = false
     q.coopPartners = nil
     q.coopDetached = false
+    q.coopEncountered = false
     if repo:GetQuestLifecycle(q) == Addon.Constants.QUEST_LIFECYCLE.RECEIVED and not repo:IsOfferedQuest(q) then
         q.resolution = Addon.Constants.QUEST_RESOLUTION.ACCEPTED
     end

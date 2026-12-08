@@ -47,19 +47,21 @@ local function HasPendingVampireFeedDialogue(quest)
     return false
 end
 
-local function IsAllowedKillSource(sourceType)
-    if sourceType == COMBAT_UNIT_TYPE_PLAYER
-        or sourceType == COMBAT_UNIT_TYPE_PLAYER_PET
-        or sourceType == COMBAT_UNIT_TYPE_PLAYER_COMPANION then
-        return true, nil
+local function ResolveKillSourceAndCoopContext(sourceType)
+    local isLocalSource = (sourceType == COMBAT_UNIT_TYPE_PLAYER)
+        or (sourceType == COMBAT_UNIT_TYPE_PLAYER_PET)
+        or (sourceType == COMBAT_UNIT_TYPE_PLAYER_COMPANION)
+    local hasCoop, coopPositions = false, nil
+    if Addon.CoopTracker and (isLocalSource or sourceType == COMBAT_UNIT_TYPE_GROUP) then
+        hasCoop, coopPositions = Addon.CoopTracker:HasInRangeCoopMember()
     end
-    if sourceType == COMBAT_UNIT_TYPE_GROUP and Addon.CoopTracker then
-        local hasCoop, coopPositions = Addon.CoopTracker:HasInRangeCoopMember()
-        if hasCoop then
-            return true, coopPositions
-        end
+    if isLocalSource then
+        return true, hasCoop, coopPositions
     end
-    return false, nil
+    if sourceType == COMBAT_UNIT_TYPE_GROUP and hasCoop then
+        return true, true, coopPositions
+    end
+    return false, false, nil
 end
 
 local function RegisterDeathFilter(listenerName, expectedResult, callback)
@@ -319,8 +321,8 @@ local function IsVampireFeedKill(self, targetName, abilityId)
     return false
 end
 
-local function TryResolveVampireFeedDialogue(self, sourceType, targetName, abilityId)
-    if sourceType ~= COMBAT_UNIT_TYPE_PLAYER then
+local function TryResolveVampireFeedDialogue(self, sourceType, hasCoop, targetName, abilityId)
+    if sourceType ~= COMBAT_UNIT_TYPE_PLAYER and not (sourceType == COMBAT_UNIT_TYPE_GROUP and hasCoop) then
         return false
     end
     if not IsVampireFeedKill(self, targetName, abilityId) then
@@ -371,7 +373,7 @@ function CombatTracker:OnCombatEvent(_eventCode, result, isError, _abilityName, 
         return
     end
 
-    local allowedSource, coopPositions = IsAllowedKillSource(sourceType)
+    local allowedSource, hasCoop, coopPositions = ResolveKillSourceAndCoopContext(sourceType)
     if not allowedSource then
         return
     end
@@ -380,7 +382,7 @@ function CombatTracker:OnCombatEvent(_eventCode, result, isError, _abilityName, 
         return
     end
 
-    local resolvedFeed = TryResolveVampireFeedDialogue(self, sourceType, targetName, abilityId)
+    local resolvedFeed = TryResolveVampireFeedDialogue(self, sourceType, hasCoop, targetName, abilityId)
 
     local activeQuest, matchedTarget = Addon.QuestRepository:FindPendingTarget(targetName, false)
     if not activeQuest or not matchedTarget then

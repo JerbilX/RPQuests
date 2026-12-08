@@ -13,7 +13,8 @@ Overview & Manuals:
 - Dialogues & Parchments: Native NPC dialogue injection, Vampire Feed, and
   11-style LORE_READER parchment viewer:
   https://github.com/JerbilX/RPQuests/blob/main/docs/manuals/dialogues-and-parchments.md
-- Mail & Co-op: Automatic in-game mail, world profile sync, and 2-4 player co-op:
+- Mail & Co-op: Automatic in-game mail, world profile sync, and 2-4 player co-op
+  (group or @Account sharing with first-encounter 60m tether & 15s timer):
   https://github.com/JerbilX/RPQuests/blob/main/docs/manuals/mail-and-coop.md
 - Map, Stealth & Controls: Spoiler-free map layers, compass glow, Undetected
   stealth, keybinds, and installation:
