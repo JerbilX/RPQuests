@@ -23,6 +23,9 @@ local STEP_DEFINITIONS = {
         descKey = "TUTORIAL_1_DESC",
         completionKey = "TUTORIAL_1_COMPLETION_MSG",
         sequentialDiscoveries = false,
+        recommendHideMapAreas = true,
+        parchmentEnabled = true,
+        parchmentMedium = "animal_skin",
         stealthMode = function()
             return Addon.Constants.STEALTH_MODE.DISABLED
         end,
@@ -40,14 +43,24 @@ local STEP_DEFINITIONS = {
                     zoneId = 3,
                     clue = L:Get("TUTORIAL_1_NPC_1_CLUE"),
                     response = L:Get("TUTORIAL_1_NPC_1_RESPONSE"),
+                    announcementMessage = L:Get("TUTORIAL_1_NPC_1_ANNOUNCE"),
+                    vampireAltEnabled = true,
+                    vampireAltText = L:Get("TUTORIAL_1_NPC_1_VAMPIRE_ALT"),
                     required = false,
                     executed = false,
                 },
                 {
                     npcName = L:Get("TUTORIAL_1_NPC_2_NAME"),
                     zoneId = 3,
+                    poiIndex = 68,
+                    masterPoiCompleted = true,
                     clue = L:Get("TUTORIAL_1_NPC_2_CLUE"),
                     response = L:Get("TUTORIAL_1_NPC_2_RESPONSE"),
+                    announcementMessage = L:Get("TUTORIAL_1_NPC_2_ANNOUNCE"),
+                    parchmentEnabled = true,
+                    parchmentMedium = "note",
+                    parchmentTitle = L:Get("TUTORIAL_1_NPC_2_PARCHMENT_TITLE"),
+                    parchmentBody = L:Get("TUTORIAL_1_NPC_2_PARCHMENT_BODY"),
                     required = false,
                     executed = false,
                 },
@@ -246,7 +259,9 @@ function TutorialQuest:BuildQuestRecordForStep(repo, step, newId)
         worldZ = def.worldZ,
         targetX = def.targetX,
         targetY = def.targetY,
-        recommendHideMapAreas = true,
+        recommendHideMapAreas = def.recommendHideMapAreas ~= false,
+        parchmentEnabled = def.parchmentEnabled == true,
+        parchmentMedium = def.parchmentMedium,
         stealthMode = def.stealthMode(),
         icon = def.icon,
         isTutorial = true,
@@ -336,6 +351,8 @@ function TutorialQuest:RefreshExistingQuest(repo, quest)
     quest.sequentialDiscoveries = canonical.sequentialDiscoveries
     quest.stealthMode = canonical.stealthMode
     quest.recommendHideMapAreas = canonical.recommendHideMapAreas
+    quest.parchmentEnabled = canonical.parchmentEnabled
+    quest.parchmentMedium = canonical.parchmentMedium
     quest.targets = SyncTargetsWithCanonical(quest.targets, canonical.targets)
     quest.discoveries = SyncDiscoveriesWithCanonical(quest.discoveries, canonical.discoveries)
     quest.dialogues = SyncDialoguesWithCanonical(quest.dialogues, canonical.dialogues)
