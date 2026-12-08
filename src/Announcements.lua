@@ -1,6 +1,7 @@
 -- Ref: docs/adr/0003-integracion-nativa-ui-diario-mapa-y-hud.md
 -- Ref: docs/adr/0004-objetivos-multiples-inferidos-por-reticula.md
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
+-- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
@@ -378,4 +379,74 @@ function Announcements:AnnounceVampireInteractRefusal(variant)
     local subText = Addon.Locale:Get(subKey)
     local soundId = SOUNDS.GENERAL_ALERT_ERROR or SOUNDS.QUEST_STEP_FAILED
     emitLargeBanner(mainText, subText, soundId, CENTER_SCREEN_ANNOUNCE_TYPE_QUEST_PROGRESSION_CHANGED)
+end
+
+local COOP_COUNTDOWN_CONTROL_NAME = "RPQuestCoopTetherCountdown"
+
+local function ensureCoopTetherCountdownControl(self)
+    if self._coopCountdownControl then
+        return self._coopCountdownControl
+    end
+
+    local ctrl = WINDOW_MANAGER:CreateControl(COOP_COUNTDOWN_CONTROL_NAME, GuiRoot, CT_TOPLEVELCONTROL)
+    ctrl:SetDimensions(440, 42)
+    ctrl:SetAnchor(TOP, GuiRoot, TOP, 0, 118)
+    ctrl:SetMouseEnabled(false)
+    ctrl:SetHidden(true)
+
+    local bg = WINDOW_MANAGER:CreateControl(COOP_COUNTDOWN_CONTROL_NAME .. "_Bg", ctrl, CT_BACKDROP)
+    bg:SetDimensions(440, 42)
+    bg:SetAnchor(TOPLEFT, ctrl, TOPLEFT, 0, 0)
+    bg:SetMouseEnabled(false)
+    bg:SetCenterColor(0.10, 0.03, 0.03, 0.84)
+    bg:SetEdgeColor(0.88, 0.34, 0.24, 0.90)
+
+    local label = WINDOW_MANAGER:CreateControl(COOP_COUNTDOWN_CONTROL_NAME .. "_Label", ctrl, CT_LABEL)
+    label:SetDimensions(420, 34)
+    label:SetAnchor(CENTER, ctrl, CENTER, 0, 0)
+    label:SetFont("ZoFontWinH3")
+    label:SetHorizontalAlignment(TEXT_ALIGN_CENTER)
+    label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
+    label:SetColor(1.0, 0.86, 0.55, 1.0)
+
+    self._coopCountdownControl = ctrl
+    self._coopCountdownBg = bg
+    self._coopCountdownLabel = label
+    return ctrl
+end
+
+function Announcements:ShowCoopTetherCountdown(partnerLabel, remainingSeconds)
+    local secs = math.max(1, math.ceil(tonumber(remainingSeconds) or 1))
+    local who = (type(partnerLabel) == "string" and partnerLabel ~= "") and partnerLabel or "?"
+    local ctrl = ensureCoopTetherCountdownControl(self)
+    local text = Addon.Locale:Get("HUD_COOP_TETHER_COUNTDOWN", who, secs)
+    self._coopCountdownLabel:SetText(text)
+    if secs <= 5 then
+        self._coopCountdownLabel:SetColor(1.0, 0.42, 0.35, 1.0)
+    else
+        self._coopCountdownLabel:SetColor(1.0, 0.86, 0.55, 1.0)
+    end
+    ctrl:SetHidden(false)
+    return text
+end
+
+function Announcements:HideCoopTetherCountdown()
+    if not self._coopCountdownControl then
+        return
+    end
+    if self._coopCountdownLabel then
+        self._coopCountdownLabel:SetText("")
+    end
+    self._coopCountdownControl:SetHidden(true)
+end
+
+function Announcements:IsCoopTetherCountdownVisible()
+    return self._coopCountdownControl ~= nil and not self._coopCountdownControl:IsHidden()
+end
+
+function Announcements:GetCoopTetherCountdownText()
+    if not self:IsCoopTetherCountdownVisible() or not self._coopCountdownLabel then
+        return ""
+    end
+    return self._coopCountdownLabel:GetText() or ""
 end

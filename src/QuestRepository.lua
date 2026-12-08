@@ -169,6 +169,7 @@ BindDelegates(Addon.QuestExchange, {
     "RecordMailDelivery", "MarkPreparedQuestSent",
     "MarkCompletionReported", "MarkFailureReported",
     "RecordCoopPartners", "DetachCoopPartner", "MarkCoopCopyDetached",
+    "MarkCoopPartnerEncountered", "MarkCoopCopyEncountered",
     "SaveWorldProfile", "GetWorldProfile",
 })
 
@@ -283,7 +284,11 @@ function QuestRepository:DeleteQuest(questId)
                 self.savedVars.activeQuestId = nil
                 self:InvalidateActiveTargetCache()
                 for _, cand in ipairs(self.savedVars.quests) do
-                    if not cand.completed then
+                    if not cand.completed
+                        and not cand.failed
+                        and not cand.needsMigration
+                        and not self:IsPreparedQuest(cand)
+                        and not self:IsOfferedQuest(cand) then
                         self.savedVars.activeQuestId = cand.id
                         break
                     end

@@ -61,6 +61,9 @@ BindDelegates(Addon.JournalActions, {
     "OnToggleActiveClicked",
     "OnCompleteQuestClicked",
     "ShareSelectedQuestWithGroup",
+    "ShareQuestWithAccounts",
+    "ShareSelectedQuestWithAccounts",
+    "OpenShareCoopAccountsDialog",
     "ConfirmAbandonQuest",
 })
 

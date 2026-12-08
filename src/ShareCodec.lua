@@ -1168,7 +1168,7 @@ local function EncodeResultCode(quest, characterName, timestamp, resultType)
     if (kind == "completed" or kind == "failed") and type(quest.coopPartners) == "table" then
         local seenPartners = {}
         for _, p in ipairs(quest.coopPartners) do
-            if type(p) == "table" and p.detached ~= true and type(p.characterName) == "string" then
+            if type(p) == "table" and p.detached ~= true and p.encountered ~= false and type(p.characterName) == "string" then
                 local pName = p.characterName:gsub("^%s+", ""):gsub("%s+$", "")
                 local pKey = pName:lower()
                 if pName ~= "" and not seenPartners[pKey] then

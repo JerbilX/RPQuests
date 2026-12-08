@@ -247,6 +247,12 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
     tab.btnShareCoop:SetAnchor(TOPLEFT, tab.btnActivate, TOPRIGHT, 12, 0)
     tab.btnShareCoop:SetHidden(true)
 
+    tab.btnShareCoopAccounts = CreateStyledButton(panelName .. "_BtnShareCoopAccounts", contentParent, 160, 32, Addon.Locale:Get("BTN_SHARE_COOP_ACCOUNTS"), function()
+        tab:OpenShareCoopAccountsDialog()
+    end)
+    tab.btnShareCoopAccounts:SetAnchor(TOPLEFT, tab.btnActivate, BOTTOMLEFT, 0, 10)
+    tab.btnShareCoopAccounts:SetHidden(true)
+
     tab.btnEdit = CreateStyledButton(panelName .. "_BtnEdit", contentParent, 160, 32, Addon.Locale:Get("BTN_EDIT"), function()
         tab:OpenEditEditor(tab.selectedQuestId)
     end)
@@ -341,6 +347,32 @@ local function RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
                         local qId = dialog and dialog.data and dialog.data.questId
                         if qId and Addon.QuestRepository:DeleteQuest(qId) then
                             Addon.Announcements:ShowAlert(Addon.Locale:Get("ALERT_QUEST_DELETED"), false)
+                        end
+                    end,
+                },
+                { text = SI_DIALOG_CANCEL },
+            },
+        }
+    end
+
+    if not ESO_Dialogs["RPQUEST_SHARE_COOP_ACCOUNTS"] then
+        local maxPartners = (Addon.Constants.COOP and Addon.Constants.COOP.MAX_PARTNERS) or 3
+        local maxChars = ((Addon.Constants.TEXT_LIMITS and Addon.Constants.TEXT_LIMITS.ACCOUNT_NAME) or 64) * maxPartners + 12
+        ESO_Dialogs["RPQUEST_SHARE_COOP_ACCOUNTS"] = {
+            title = { text = Addon.Locale:Get("DLG_SHARE_COOP_ACCOUNTS_TITLE") },
+            mainText = { text = Addon.Locale:Get("DLG_SHARE_COOP_ACCOUNTS_TEXT") },
+            editBox = {
+                maxInputCharacters = maxChars,
+            },
+            buttons = {
+                {
+                    requiresTextInput = true,
+                    text = Addon.Locale:Get("BTN_MAIL_SEND_CONFIRM"),
+                    callback = function(dialog)
+                        local qId = dialog and dialog.data and dialog.data.questId
+                        local rawAccounts = ZO_Dialogs_GetEditBoxText(dialog)
+                        if qId and rawAccounts then
+                            tab:ShareQuestWithAccounts(qId, rawAccounts)
                         end
                     end,
                 },
@@ -615,16 +647,21 @@ local function BuildMissionDetailLines(selectedQuest, bullet)
     end
     if type(selectedQuest.coopPartners) == "table" and #selectedQuest.coopPartners > 0 then
         local activeNames = {}
+        local anyEncountered = false
         for _, p in ipairs(selectedQuest.coopPartners) do
             if type(p) == "table" and p.detached ~= true then
                 local pName = (type(p.characterName) == "string" and p.characterName ~= "") and p.characterName or p.accountName
                 if type(pName) == "string" and pName ~= "" then
                     table.insert(activeNames, pName)
+                    if p.encountered ~= false then
+                        anyEncountered = true
+                    end
                 end
             end
         end
         if #activeNames > 0 then
-            table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_COOP_PARTNERS", table.concat(activeNames, ", ")))
+            local key = anyEncountered and "DETAIL_COOP_PARTNERS" or "DETAIL_COOP_PARTNERS_WAITING"
+            table.insert(lines, bullet .. Addon.Locale:Get(key, table.concat(activeNames, ", ")))
         else
             table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_COOP_INDIVIDUAL"))
         end
@@ -635,7 +672,8 @@ local function BuildMissionDetailLines(selectedQuest, bullet)
             local hostLabel = (type(selectedQuest.sharedByCharacterName) == "string" and selectedQuest.sharedByCharacterName ~= "")
                 and selectedQuest.sharedByCharacterName
                 or (selectedQuest.sharedByAccount or "?")
-            table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_COOP_SHARED_BY", hostLabel))
+            local key = (selectedQuest.coopEncountered == true) and "DETAIL_COOP_SHARED_BY" or "DETAIL_COOP_SHARED_BY_WAITING"
+            table.insert(lines, bullet .. Addon.Locale:Get(key, hostLabel))
         end
     elseif selectedQuest.allowCoop == true and not Addon.QuestRepository:IsPreparedQuest(selectedQuest) then
         table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_COOP_ALLOWED"))
@@ -971,6 +1009,7 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
     if tab.btnCopy then tab.btnCopy:SetHidden(not canCopy) end
     if tab.btnMigrate then tab.btnMigrate:SetHidden(not needsMigration) end
     if tab.btnShareCoop then tab.btnShareCoop:SetHidden(true) end
+    if tab.btnShareCoopAccounts then tab.btnShareCoopAccounts:SetHidden(true) end
     if tab.btnReadParchment then tab.btnReadParchment:SetHidden(not canReadParchment) end
 
     if isOffered then
@@ -1035,6 +1074,15 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
             end
             tab.btnShareCoop:SetHidden(false)
         end
+        if tab.btnShareCoopAccounts and canShareCoop then
+            tab.btnShareCoopAccounts:ClearAnchors()
+            if canManualComplete and tab.btnShareCoop then
+                tab.btnShareCoopAccounts:SetAnchor(TOPLEFT, tab.btnShareCoop, TOPRIGHT, 12, 0)
+            else
+                tab.btnShareCoopAccounts:SetAnchor(TOPLEFT, tab.btnActivate, BOTTOMLEFT, 0, 10)
+            end
+            tab.btnShareCoopAccounts:SetHidden(false)
+        end
         if showReset then
             tab.btnReset:ClearAnchors()
             if showCompletion or showFailed then
@@ -1067,8 +1115,10 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
                 tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnCopy, TOPRIGHT, 12, 0)
             elseif showReset then
                 tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnReset, TOPRIGHT, 12, 0)
-            elseif canShareCoop and canManualComplete then
-                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnShareCoop, TOPRIGHT, 12, 0)
+            elseif canShareCoop and canManualComplete and tab.btnShareCoop then
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnShareCoop, BOTTOMLEFT, 0, 10)
+            elseif canShareCoop and tab.btnShareCoopAccounts then
+                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnShareCoopAccounts, TOPRIGHT, 12, 0)
             else
                 tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnActivate, BOTTOMLEFT, 0, 10)
             end
@@ -1119,6 +1169,7 @@ local function RenderEmptyDetailPane(tab)
     tab.btnActivate:SetHidden(true)
     if tab.btnComplete then tab.btnComplete:SetHidden(true) end
     if tab.btnShareCoop then tab.btnShareCoop:SetHidden(true) end
+    if tab.btnShareCoopAccounts then tab.btnShareCoopAccounts:SetHidden(true) end
     if tab.btnAcceptOffered then tab.btnAcceptOffered:SetHidden(true) end
     if tab.btnRejectOffered then tab.btnRejectOffered:SetHidden(true) end
     tab.selectedQuestId = nil

@@ -23,7 +23,7 @@
 
 ---
 
-## Compartición Cooperativa en Grupo
+## Compartición Cooperativa
 
-- Activa **Permitir compartir en grupo cooperativo** en la pestaña **Reglas y Jugabilidad** para que el jugador pueda pulsar **Compartir con grupo** y compartir una misión activa con 2–4 miembros del grupo.
-- Los miembros permanecen vinculados dentro de un radio de 60m (con 15 segundos de gracia al separarse); al salir o desconectarse la misión continúa de forma individual.
+- Activa **Permitir compartición cooperativa en grupo** en la pestaña **Reglas y Jugabilidad** para que el destinatario pueda compartir una misión activa con **Compartir con Grupo** (grupo actual de 2–4 jugadores sin requisito de distancia previa) o **Compartir a @Cuenta** (hasta 3 `@Cuentas` de forma asincrónica, incluso antes de agruparse). Cualquier jugador —incluido un Quest Master con misiones en `Preparando` o `Enviadas`— puede recibir, aceptar y jugar una copia `[RPQuest:Coop]`.
+- **Vínculo al Primer Encuentro y Cuenta Regresiva de 15s:** El vínculo arranca esperando el primer encuentro (sin penalización mientras llega el correo o viajan). En cuanto ambos aceptan la misión y coinciden a `<= 60m` en la misma zona/instancia, se activa el tether de 60m, todos viven localmente los mismos eventos y mensajes de la misión, y alejarse a `> 60m` muestra en pantalla un temporizador en cuenta regresiva de 15 segundos (salir del grupo o desconectarse pasa limpiamente a continuación individual).

@@ -192,6 +192,7 @@ function QuestRecord:BuildQuestRecord(repo, id, title, description, targets, dat
         sharedByAccount = (type(data.sharedByAccount) == "string" and data.sharedByAccount ~= "") and repo:NormalizeAccountName(data.sharedByAccount) or nil,
         sharedByCharacterName = (type(data.sharedByCharacterName) == "string" and data.sharedByCharacterName ~= "") and repo:NormalizeCharacterName(data.sharedByCharacterName) or nil,
         coopDetached = (data.coopDetached == true),
+        coopEncountered = (data.coopEncountered == true),
         coopPartners = type(data.coopPartners) == "table" and data.coopPartners or nil,
         stealthMode = Addon.QuestDraftStore:NormalizeStealthMode(data.stealthMode, data.requireUndetected),
         icon = Addon.QuestDraftStore:NormalizeQuestIcon(data.icon),
