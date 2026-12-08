@@ -3966,4 +3966,37 @@ return function(T)
         AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER is not opened for Feed clues")
     end)
 
+    RunTest("Editor General tab expands Description textarea to 6 lines without overlapping controls (Issue #441)", function()
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab:OpenCreateEditor()
+
+        local descH = tab.descBg:GetHeight()
+        AssertTrue(descH >= 144 and descH <= 152, "descBg height accommodates 6 visible lines")
+        AssertEqual(tab.descEdit:GetHeight(), descH - 8, "descEdit inner height matches backdrop padding")
+        AssertTrue(tab.descEdit._scrollbar ~= nil, "descEdit retains multiline scrollbar")
+
+        local _, _, _, _, _, descY = tab.descBg:GetAnchor(1)
+        local _, _, _, _, _, lblRecY = tab.lblInputRecipient:GetAnchor(1)
+        local _, _, _, _, _, recY = tab.recipientBg:GetAnchor(1)
+        local _, _, _, _, _, lblRecCharY = tab.lblInputRecipientChar:GetAnchor(1)
+        local _, _, _, _, _, recCharY = tab.recipientCharBg:GetAnchor(1)
+        local _, _, _, _, _, lblSenderY = tab.lblInputSenderChar:GetAnchor(1)
+        local _, _, _, _, _, senderY = tab.senderCharDropdown:GetAnchor(1)
+        local _, _, _, _, _, lblIconY = tab.lblQuestIcon:GetAnchor(1)
+        local _, _, _, _, _, iconY = tab.questIconDropdown:GetAnchor(1)
+
+        AssertTrue(lblRecY >= descY + descH, "lblInputRecipient sits below expanded descBg")
+        AssertEqual(lblRecCharY, lblRecY, "lblInputRecipientChar aligns with lblInputRecipient")
+        AssertTrue(recY > lblRecY, "recipientBg sits below lblInputRecipient")
+        AssertEqual(recCharY, recY, "recipientCharBg aligns with recipientBg")
+        AssertTrue(lblSenderY >= recY + tab.recipientBg:GetHeight(), "lblInputSenderChar sits below recipientBg")
+        AssertEqual(lblIconY, lblSenderY, "lblQuestIcon aligns with lblInputSenderChar")
+        AssertTrue(senderY > lblSenderY, "senderCharDropdown sits below lblInputSenderChar")
+        AssertEqual(iconY, senderY, "questIconDropdown aligns with senderCharDropdown")
+
+        local generalSec = tab.editorSectionsByKey.general
+        AssertTrue(generalSec.bodyHeight >= senderY + 28, "generalSec bodyHeight fits bottom dropdowns without clipping")
+    end)
+
 end

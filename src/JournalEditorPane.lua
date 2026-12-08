@@ -121,7 +121,7 @@ function EditorPane.Build(tab, parent)
         tabDefsByKey[def.key] = def
     end
 
-    local generalSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.general, 284)
+    local generalSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.general, 360)
     EditorSections.BuildBaseFields(tab, generalSec.body, panelName)
 
     local targetSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.target, 364)
