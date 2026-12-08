@@ -618,13 +618,13 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     local PARCHMENT_BODY_FULL_HEIGHT = 204
     local VAMPIRE_BODY_FULL_HEIGHT = 90
     local dlgVampireEnabled = (selectedDlg ~= nil and selectedDlg.vampireAltEnabled == true)
-    local vampireBodyHeight = dlgVampireEnabled and VAMPIRE_BODY_FULL_HEIGHT or 0
 
     local function UpdateDialogueSectionHeight()
         local parchHeight = math.floor(PARCHMENT_BODY_FULL_HEIGHT * (tab.dlgParchmentOpenPercentage or 0) + 0.5)
+        local vampireHeight = math.floor(VAMPIRE_BODY_FULL_HEIGHT * (tab.dlgVampireOpenPercentage or 0) + 0.5)
         local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
         if dialogueSec then
-            local targetHeight = PARCHMENT_COLLAPSED_HEIGHT + parchHeight + vampireBodyHeight
+            local targetHeight = PARCHMENT_COLLAPSED_HEIGHT + parchHeight + vampireHeight
             if dialogueSec.bodyHeight ~= targetHeight then
                 dialogueSec.bodyHeight = targetHeight
                 EditorPane.LayoutSections(tab)
@@ -632,12 +632,12 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         end
     end
 
-    local function ApplyParchmentAccordionProgress(progress, followScroll)
-        tab.dlgParchmentOpenPercentage = progress
-        local currentHeight = math.floor(PARCHMENT_BODY_FULL_HEIGHT * progress + 0.5)
-        if tab.dlgParchmentBodyContainer then
-            tab.dlgParchmentBodyContainer:SetDimensions(510, currentHeight)
-            tab.dlgParchmentBodyContainer:SetHidden(currentHeight <= 0)
+    local function ApplyAccordionProgress(cfg, progress, followScroll)
+        tab[cfg.pctKey] = progress
+        local currentHeight = math.floor(cfg.fullHeight * progress + 0.5)
+        if cfg.container then
+            cfg.container:SetDimensions(510, currentHeight)
+            cfg.container:SetHidden(currentHeight <= 0)
         end
         UpdateDialogueSectionHeight()
         if followScroll and tab.editorScroll and tab.editorScroll.scroll then
@@ -651,8 +651,8 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         end
     end
 
-    local function SetParchmentAccordionState(targetOpen, immediate)
-        local timeline = tab.dlgParchmentTimeline
+    local function SetAccordionState(cfg, targetOpen, immediate)
+        local timeline = cfg.timeline
         local canAnimate = not immediate
             and timeline ~= nil
             and tab.panel and not tab.panel:IsHidden()
@@ -663,16 +663,16 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
             if timeline and timeline:IsPlaying() then
                 timeline:Stop()
             end
-            tab.dlgParchmentIsOpen = targetOpen
-            if tab.dlgParchmentBodyContainer then
-                tab.dlgParchmentBodyContainer:SetAlpha(targetOpen and 1 or 0)
+            tab[cfg.openKey] = targetOpen
+            if cfg.container then
+                cfg.container:SetAlpha(targetOpen and 1 or 0)
             end
-            ApplyParchmentAccordionProgress(targetOpen and 1 or 0, false)
+            ApplyAccordionProgress(cfg, targetOpen and 1 or 0, false)
             return
         end
 
-        if tab.dlgParchmentIsOpen == targetOpen then return end
-        tab.dlgParchmentIsOpen = targetOpen
+        if tab[cfg.openKey] == targetOpen then return end
+        tab[cfg.openKey] = targetOpen
 
         if timeline:IsPlaying() then
             if targetOpen then
@@ -683,11 +683,11 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         else
             local customAnim = timeline:GetFirstAnimation()
             customAnim:SetUpdateFunction(function(_, progress)
-                ApplyParchmentAccordionProgress(progress, tab.dlgParchmentIsOpen)
+                ApplyAccordionProgress(cfg, progress, cfg.followScroll and tab[cfg.openKey])
             end)
             local numAnimations = timeline:GetNumAnimations()
             for i = 2, numAnimations do
-                timeline:GetAnimation(i):SetAnimatedControl(tab.dlgParchmentBodyContainer)
+                timeline:GetAnimation(i):SetAnimatedControl(cfg.container)
             end
             if targetOpen then
                 customAnim:SetEasingFunction(ZO_EaseOutQuadratic)
@@ -748,18 +748,27 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         ZO_CheckButton_SetCheckState(tab.chkDlgVampireAltEnabled, dlgVampireEnabled)
         ZO_CheckButton_SetEnableState(tab.chkDlgVampireAltEnabled, selectedDlg ~= nil)
     end
-    if tab.dlgVampireBodyContainer then
-        tab.dlgVampireBodyContainer:SetDimensions(510, vampireBodyHeight)
-        tab.dlgVampireBodyContainer:SetAlpha(dlgVampireEnabled and 1 or 0)
-        tab.dlgVampireBodyContainer:SetHidden(not dlgVampireEnabled)
-    end
     if tab.dlgVampireAltTextBg and tab.dlgVampireAltTextEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgVampireAltTextBg, tab.dlgVampireAltTextEdit, dlgVampireEnabled)
     end
     SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, selectedDlg and (selectedDlg.vampireAltText or "") or "")
-    UpdateDialogueSectionHeight()
 
-    SetParchmentAccordionState(dlgParchEnabled, dialogueChanged)
+    SetAccordionState({
+        timeline = tab.dlgVampireTimeline,
+        container = tab.dlgVampireBodyContainer,
+        fullHeight = VAMPIRE_BODY_FULL_HEIGHT,
+        pctKey = "dlgVampireOpenPercentage",
+        openKey = "dlgVampireIsOpen",
+        followScroll = false,
+    }, dlgVampireEnabled, dialogueChanged)
+    SetAccordionState({
+        timeline = tab.dlgParchmentTimeline,
+        container = tab.dlgParchmentBodyContainer,
+        fullHeight = PARCHMENT_BODY_FULL_HEIGHT,
+        pctKey = "dlgParchmentOpenPercentage",
+        openKey = "dlgParchmentIsOpen",
+        followScroll = true,
+    }, dlgParchEnabled, dialogueChanged)
 
     if tab.stealthComboBox then
         local targetMode = Addon.QuestDraftStore:NormalizeStealthMode(draft.stealthMode, draft.requireUndetected)

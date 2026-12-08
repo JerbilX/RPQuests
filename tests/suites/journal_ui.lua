@@ -3946,7 +3946,8 @@ return function(T)
 
         local draft = repo:GetDraft()
         AssertEqual(draft.dialogues[1].vampireAltEnabled, true, "Checkbox enables vampireAltEnabled on dialogue")
-        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), false, "Vampire body container visible when enabled")
+        AssertEqual(tab.dlgVampireIsOpen, true, "Vampire accordion opens when enabled")
+        AssertEqual(tab.dlgVampireTimeline:IsPlaying(), true, "Vampire accordion animates open via timeline")
 
         tab.dlgVampireAltTextEdit:SetText("Hidden note behind the counter.")
         tab.dlgVampireAltTextEdit:GetHandler("OnTextChanged")(tab.dlgVampireAltTextEdit)

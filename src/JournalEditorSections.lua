@@ -710,6 +710,9 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     vampireContainer:SetAlpha(0)
     vampireContainer:SetHidden(true)
     tab.dlgVampireBodyContainer = vampireContainer
+    tab.dlgVampireTimeline = ANIMATION_MANAGER:CreateTimelineFromVirtual("ZO_TreeOpenAnimation", vampireContainer)
+    tab.dlgVampireOpenPercentage = 0
+    tab.dlgVampireIsOpen = false
 
     local lblDlgVampireAltText = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireAltText", vampireContainer, CT_LABEL)
     lblDlgVampireAltText:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 6)
