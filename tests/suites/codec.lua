@@ -1048,4 +1048,24 @@ return function(T)
         AssertEqual(dec.dialogues[3].vampireAltText, "Pier 3 departure confirmed.", "Dialogue 3 vampireAltText preserved")
     end)
 
+    RunTest("Issue #457: ShareCodec RPQ3 round-trip preserves description line breaks and paragraph indentation", function()
+        local formattedDesc = "    First paragraph.\n\n    Second paragraph.\n        Indented detail."
+        local quest = {
+            title = "Formatted Dispatch",
+            description = formattedDesc,
+            mapId = 63,
+            zoneId = 3,
+            mapName = "Daggerfall",
+            parchmentEnabled = true,
+            parchmentMedium = "scroll",
+        }
+
+        local code, err = RPQuest.ShareCodec:EncodeQuest(quest)
+        AssertTrue(code ~= nil, "Formatted quest encodes cleanly: " .. tostring(err))
+
+        local decoded, decErr = RPQuest.ShareCodec:DecodeQuest(code)
+        AssertTrue(decoded ~= nil, "Formatted quest decodes cleanly: " .. tostring(decErr))
+        AssertEqual(decoded.description, formattedDesc, "RPQ3 round-trip preserves leading indentation and blank lines")
+    end)
+
 end

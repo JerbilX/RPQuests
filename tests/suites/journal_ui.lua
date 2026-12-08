@@ -4076,4 +4076,35 @@ return function(T)
         AssertTrue(generalSec.bodyHeight >= senderY + 28, "generalSec bodyHeight fits bottom dropdowns without clipping")
     end)
 
+    RunTest("Issue #457: JournalDetailPane and LORE_READER display description line breaks and indentation", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        mockState.loreReaderCalls = {}
+        mockState.alerts = {}
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        local multiParaDesc = "    First paragraph.\n\n    Second paragraph.\n\n    Third paragraph.\n\n    Fourth paragraph."
+        local q = repo:SaveDraft("Formatted Journal Quest", multiParaDesc)
+        repo:LoadQuestIntoDraft(q.id)
+        repo:UpdateDraftFields({ parchmentEnabled = true, parchmentMedium = "scroll" })
+        RPQuest.QuestDraftStore:CommitDraftChanges(repo)
+
+        tab:SelectQuest(q.id)
+        tab:Refresh()
+
+        AssertEqual(tab.detailDescBody:GetText(), multiParaDesc, "JournalDetailPane displays exact line breaks and indentation")
+        AssertEqual(tab.detailDescBody:GetMaxLineCount(), nil, "JournalDetailPane description is not truncated at 5 lines")
+        AssertTrue(tab.detailDescBody:GetHeight() > 104, "JournalDetailPane description height expands for multi-paragraph text")
+
+        mockState.loreReaderCalls = {}
+        local shown = RPQuest.Announcements:ShowQuestParchment(repo:GetQuestById(q.id))
+        AssertEqual(shown, true, "ShowQuestParchment opens LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[1].body, multiParaDesc, "LORE_READER receives exact description line breaks and indentation")
+    end)
+
 end
