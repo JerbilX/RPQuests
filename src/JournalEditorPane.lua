@@ -615,7 +615,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         ZO_CheckButton_SetEnableState(tab.chkDialogueRequired, selectedDlg ~= nil)
     end
     local PARCHMENT_COLLAPSED_HEIGHT = 374
-    local PARCHMENT_BODY_FULL_HEIGHT = 204
+    local PARCHMENT_BODY_FULL_HEIGHT = 292
     local VAMPIRE_BODY_FULL_HEIGHT = 90
     local dlgVampireEnabled = (selectedDlg ~= nil and selectedDlg.vampireAltEnabled == true)
 
