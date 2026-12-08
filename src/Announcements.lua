@@ -68,6 +68,44 @@ local function emitLargeBanner(mainText, subText, soundId, csaType)
     CENTER_SCREEN_ANNOUNCE:AddMessageWithParams(params)
 end
 
+local function stripEsoColorTags(text)
+    if type(text) ~= "string" then
+        return ""
+    end
+    return (text:gsub("|c%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+local function buildParchmentObjectivesSection(quest)
+    local lines = {}
+    local targets = type(quest.targets) == "table" and quest.targets or {}
+    for _, t in ipairs(targets) do
+        local currentCount = t.currentCount or 0
+        local requiredCount = t.requiredCount or 1
+        local formatKey = (t.isPlayer == true) and "OBJECTIVE_DUEL_FORMAT" or "OBJECTIVE_KILL_FORMAT"
+        local line = Addon.Locale:Get(formatKey, t.name or "", currentCount, requiredCount)
+        if t.optional == true then
+            line = line .. stripEsoColorTags(Addon.Locale:Get("OBJECTIVE_OPTIONAL_SUFFIX"))
+        end
+        if currentCount >= requiredCount then
+            line = line .. stripEsoColorTags(Addon.Locale:Get("OBJECTIVE_COMPLETED_SUFFIX"))
+        end
+        table.insert(lines, line)
+    end
+
+    local discoveries = type(quest.discoveries) == "table" and quest.discoveries or {}
+    for _, d in ipairs(discoveries) do
+        if d.discovered == true then
+            table.insert(lines, Addon.Locale:Get("DISCOVERY_CLUE_FORMAT", d.message or ""))
+        end
+    end
+
+    if #lines == 0 then
+        return nil
+    end
+
+    return Addon.Locale:Get("LABEL_OBJECTIVE_HEADER") .. "\n" .. table.concat(lines, "\n")
+end
+
 function Announcements:ShowQuestParchment(quest, options)
     if type(quest) ~= "table" or quest.parchmentEnabled ~= true then
         return false
@@ -81,6 +119,14 @@ function Announcements:ShowQuestParchment(quest, options)
 
     local title = (type(quest.title) == "string") and quest.title or ""
     local body = (type(quest.description) == "string") and quest.description or ""
+    local objectivesSection = buildParchmentObjectivesSection(quest)
+    if objectivesSection then
+        if body ~= "" then
+            body = body .. "\n\n---\n\n" .. objectivesSection
+        else
+            body = objectivesSection
+        end
+    end
     local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
         and Addon.QuestDraftStore:GetParchmentMediumConstant(quest.parchmentMedium)
         or BOOK_MEDIUM_SCROLL

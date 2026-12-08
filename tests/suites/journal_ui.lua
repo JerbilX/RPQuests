@@ -3486,7 +3486,8 @@ return function(T)
         tab.btnReadParchment:GetHandler("OnClicked")()
         AssertEqual(#mockState.loreReaderCalls, 1, "Manual click opens LORE_READER")
         AssertEqual(mockState.loreReaderCalls[1].title, "Sealed Contract", "LORE_READER receives quest title")
-        AssertEqual(mockState.loreReaderCalls[1].body, "Eliminate the target silently.", "LORE_READER receives quest description")
+        AssertTrue(mockState.loreReaderCalls[1].body:find("Eliminate the target silently.", 1, true) ~= nil, "LORE_READER receives quest description")
+        AssertTrue(mockState.loreReaderCalls[1].body:find("0 / 1", 1, true) ~= nil, "LORE_READER receives target progress")
         AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_LETTER, "LORE_READER receives mapped BOOK_MEDIUM_LETTER")
         AssertEqual(mockState.loreReaderCalls[1].showTitle, true, "LORE_READER showTitle=true")
 
@@ -3518,6 +3519,63 @@ return function(T)
         mockState.playerInCombat = false
         mockState.isInteracting = false
         mockState.showingDialog = false
+    end)
+
+    RunTest("Issue #458: ShowQuestParchment appends objectives and progress on final page", function()
+        mockState.language = "en"
+        mockState.loreReaderCalls = {}
+        RPQuest.Locale:Initialize()
+
+        -- 1. Quest with description, targets (active, completed, optional duel), and discovered clue
+        local ok1 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Bounty Notice",
+            description = "Hunt the bandits in the canyon.",
+            parchmentEnabled = true,
+            parchmentMedium = "scroll",
+            targets = {
+                { name = "Bandit", currentCount = 2, requiredCount = 5 },
+                { name = "Captain", currentCount = 1, requiredCount = 1 },
+                { name = "Rival", currentCount = 0, requiredCount = 1, isPlayer = true, optional = true },
+            },
+            discoveries = {
+                { message = "Hidden cache near the bridge.", discovered = true },
+                { message = "Undiscovered clue.", discovered = false },
+            },
+        }, { autoOpen = false })
+        AssertEqual(ok1, true, "ShowQuestParchment returns true for enabled quest")
+        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER called once")
+        local body1 = mockState.loreReaderCalls[1].body
+        AssertTrue(body1:find("Hunt the bandits in the canyon.\n\n---\n\nTASKS\n", 1, true) == 1, "Appends separator and TASKS header after description")
+        AssertTrue(body1:find("Eliminate Bandit: 2 / 5", 1, true) ~= nil, "Includes active target X / Y progress")
+        AssertTrue(body1:find("Eliminate Captain: 1 / 1 (Completed)", 1, true) ~= nil, "Includes completed target without ESO color tags")
+        AssertTrue(body1:find("Duel Rival: 0 / 1 (Optional)", 1, true) ~= nil, "Includes optional duel target without ESO color tags")
+        AssertTrue(body1:find("Clue: Hidden cache near the bridge.", 1, true) ~= nil, "Includes discovered clue")
+        AssertTrue(body1:find("Undiscovered clue.", 1, true) == nil, "Excludes undiscovered clue")
+
+        -- 2. Quest with no objectives keeps description clean without separator
+        mockState.loreReaderCalls = {}
+        local ok2 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Lore Letter",
+            description = "Meet me at dawn.",
+            parchmentEnabled = true,
+            targets = {},
+        }, { autoOpen = false })
+        AssertEqual(ok2, true, "ShowQuestParchment succeeds with no objectives")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Meet me at dawn.", "No separator appended when quest has no objectives")
+
+        -- 3. Quest with empty description and objectives omits leading separator
+        mockState.loreReaderCalls = {}
+        local ok3 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Direct Orders",
+            description = "",
+            parchmentEnabled = true,
+            targets = { { name = "Scout", currentCount = 0, requiredCount = 3 } },
+        }, { autoOpen = false })
+        AssertEqual(ok3, true, "ShowQuestParchment succeeds with empty description")
+        local body3 = mockState.loreReaderCalls[1].body
+        AssertTrue(body3:find("TASKS\n", 1, true) == 1, "Starts directly with TASKS when description is empty")
+        AssertTrue(body3:find("---", 1, true) == nil, "No separator when description is empty")
+        AssertTrue(body3:find("Eliminate Scout: 0 / 3", 1, true) ~= nil, "Includes target progress when description is empty")
     end)
 
     RunTest("Issue #402: Editor dialogue parchment controls and JournalDetailPane unlocked parchment re-read buttons", function()
