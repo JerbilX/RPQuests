@@ -14,6 +14,7 @@ RPQuest.Locales["de"] = {
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
+    SECTION_SHOWCASE_QUESTS = "SHOWCASE (%d)",
     SECTION_PENDING_QUESTS = "AUSSTEHEND (%d)",
     SECTION_ACTIVE_QUESTS = "QUESTS (%d)",
     SECTION_PREPARED_QUESTS = "IN VORBEREITUNG (%d)",
@@ -342,9 +343,6 @@ RPQuest.Locales["de"] = {
     TUTORIAL_3_TARGET_2_NAME = "Schaf",
     TUTORIAL_3_TARGET_2_MSG = "Optionales Ziel besiegt!",
     TUTORIAL_3_COMPLETION_MSG = "RPQuest Showcase abgeschlossen! Du kannst nun eigene Quests erstellen und per Post versenden.",
-    BTN_RESET_TUTORIAL = "Tutorial zurücksetzen",
-    DLG_RESET_TUTORIAL_TITLE = "RPQuest Showcase zurücksetzen",
-    DLG_RESET_TUTORIAL_TEXT = "Dadurch werden alle integrierten RPQuest-Showcase-Quests entfernt und ab Schritt 1 neu gestartet. Eigene und kopierte Quests bleiben erhalten. Fortfahren?",
     WORLD_PROFILE_STATUS_GREEN = "Weltprofil (%s): Kompatibel (DLC & Phasing OK).",
     WORLD_PROFILE_STATUS_RED_DLC = "Weltprofil (%s): Fehlender DLC-/Kapitel-Zugang!",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "Weltprofil (%s): Abweichendes Karten-Phasing/POI-Status erkannt.",

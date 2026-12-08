@@ -294,9 +294,6 @@ function QuestRepository:DeleteQuest(questId)
                     end
                 end
             end
-            if q.isTutorial == true and Addon.TutorialQuest then
-                Addon.TutorialQuest:OnQuestResolved(self, q, q.resolution or "deleted")
-            end
             self:NotifyListeners("QUEST_DELETED", q)
             return true
         end

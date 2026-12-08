@@ -516,8 +516,9 @@ local function FormatPreparedStatusText(quest)
 end
 
 local function ApplyDetailStatusAndActivateLabel(tab, selectedQuest, isOffered, isPrepared, isCurrentActive)
-    local activateLabel = isPrepared and Addon.Locale:Get("BTN_TEST_QUEST") or Addon.Locale:Get("BTN_ACTIVATE")
-    local deactivateLabel = isPrepared and Addon.Locale:Get("BTN_STOP_TEST") or Addon.Locale:Get("BTN_DEACTIVATE")
+    local isShowcase = (selectedQuest.isTutorial == true)
+    local activateLabel = (isPrepared and not isShowcase) and Addon.Locale:Get("BTN_TEST_QUEST") or Addon.Locale:Get("BTN_ACTIVATE")
+    local deactivateLabel = (isPrepared and not isShowcase) and Addon.Locale:Get("BTN_STOP_TEST") or Addon.Locale:Get("BTN_DEACTIVATE")
 
     if isOffered then
         tab.detailStatus:SetText(Addon.Locale:Get("STATUS_PENDING"))
@@ -527,12 +528,12 @@ local function ApplyDetailStatusAndActivateLabel(tab, selectedQuest, isOffered, 
             statusText = statusText .. "\n|cC5C29E" .. selectedQuest.migrationReason .. "|r"
         end
         tab.detailStatus:SetText(statusText)
-    elseif isPrepared then
+    elseif isPrepared and not isShowcase then
         tab.detailStatus:SetText(FormatPreparedStatusText(selectedQuest))
         tab.btnActivate:SetText(isCurrentActive and deactivateLabel or activateLabel)
     else
         local resolution = Addon.QuestRepository:GetQuestResolution(selectedQuest)
-        if resolution == nil then
+        if not isShowcase and resolution == nil then
             tab.detailStatus:SetText(Addon.Locale:Get("STATUS_PENDING"))
         elseif resolution == "failed" or selectedQuest.failed then
             tab.detailStatus:SetText(Addon.Locale:Get("STATUS_FAILED"))
@@ -1004,7 +1005,7 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
     local canReadParchment = (not isOffered) and (not needsMigration) and (selectedQuest.parchmentEnabled == true)
     if tab.btnAcceptOffered then tab.btnAcceptOffered:SetHidden(not isOffered) end
     if tab.btnRejectOffered then tab.btnRejectOffered:SetHidden((not isOffered) or isTutorial) end
-    if tab.btnSendDirect then tab.btnSendDirect:SetHidden((not isPrepared) or needsMigration) end
+    if tab.btnSendDirect then tab.btnSendDirect:SetHidden((not isPrepared) or isTutorial or needsMigration) end
     if tab.btnCopy then tab.btnCopy:SetHidden(not canCopy) end
     if tab.btnMigrate then tab.btnMigrate:SetHidden(not needsMigration) end
     if tab.btnShareCoop then tab.btnShareCoop:SetHidden(true) end
@@ -1204,8 +1205,9 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
 
     local isPrepared = Addon.QuestRepository:IsPreparedQuest(selectedQuest)
     local isOffered = Addon.QuestRepository:IsOfferedQuest(selectedQuest)
+    local isTutorial = (selectedQuest.isTutorial == true)
     local isCurrentActive = (activeQuest and activeQuest.id == selectedQuest.id)
-    local isPlayerView = (not isPrepared) or isCurrentActive
+    local isPlayerView = (not isPrepared) or isTutorial or isCurrentActive
 
     local bullet = "|t16:16:/esoui/art/miscellaneous/bullet.dds|t "
     local missionHeight = 0
@@ -1291,7 +1293,7 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
     end
     tab.detailDescBody:SetDimensions(495, descHeight)
 
-    local objLines = BuildObjectiveLines(selectedQuest, isPrepared, isCurrentActive)
+    local objLines = BuildObjectiveLines(selectedQuest, isPrepared and (not isTutorial), isCurrentActive)
     local objAnchor, objOffsetX, objOffsetY, objHeight
     if #objLines > 0 then
         tab.detailObjHeader:SetHidden(false)
@@ -1315,7 +1317,7 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
         end
     end
 
-    local isMasterSummary = isPrepared and not isCurrentActive
+    local isMasterSummary = isPrepared and (not isTutorial) and (not isCurrentActive)
     local dlgAnchor, dlgOffsetX, dlgOffsetY, dialoguesHeight = UpdateSpokenDialoguesSection(
         tab, selectedQuest, isMasterSummary, bullet, objAnchor, objOffsetX, objOffsetY
     )

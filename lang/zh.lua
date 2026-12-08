@@ -14,6 +14,7 @@ RPQuest.Locales["zh"] = {
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
+    SECTION_SHOWCASE_QUESTS = "SHOWCASE (%d)",
     SECTION_PENDING_QUESTS = "待处理 (%d)",
     SECTION_ACTIVE_QUESTS = "任务 (%d)",
     SECTION_PREPARED_QUESTS = "准备中 (%d)",
@@ -342,9 +343,6 @@ RPQuest.Locales["zh"] = {
     TUTORIAL_3_TARGET_2_NAME = "Sheep",
     TUTORIAL_3_TARGET_2_MSG = "可选目标已消灭！",
     TUTORIAL_3_COMPLETION_MSG = "RPQuest Showcase 全部完成！现在你可以创建自己的任务并通过游戏邮件分享了。",
-    BTN_RESET_TUTORIAL = "重置教程",
-    DLG_RESET_TUTORIAL_TITLE = "重置 RPQuest Showcase",
-    DLG_RESET_TUTORIAL_TEXT = "这将移除所有内置的 RPQuest Showcase 任务并从第 1 步重新开始。你自己的任务和复制的任务不会受到影响。是否继续？",
     WORLD_PROFILE_STATUS_GREEN = "世界档案 (%s)：兼容（DLC 与位面状态正常）。",
     WORLD_PROFILE_STATUS_RED_DLC = "世界档案 (%s)：缺少所需 DLC/章节访问权限！",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "世界档案 (%s)：检测到地图位面/POI 状态不一致。",

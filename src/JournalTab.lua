@@ -166,12 +166,11 @@ function JournalTab:Refresh()
             if activeQuest then
                 selectedQuest = activeQuest
             else
+                local buckets = QuestList:PartitionQuestsBySection(allQuests)
+                QuestList:EnsureExpandedSectionWithQuests(self, buckets, activeQuest)
                 local openKey = QuestList:GetExpandedSectionKey(self)
-                if openKey then
-                    local buckets = QuestList:PartitionQuestsBySection(allQuests)
-                    if buckets[openKey] and buckets[openKey][1] then
-                        selectedQuest = buckets[openKey][1]
-                    end
+                if openKey and buckets[openKey] and buckets[openKey][1] then
+                    selectedQuest = buckets[openKey][1]
                 end
                 if not selectedQuest and allQuests[1] then
                     selectedQuest = allQuests[1]

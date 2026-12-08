@@ -182,9 +182,6 @@ function QuestLifecycle:FinalizeCompletedQuest(repo, quest)
         repo.savedVars.activeQuestId = nil
     end
     repo:InvalidateActiveTargetCache()
-    if Addon.TutorialQuest then
-        Addon.TutorialQuest:OnQuestResolved(repo, quest, Addon.Constants.QUEST_RESOLUTION.COMPLETED)
-    end
 end
 
 function QuestLifecycle:FinalizeFailedQuest(repo, quest)
@@ -197,9 +194,6 @@ function QuestLifecycle:FinalizeFailedQuest(repo, quest)
     end
     repo:InvalidateActiveTargetCache()
     repo:NotifyListeners("QUEST_FAILED", quest)
-    if Addon.TutorialQuest then
-        Addon.TutorialQuest:OnQuestResolved(repo, quest, Addon.Constants.QUEST_RESOLUTION.FAILED)
-    end
 end
 
 local function FindMissedRequiredObjective(quest)
@@ -319,9 +313,6 @@ function QuestLifecycle:RejectOfferedQuest(repo, questId)
         return false, nil
     end
     q.resolution = Addon.Constants.QUEST_RESOLUTION.REJECTED
-    if Addon.TutorialQuest then
-        Addon.TutorialQuest:OnQuestResolved(repo, q, Addon.Constants.QUEST_RESOLUTION.REJECTED)
-    end
     repo:DeleteQuest(q.id)
     repo:NotifyListeners("QUEST_REJECTED", q)
     return true, q

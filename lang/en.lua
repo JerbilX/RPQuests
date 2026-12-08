@@ -14,6 +14,7 @@ RPQuest.Locales["en"] = {
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
+    SECTION_SHOWCASE_QUESTS = "SHOWCASE (%d)",
     SECTION_PENDING_QUESTS = "PENDING (%d)",
     SECTION_ACTIVE_QUESTS = "QUESTS (%d)",
     SECTION_PREPARED_QUESTS = "PREPARING (%d)",
@@ -342,9 +343,6 @@ RPQuest.Locales["en"] = {
     TUTORIAL_3_TARGET_2_NAME = "Sheep",
     TUTORIAL_3_TARGET_2_MSG = "Optional target eliminated!",
     TUTORIAL_3_COMPLETION_MSG = "RPQuest Showcase complete! You are ready to create your own quests in Preparing and share them via in-game mail.",
-    BTN_RESET_TUTORIAL = "Reset Tutorial",
-    DLG_RESET_TUTORIAL_TITLE = "Reset RPQuest Showcase",
-    DLG_RESET_TUTORIAL_TEXT = "This will remove all built-in RPQuest Showcase quests and restart from Step 1. Your own quests and copied quests will not be affected. Continue?",
     WORLD_PROFILE_STATUS_GREEN = "World Profile (%s): Compatible (DLC & phasing OK).",
     WORLD_PROFILE_STATUS_RED_DLC = "World Profile (%s): Missing required DLC/Chapter access!",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "World Profile (%s): Different map phasing/POI state detected.",

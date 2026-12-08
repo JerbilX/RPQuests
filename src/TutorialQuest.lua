@@ -201,26 +201,12 @@ local STEP_DEFINITIONS = {
 
 local function EnsureTutorialState(savedVars)
     if type(savedVars) ~= "table" then
-        return { steps = {} }
+        return {}
     end
     if type(savedVars.tutorialState) ~= "table" then
         savedVars.tutorialState = {}
     end
-    if type(savedVars.tutorialState.steps) ~= "table" then
-        savedVars.tutorialState.steps = {}
-    end
     return savedVars.tutorialState
-end
-
-local function EnsureStepEntry(state, step)
-    if type(state.steps[step]) ~= "table" then
-        state.steps[step] = {
-            seeded = false,
-            resolved = false,
-            resolution = nil,
-        }
-    end
-    return state.steps[step]
 end
 
 function TutorialQuest:GetStepDefinition(step)
@@ -234,14 +220,14 @@ function TutorialQuest:BuildQuestRecordForStep(repo, step, newId)
     end
 
     local L = Addon.Locale
-    local statuses = Addon.Constants.QUEST_STATUS
     local roles = Addon.Constants.QUEST_ROLE
+    local lifecycles = Addon.Constants.QUEST_LIFECYCLE
     local targets = def.buildTargets()
     local discoveries = def.buildDiscoveries()
     local dialogues = def.buildDialogues()
 
     local data = {
-        status = statuses.OFFERED,
+        lifecycle = lifecycles.DRAFT,
         senderDisplayName = "",
         senderCharacterName = L:Get("TUTORIAL_SENDER_NAME"),
         recipientAccount = "",
@@ -274,96 +260,12 @@ function TutorialQuest:BuildQuestRecordForStep(repo, step, newId)
         L:Get(def.descKey),
         targets,
         data,
-        roles.RECEIVED
+        roles.PREPARED
     )
     quest.isTutorial = true
     quest.tutorialStep = def.step
     quest.createdAt = GetTimeStamp() or 0
     return quest
-end
-
-local function SyncTargetsWithCanonical(existingTargets, canonicalTargets)
-    local updated = {}
-    for i, canon in ipairs(canonicalTargets) do
-        local prev = type(existingTargets) == "table" and existingTargets[i] or nil
-        if type(prev) == "table" then
-            canon.currentCount = math.min(canon.requiredCount or 1, math.max(0, tonumber(prev.currentCount) or 0))
-        end
-        updated[i] = canon
-    end
-    return updated
-end
-
-local function SyncDiscoveriesWithCanonical(existingDiscoveries, canonicalDiscoveries)
-    local updated = {}
-    for i, canon in ipairs(canonicalDiscoveries) do
-        local prev = type(existingDiscoveries) == "table" and existingDiscoveries[i] or nil
-        if type(prev) == "table" then
-            canon.discovered = (prev.discovered == true)
-        end
-        updated[i] = canon
-    end
-    return updated
-end
-
-local function SyncDialoguesWithCanonical(existingDialogues, canonicalDialogues)
-    local updated = {}
-    for i, canon in ipairs(canonicalDialogues) do
-        local prev = type(existingDialogues) == "table" and existingDialogues[i] or nil
-        if type(prev) == "table" then
-            canon.executed = (prev.executed == true)
-            canon.parchmentUnlocked = (prev.parchmentUnlocked == true)
-            canon.vampireAltUnlocked = (prev.vampireAltUnlocked == true)
-        end
-        updated[i] = canon
-    end
-    return updated
-end
-
-function TutorialQuest:RefreshExistingQuest(repo, quest)
-    if type(quest) ~= "table" or quest.isTutorial ~= true then
-        return false
-    end
-    local step = tonumber(quest.tutorialStep)
-    if not step or not self:GetStepDefinition(step) then
-        return false
-    end
-
-    local canonical = self:BuildQuestRecordForStep(repo, step, quest.id)
-    if not canonical then
-        return false
-    end
-
-    quest.title = canonical.title
-    quest.description = canonical.description
-    quest.completionMessage = canonical.completionMessage
-    quest.senderDisplayName = canonical.senderDisplayName
-    quest.senderCharacterName = canonical.senderCharacterName
-    quest.icon = canonical.icon
-    quest.zoneId = canonical.zoneId
-    quest.mapId = canonical.mapId
-    quest.mapName = canonical.mapName
-    quest.worldX = canonical.worldX
-    quest.worldY = canonical.worldY
-    quest.worldZ = canonical.worldZ
-    quest.targetX = canonical.targetX
-    quest.targetY = canonical.targetY
-    quest.sequentialDiscoveries = canonical.sequentialDiscoveries
-    quest.stealthMode = canonical.stealthMode
-    quest.recommendHideMapAreas = canonical.recommendHideMapAreas
-    quest.parchmentEnabled = canonical.parchmentEnabled
-    quest.parchmentMedium = canonical.parchmentMedium
-    quest.targets = SyncTargetsWithCanonical(quest.targets, canonical.targets)
-    quest.discoveries = SyncDiscoveriesWithCanonical(quest.discoveries, canonical.discoveries)
-    quest.dialogues = SyncDialoguesWithCanonical(quest.dialogues, canonical.dialogues)
-    quest.schemaVersion = canonical.schemaVersion
-    quest.needsMigration = nil
-    quest.migrationReason = nil
-
-    if Addon.QuestMigration then
-        Addon.QuestMigration:MigrateQuestRecord(quest)
-    end
-    return true
 end
 
 function TutorialQuest:SeedStep(repo, step, notify)
@@ -372,12 +274,6 @@ function TutorialQuest:SeedStep(repo, step, notify)
     end
     local def = self:GetStepDefinition(step)
     if not def then
-        return nil
-    end
-
-    local state = EnsureTutorialState(repo.savedVars)
-    local entry = EnsureStepEntry(state, step)
-    if entry.seeded then
         return nil
     end
 
@@ -394,7 +290,6 @@ function TutorialQuest:SeedStep(repo, step, notify)
         repo._questById[quest.id] = quest
     end
 
-    entry.seeded = true
     if notify ~= false then
         repo:NotifyListeners("QUEST_CREATED", quest)
     end
@@ -402,7 +297,7 @@ function TutorialQuest:SeedStep(repo, step, notify)
 end
 
 local function ClearTutorialQuests(repo, state)
-    state.steps = {}
+    state.steps = nil
     local keptQuests = {}
     local hadActiveTutorial = false
     for _, q in ipairs(repo.savedVars.quests or {}) do
@@ -425,88 +320,22 @@ local function ClearTutorialQuests(repo, state)
     return false
 end
 
-function TutorialQuest:ResetTutorial(repo)
-    if not repo or not repo.savedVars then
-        return nil
-    end
-    local state = EnsureTutorialState(repo.savedVars)
-    local activeCleared = ClearTutorialQuests(repo, state)
-    local currentVersion = Addon.Constants and Addon.Constants.METADATA and Addon.Constants.METADATA.VERSION
-    if currentVersion then
-        state.lastShowcaseVersion = currentVersion
-    end
-    if activeCleared then
-        repo:NotifyListeners("ACTIVE_QUEST_CHANGED", nil)
-    end
-    return self:SeedStep(repo, 1, true)
-end
-
 function TutorialQuest:InitializeForRepository(repo)
     if not repo or not repo.savedVars then
         return
     end
     local state = EnsureTutorialState(repo.savedVars)
     local currentVersion = Addon.Constants and Addon.Constants.METADATA and Addon.Constants.METADATA.VERSION
-    if currentVersion and state.lastShowcaseVersion ~= currentVersion then
+    local needsReseed = (currentVersion and state.lastShowcaseVersion ~= currentVersion)
+        or (not state.lastShowcaseVersion and not state.seeded)
+    if needsReseed then
         ClearTutorialQuests(repo, state)
-        state.lastShowcaseVersion = currentVersion
-    end
-
-    for _, q in ipairs(repo.savedVars.quests or {}) do
-        if q.isTutorial == true and q.tutorialStep then
-            local step = tonumber(q.tutorialStep)
-            if step and self:GetStepDefinition(step) then
-                local entry = EnsureStepEntry(state, step)
-                entry.seeded = true
-                if q.completed then
-                    entry.resolved = true
-                    entry.resolution = Addon.Constants.QUEST_RESOLUTION.COMPLETED
-                elseif q.failed then
-                    entry.resolved = true
-                    entry.resolution = Addon.Constants.QUEST_RESOLUTION.FAILED
-                end
-                self:RefreshExistingQuest(repo, q)
-            end
+        for step = 1, self.TOTAL_STEPS do
+            self:SeedStep(repo, step, false)
         end
-    end
-
-    local step1 = EnsureStepEntry(state, 1)
-    if not step1.seeded then
-        self:SeedStep(repo, 1, false)
-    elseif step1.resolution == Addon.Constants.QUEST_RESOLUTION.COMPLETED then
-        local step2 = EnsureStepEntry(state, 2)
-        if not step2.seeded then
-            self:SeedStep(repo, 2, false)
-        elseif step2.resolution == Addon.Constants.QUEST_RESOLUTION.COMPLETED then
-            local step3 = EnsureStepEntry(state, 3)
-            if not step3.seeded then
-                self:SeedStep(repo, 3, false)
-            end
+        if currentVersion then
+            state.lastShowcaseVersion = currentVersion
         end
+        state.seeded = true
     end
-end
-
-function TutorialQuest:OnQuestResolved(repo, quest, resolution)
-    if not repo or not repo.savedVars or type(quest) ~= "table" or quest.isTutorial ~= true then
-        return nil
-    end
-    local step = tonumber(quest.tutorialStep)
-    if not step or not self:GetStepDefinition(step) then
-        return nil
-    end
-
-    local state = EnsureTutorialState(repo.savedVars)
-    local entry = EnsureStepEntry(state, step)
-    entry.seeded = true
-    entry.resolved = true
-    entry.resolution = resolution
-
-    if resolution == Addon.Constants.QUEST_RESOLUTION.COMPLETED and step < self.TOTAL_STEPS then
-        local nextStep = step + 1
-        local nextEntry = EnsureStepEntry(state, nextStep)
-        if not nextEntry.seeded then
-            return self:SeedStep(repo, nextStep, true)
-        end
-    end
-    return nil
 end

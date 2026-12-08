@@ -190,7 +190,7 @@ return function(T)
         AssertTrue(RPQuest.JournalTab.listScroll ~= nil, "listScroll ZO_ScrollContainer created")
         AssertEqual(RPQuest.JournalTab.listScroll._template, "ZO_ScrollContainer", "listScroll uses ZO_ScrollContainer")
         AssertEqual(RPQuest.JournalTab.listScroll:IsHidden(), false, "listScroll is visible after Refresh")
-        AssertEqual(#RPQuest.JournalTab.rowBindings, 18, "All 16 quests plus section headers are bound without 15-row cap")
+        AssertEqual(#RPQuest.JournalTab.rowBindings, 19, "All 16 quests plus section headers are bound without 15-row cap")
         local _, childHeight = RPQuest.JournalTab.listScrollChild:GetDimensions()
         AssertTrue(childHeight >= 16 * 30 + 30, "listScrollChild height expands to fit all rows")
     end)
@@ -1000,8 +1000,8 @@ return function(T)
 
         -- Check dynamic Y-anchor of Sent header shifts smoothly during animation
         local _, _, _, _, _, sentYMid = secSent.headerBtn:GetAnchor(1)
-        -- missions header (30) + missions children (15) + preparing header (30) + preparing children (23) = 98
-        AssertEqual(sentYMid, 98, "Sent header Y-anchor tracks animated heights of sections above")
+        -- showcase header (30) + missions header (30) + missions children (15) + preparing header (30) + preparing children (23) = 128
+        AssertEqual(sentYMid, 128, "Sent header Y-anchor tracks animated heights of sections above")
 
         -- Finish animations
         secMissions.timeline:StepTo(0)
@@ -3332,37 +3332,38 @@ return function(T)
         tab.RefreshEditorPane = origRefreshEditor
     end)
 
-    RunTest("Issue #378: Journal accordion order (missions -> pending -> preparing -> sent -> completed) and always-visible Quests empty state", function()
+    RunTest("Issue #378: Journal accordion order (showcase -> missions -> pending -> preparing -> sent -> completed) and always-visible Quests empty state", function()
         local roles = RPQuest.Constants.QUEST_ROLE
         local repo = RPQuest.QuestRepository
-        local expectedOrder = { "missions", "pending", "preparing", "sent", "completed" }
+        local expectedOrder = { "showcase", "missions", "pending", "preparing", "sent", "completed" }
 
         -- 1. Canonical section order in JournalAccordion
-        AssertEqual(#RPQuest.JournalAccordion.QUEST_SECTIONS, 5, "Five canonical accordion sections")
+        AssertEqual(#RPQuest.JournalAccordion.QUEST_SECTIONS, 6, "Six canonical accordion sections")
         for i, key in ipairs(expectedOrder) do
             AssertEqual(RPQuest.JournalAccordion.QUEST_SECTIONS[i], key, "QUEST_SECTIONS[" .. i .. "] == " .. key)
             AssertEqual(RPQuest.JournalAccordion.SECTION_DEFINITIONS[i].key, key, "SECTION_DEFINITIONS[" .. i .. "] == " .. key)
         end
 
-        -- 2. Empty quest list (#allQuests == 0): Quests (0) header and empty-state message remain visible
+        -- 2. Empty quest list (#allQuests == 0): Showcase (0) and Quests (0) headers remain visible; Showcase expands
         repo:Initialize({ quests = {} })
         local tab = RPQuest.JournalTab
         tab:Initialize()
-        tab.collapsedSections = { missions = false, pending = true, preparing = true, sent = true, completed = true }
+        tab.collapsedSections = { showcase = true, missions = false, pending = true, preparing = true, sent = true, completed = true }
         tab.panel:SetHidden(false)
         tab:Refresh()
 
+        local secShowcase = tab.accordionSections.showcase
         local secMissions = tab.accordionSections.missions
         AssertEqual(tab.listScroll:IsHidden(), false, "listScroll stays visible when #allQuests == 0")
+        AssertEqual(secShowcase.isVisible, true, "Showcase section is always visible when #allQuests == 0")
         AssertEqual(secMissions.isVisible, true, "Quests section is always visible when #allQuests == 0")
         AssertEqual(secMissions.headerBtn:IsHidden(), false, "QUESTS (0) header is visible when #allQuests == 0")
         AssertTrue(secMissions.headerBtn:GetText():find("QUESTS %(0%)", 1, false) ~= nil, "Header displays QUESTS (0)")
-        AssertEqual(tab.collapsedSections.missions, false, "Quests section stays expanded when #allQuests == 0")
-        AssertEqual(secMissions.emptyLabel ~= nil and secMissions.emptyLabel:IsHidden(), false, "Quests emptyLabel is visible when expanded with 0 quests")
-        AssertEqual(secMissions.emptyLabel:GetText(), RPQuest.Locale:Get("EMPTY_ACTIVE_QUESTS"), "Quests emptyLabel shows localized empty-state message")
-        AssertEqual(tab.rowBindings[1].sectionKey, "missions", "First rowBinding is Quests header")
-        AssertEqual(tab.rowBindings[2].isEmptyMessage, true, "Second rowBinding is Quests empty-state message")
-        AssertEqual(tab.rowBindings[2].text, RPQuest.Locale:Get("EMPTY_ACTIVE_QUESTS"), "Second rowBinding text matches localized message")
+        AssertEqual(tab.collapsedSections.showcase, false, "Showcase section expands when #allQuests == 0")
+        AssertEqual(secShowcase.emptyLabel ~= nil and secShowcase.emptyLabel:IsHidden(), false, "Showcase emptyLabel is visible when expanded with 0 quests")
+        AssertEqual(tab.rowBindings[1].sectionKey, "showcase", "First rowBinding is Showcase header")
+        AssertEqual(tab.rowBindings[2].isEmptyMessage, true, "Second rowBinding is Showcase empty-state message")
+        AssertEqual(tab.rowBindings[3].sectionKey, "missions", "Third rowBinding is Quests header")
         for _, key in ipairs({ "pending", "preparing", "sent", "completed" }) do
             AssertEqual(tab.accordionSections[key].isVisible, false, key .. " section is hidden when empty")
             AssertEqual(tab.accordionSections[key].headerBtn:IsHidden(), true, key .. " headerBtn is hidden when empty")
