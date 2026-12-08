@@ -1002,7 +1002,7 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
     local needsMigration = isPrepared and (selectedQuest.needsMigration == true)
     local isTutorial = (selectedQuest.isTutorial == true)
     local canCopy = (isPrepared and not needsMigration) or isTutorial
-    local canReadParchment = (not needsMigration) and (selectedQuest.parchmentEnabled == true)
+    local canReadParchment = (not isOffered) and (not needsMigration) and (selectedQuest.parchmentEnabled == true)
     if tab.btnAcceptOffered then tab.btnAcceptOffered:SetHidden(not isOffered) end
     if tab.btnRejectOffered then tab.btnRejectOffered:SetHidden((not isOffered) or isTutorial) end
     if tab.btnSendDirect then tab.btnSendDirect:SetHidden((not isPrepared) or needsMigration) end
@@ -1020,14 +1020,6 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
         if tab.btnCopy and canCopy then
             tab.btnCopy:ClearAnchors()
             tab.btnCopy:SetAnchor(TOPLEFT, tab.btnAcceptOffered, BOTTOMLEFT, 0, 10)
-        end
-        if tab.btnReadParchment and canReadParchment then
-            tab.btnReadParchment:ClearAnchors()
-            if tab.btnCopy and canCopy then
-                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnCopy, TOPRIGHT, 12, 0)
-            else
-                tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnAcceptOffered, BOTTOMLEFT, 0, 10)
-            end
         end
     elseif needsMigration then
         tab.btnActivate:SetHidden(true)
