@@ -3,6 +3,7 @@
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -215,8 +216,10 @@ function Announcements:GetAvailableParchments(quest)
     end
     if type(quest.dialogues) == "table" then
         for _, dlg in ipairs(quest.dialogues) do
-            if type(dlg) == "table" and dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true then
-                table.insert(items, { kind = "dialogue", quest = quest, dialogue = dlg })
+            if type(dlg) == "table" then
+                if dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true then
+                    table.insert(items, { kind = "dialogue", quest = quest, dialogue = dlg })
+                end
             end
         end
     end
@@ -304,6 +307,21 @@ function Announcements:AnnounceDiscovery(_quest, point)
     emitDiscoveryStyleMessage(point.message)
 end
 
+function Announcements:AnnounceDialogueVampireFeed(_quest, dialogue)
+    if type(dialogue) ~= "table" then
+        return
+    end
+    local rawText = type(dialogue.vampireAltText) == "string" and dialogue.vampireAltText or ""
+    local text = rawText:gsub("^%s+", ""):gsub("%s+$", "")
+    if text == "" and type(dialogue.response) == "string" then
+        text = dialogue.response:gsub("^%s+", ""):gsub("%s+$", "")
+    end
+    if text == "" then
+        return
+    end
+    emitDiscoveryStyleMessage(text)
+end
+
 function Announcements:AnnounceTargetCustomMessage(_quest, target, overrideText)
     local rawText = (type(overrideText) == "string" and overrideText ~= "")
         and overrideText
@@ -349,9 +367,15 @@ function Announcements:AnnounceMailDecodeError(message, senderDisplayName)
     CHAT_SYSTEM:AddMessage(Addon.Constants.UI.CHAT_PREFIX .. "|cFF4444" .. chatText .. "|r")
 end
 
-function Announcements:AnnounceVampireInteractRefusal()
+function Announcements:AnnounceVampireInteractRefusal(variant)
     local mainText = Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_TITLE")
-    local subText = Addon.Locale:Get("CSA_VAMPIRE_REFUSAL_SUBTITLE")
+    local subKey = "CSA_VAMPIRE_REFUSAL_SUBTITLE"
+    if variant == "mesmerize" then
+        subKey = "CSA_VAMPIRE_REFUSAL_MESMERIZE"
+    elseif variant == "feed" then
+        subKey = "CSA_VAMPIRE_REFUSAL_FEED"
+    end
+    local subText = Addon.Locale:Get(subKey)
     local soundId = SOUNDS.GENERAL_ALERT_ERROR or SOUNDS.QUEST_STEP_FAILED
     emitLargeBanner(mainText, subText, soundId, CENTER_SCREEN_ANNOUNCE_TYPE_QUEST_PROGRESSION_CHANGED)
 end

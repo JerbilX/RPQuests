@@ -6,6 +6,7 @@
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -109,6 +110,7 @@ end
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 function QuestLifecycle:AreAllObjectivesCompleted(_repo, questOrTargets, discoveriesArg, dialoguesArg)
     local targets, discoveries, dialogues
     if discoveriesArg == nil and dialoguesArg == nil and CheckQuestTable(questOrTargets) then
@@ -143,6 +145,7 @@ end
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 function QuestLifecycle:CanManuallyCompleteQuest(repo, quest)
     if not quest or quest.completed or quest.failed or repo:IsOfferedQuest(quest) then
         return false
@@ -425,6 +428,7 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
     for _, dlg in ipairs(q.dialogues or {}) do
         dlg.executed = false
         dlg.parchmentUnlocked = false
+        dlg.vampireAltUnlocked = false
     end
     q.completed = false
     q.failed = false

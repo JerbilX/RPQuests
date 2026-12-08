@@ -3060,29 +3060,28 @@ return function(T)
         AssertEqual(text1:find("NPC Dialogues", 1, true), nil, "Detail pane still hides X / Y dialogue progress counter")
         AssertEqual(text1:find("Secret Witness", 1, true), nil, "Spoken NPC is not duplicated in detailObjText")
         AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Spoken dialogues header visible after 1 dialogue executed")
-        AssertTrue(tab.detailDialoguesHeader:GetText():find("SPOKEN DIALOGUES (1)", 1, true) ~= nil, "Header shows spoken count without total")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED (1)", 1, true) ~= nil, "Header shows spoken count without total")
         AssertEqual(tab.detailDialoguesHeader:GetText():find("/ 2", 1, true), nil, "Header does not reveal total dialogue count")
-        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Spoken dialogues section collapsed by default")
+        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Information Gathered section expanded by default")
 
-        -- Expand collapsible section
+        -- Collapse collapsible section
         local onClicked = tab.detailDialoguesHeader:GetHandler("OnClicked")
-        AssertTrue(type(onClicked) == "function", "Spoken dialogues header has OnClicked handler")
-        onClicked()
-        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Spoken dialogues body visible when expanded")
+        AssertTrue(type(onClicked) == "function", "Information Gathered header has OnClicked handler")
         local spokenBody1 = tab.detailDialoguesText:GetText()
         AssertTrue(spokenBody1:find("Secret Witness", 1, true) ~= nil, "Expanded section shows executed NPC name")
         AssertTrue(spokenBody1:find("Secret reply", 1, true) ~= nil, "Expanded section shows executed NPC response")
         AssertEqual(spokenBody1:find("Hidden Courier", 1, true), nil, "Unexecuted NPC #2 remains hidden")
         AssertEqual(spokenBody1:find("Another reply", 1, true), nil, "Unexecuted NPC #2 response remains hidden")
 
-        -- Collapse again
+        -- Collapse on click
         onClicked()
-        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Spoken dialogues body collapses on second click")
+        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Information Gathered body collapses on first click")
 
         repo:MarkDialogueTriggered(rxDlg.id, 2)
         tab:Refresh()
-        AssertTrue(tab.detailDialoguesHeader:GetText():find("SPOKEN DIALOGUES (2)", 1, true) ~= nil, "Header updates spoken count to 2")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED (2)", 1, true) ~= nil, "Header updates spoken count to 2")
         onClicked()
+        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Information Gathered body expands on second click")
         local spokenBody2 = tab.detailDialoguesText:GetText()
         AssertTrue(spokenBody2:find("Hidden Courier", 1, true) ~= nil, "Second executed NPC appears when expanded")
         AssertTrue(spokenBody2:find("Another reply", 1, true) ~= nil, "Second executed NPC response appears when expanded")
@@ -3905,6 +3904,66 @@ return function(T)
         SCENE_MANAGER:Hide("loreReaderCustomKeyboard")
         SCENE_MANAGER:Hide("questJournal")
         tab.selectedQuestId = nil
+    end)
+
+    RunTest("Issue #418: Editor Vampire Feed controls, Information Gathered journal section, and 7-locale coverage", function()
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        local requiredKeys = {
+            "CSA_VAMPIRE_REFUSAL_MESMERIZE",
+            "CSA_VAMPIRE_REFUSAL_FEED",
+            "OPT_DIALOGUE_VAMPIRE_ALT_ENABLED",
+            "LABEL_DIALOGUE_VAMPIRE_ALT_TEXT",
+            "LABEL_SPOKEN_DIALOGUES_HEADER",
+        }
+        for _, lang in ipairs(allLangs) do
+            local tbl = RPQuest.Locales[lang]
+            AssertTrue(type(tbl) == "table", "Locale table exists for " .. lang)
+            for _, key in ipairs(requiredKeys) do
+                AssertTrue(type(tbl[key]) == "string" and tbl[key] ~= "", "Missing locale key " .. key .. " in " .. lang)
+            end
+        end
+
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        mockState.loreReaderCalls = {}
+        mockState.alerts = {}
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+        repo:SetLastInteractedNpc("Merchant Valen", 381)
+        tab.btnAddLastNpc:GetHandler("OnClicked")(tab.btnAddLastNpc)
+
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire body container hidden when disabled")
+        ZO_CheckButton_SetCheckState(tab.chkDlgVampireAltEnabled, true)
+        tab.chkDlgVampireAltEnabled.toggleFunction(tab.chkDlgVampireAltEnabled, true)
+        tab:RefreshEditorPane()
+
+        local draft = repo:GetDraft()
+        AssertEqual(draft.dialogues[1].vampireAltEnabled, true, "Checkbox enables vampireAltEnabled on dialogue")
+        AssertEqual(tab.dlgVampireIsOpen, true, "Vampire accordion opens when enabled")
+        AssertEqual(tab.dlgVampireTimeline:IsPlaying(), true, "Vampire accordion animates open via timeline")
+
+        tab.dlgVampireAltTextEdit:SetText("Hidden note behind the counter.")
+        tab.dlgVampireAltTextEdit:GetHandler("OnTextChanged")(tab.dlgVampireAltTextEdit)
+        AssertEqual(draft.dialogues[1].vampireAltText, "Hidden note behind the counter.", "EditBox updates vampireAltText")
+
+        local saved = repo:SaveDraft("Vampire UI Test", "Verify detail Information Gathered.")
+        local received = repo:ImportQuestFromCode(RPQuest.ShareCodec:EncodeQuest(saved), "@Master")
+        repo:SetActiveQuest(received.id)
+        repo:MarkDialogueTriggered(received.id, 1, { viaVampireAlt = true })
+
+        tab:SelectQuest(received.id)
+        AssertEqual(tab.detailDlgParchmentsHeader:IsHidden(), true, "Unlocked parchments header stays hidden for Feed clues")
+        AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Information Gathered header visible after Feed resolution")
+        AssertTrue(string.find(tab.detailDialoguesHeader:GetText(), "INFORMATION GATHERED (1)", 1, true) ~= nil, "Header uses Information Gathered label")
+        AssertTrue(string.find(tab.detailDialoguesText:GetText(), "Hidden note behind the counter.", 1, true) ~= nil, "Information Gathered displays Feed clue text")
+        AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER is not opened for Feed clues")
     end)
 
 end

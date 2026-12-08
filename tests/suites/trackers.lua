@@ -2020,4 +2020,116 @@ return function(T)
         _G.GetNormalizedWorldPosition = origGetNormWorld
     end)
 
+    RunTest("Issue #418: CombatTracker detects Vampire Feed (ignoring normal kills & Blade of Woe) and emits discovery-style message", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        mockState.playerInCombat = false
+        mockState.isInteracting = false
+        mockState.showingDialog = false
+        mockState.loreReaderCalls = {}
+        mockState.csaMessages = {}
+        mockState.chatMessages = {}
+        mockState.abilityIcons = {
+            [101] = "/esoui/art/icons/ability_1handed_001.dds",
+            [202] = "/esoui/art/icons/ability_darkbrotherhood_bladeofwoe.dds",
+            [33152] = "/esoui/art/icons/ability_u26_vampire_synergy_feed.dds",
+        }
+
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        local resolutions = RPQuest.Constants.QUEST_RESOLUTION
+        RPQuest.QuestRepository:Initialize({
+            nextId = 10,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Midnight Hunger",
+                    description = "Extract clues in the dark.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    resolution = resolutions.ACCEPTED,
+                    completed = false,
+                    zoneId = 381,
+                    dialogues = {
+                        {
+                            npcName = "Night Courier",
+                            zoneId = 381,
+                            clue = "Ask courier",
+                            response = "Normal talk.",
+                            executed = false,
+                            vampireAltEnabled = true,
+                            vampireAltText = "Courier clue: 'Deliver the seal to the chapel.'",
+                            vampireAltUnlocked = false,
+                        },
+                        {
+                            npcName = "Harbor Watch",
+                            zoneId = 381,
+                            clue = "Ask watch",
+                            response = "Normal watch.",
+                            executed = false,
+                            vampireAltEnabled = true,
+                            vampireAltText = "Watch clue: 'Gate unlocked after midnight.'",
+                            vampireAltUnlocked = false,
+                        },
+                    },
+                },
+            },
+        })
+        RPQuest.QuestRepository:SetActiveQuest(1)
+        RPQuest.CombatTracker:Initialize()
+
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        _G.GetUnitWorldPosition = function() return 381, 10000, 0, 20000 end
+        local q = RPQuest.QuestRepository:GetQuestById(1)
+        AssertEqual(RPQuest.CombatTracker._isSynergyRegistered, true, "Synergy listener registered when active quest has vampireAltEnabled dialogue")
+
+        -- 1. Normal weapon kill and Blade of Woe kill MUST NOT resolve the dialogue
+        EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED, false, "Slash", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Night Courier", 2, 100, 0, 0, false, 1, 501, 101)
+        AssertEqual(q.dialogues[1].executed, false, "Normal weapon kill does not execute dialogue")
+        EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED, false, "Blade of Woe", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Night Courier", 2, 100, 0, 0, false, 1, 502, 202)
+        AssertEqual(q.dialogues[1].executed, false, "Blade of Woe kill does not execute dialogue")
+        AssertEqual(#mockState.csaMessages, 0, "No CSA emitted on non-feed kills")
+
+        -- 2. Direct Vampire Feed abilityId kill resolves dialogue 1 and emits discovery-style message (no LORE_READER)
+        EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED, false, "Feed", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Night Courier^m", 2, 100, 0, 0, false, 1, 503, 33152)
+        AssertEqual(q.dialogues[1].executed, true, "Vampire Feed executes dialogue 1")
+        AssertEqual(q.dialogues[1].vampireAltUnlocked, true, "Vampire Feed unlocks vampireAltUnlocked")
+        AssertEqual(q.completed, false, "Quest still pending dialogue 2")
+        AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER is not opened on Vampire Feed")
+        AssertTrue(#mockState.csaMessages >= 2, "Dialogue progress + discovery-style Feed clue emitted")
+        AssertEqual(mockState.csaMessages[#mockState.csaMessages].category, CSA_CATEGORY_SMALL_TEXT, "Feed clue uses small discovery-style CSA")
+        AssertEqual(mockState.csaMessages[#mockState.csaMessages].mainText, "Courier clue: 'Deliver the seal to the chapel.'", "Feed clue CSA shows vampireAltText")
+        AssertTrue(string.find(mockState.chatMessages[#mockState.chatMessages], "Courier clue: 'Deliver the seal to the chapel.'", 1, true) ~= nil, "Feed clue logged to chat")
+
+        -- 3. Synergy prompt + killcam death with abilityId=0 resolves dialogue 2 and completes quest
+        mockState.now = 3000
+        mockState.reticleExists = true
+        mockState.reticleIsPlayer = false
+        mockState.reticleIsDead = false
+        mockState.reticleName = "Harbor Watch"
+        mockState.currentSynergy = {
+            hasSynergy = true,
+            name = "Feed",
+            icon = "/esoui/art/icons/ability_u26_vampire_synergy_feed.dds",
+            abilityId = 40350,
+        }
+        EVENT_MANAGER:FireEvent(EVENT_SYNERGY_ABILITY_CHANGED)
+        mockState.currentSynergy = nil
+        mockState.now = 3003
+        mockState.csaMessages = {}
+        mockState.chatMessages = {}
+        EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED_XP, false, "", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Harbor Watch", 2, 100, 0, 0, false, 1, 504, 0)
+        AssertEqual(q.dialogues[2].executed, true, "Synergy-window Vampire Feed executes dialogue 2")
+        AssertEqual(q.completed, true, "Dialogue-only quest completes after second Vampire Feed")
+        AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER not opened on second Vampire Feed")
+        AssertEqual(mockState.csaMessages[#mockState.csaMessages].mainText, "Watch clue: 'Gate unlocked after midnight.'", "Second Feed clue CSA shows dialogue 2 vampireAltText")
+        AssertEqual(RPQuest.CombatTracker._isSynergyRegistered, false, "Synergy listener unregistered after quest completion")
+
+        mockState.abilityIcons = nil
+        mockState.currentSynergy = nil
+        mockState.now = nil
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+    end)
+
 end

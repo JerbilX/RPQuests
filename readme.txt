@@ -28,8 +28,8 @@ Key Features:
 - NPC, Duel & Discovery Objectives: Capture NPCs or duel targets under your
   reticle, or mark hidden exploration points with optional sequential order.
 - Native NPC Dialogue Injection: Bind custom dialogue lines, unlockable
-  parchment notes, and player responses to up to 4 ESO NPCs without altering
-  original options.
+  parchment notes, Stage 4 Vampire Feed alternatives,
+  and player responses to up to 4 ESO NPCs without altering original options.
 - Parchment Reader & Custom Icons: Present quests as optional parchment notes
   (11 native styles) in ESO's Lore Reader, require staying undetected, and tag
   quests with Black Hand, Search, or Steal icons.

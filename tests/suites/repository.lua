@@ -1888,4 +1888,69 @@ return function(T)
         AssertEqual(saved.dialogues[1].parchmentUnlocked, false, "ResetQuest resets parchmentUnlocked to false")
     end)
 
+    RunTest("Issue #418: schema v10 migration, vampire Feed draft/save/load/dup, and unlock/reset lifecycle", function()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local sv = {
+            nextId = 4,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = 9,
+                    title = "V9 Dialogue Quest",
+                    description = "Legacy v9 dialogue",
+                    role = roles.RECEIVED,
+                    dialogues = {
+                        { npcName = "Townsman", zoneId = 381, clue = "Ask", response = "Nothing." },
+                        {
+                            npcName = "Citizen",
+                            zoneId = 381,
+                            clue = "Inspect",
+                            response = "Go away.",
+                            vampireAltEnabled = true,
+                            vampireAltText = "Ledger entry.",
+                        },
+                    },
+                },
+            },
+        }
+        repo:Initialize(sv)
+
+        local q1 = repo:GetQuestById(1)
+        AssertEqual(q1.schemaVersion, 10, "v9 quest migrated to v10")
+        AssertEqual(q1.dialogues[1].vampireAltEnabled, false, "v9 dialogue defaults vampireAltEnabled to false")
+        AssertEqual(q1.dialogues[1].vampireAltText, "", "v9 dialogue defaults vampireAltText to empty")
+        AssertEqual(q1.dialogues[1].vampireAltUnlocked, false, "v9 dialogue defaults vampireAltUnlocked to false")
+        AssertEqual(q1.dialogues[2].vampireAltEnabled, true, "v9 vampireAltEnabled preserved")
+        AssertEqual(q1.dialogues[2].vampireAltText, "Ledger entry.", "v9 vampireAltText preserved")
+
+        repo:ResetDraft()
+        repo:UpdateDraftFields({ title = "Vampire Contract", description = "Uncover the ledger." })
+        local _, idx = repo:AddDraftDialogue("Curator", 381, "Normal reply.", "Ask curator")
+        repo:UpdateDraftDialogue(idx, {
+            vampireAltEnabled = true,
+            vampireAltText = "Hidden ledger page found nearby.",
+        })
+        local saved = repo:SaveDraft()
+        AssertEqual(saved.dialogues[1].vampireAltEnabled, true, "SaveDraft persists vampireAltEnabled")
+        AssertEqual(saved.dialogues[1].vampireAltText, "Hidden ledger page found nearby.", "SaveDraft persists vampireAltText")
+
+        local loaded = repo:LoadQuestIntoDraft(saved.id)
+        AssertEqual(loaded.dialogues[1].vampireAltEnabled, true, "LoadQuestIntoDraft restores vampireAltEnabled")
+        AssertEqual(loaded.dialogues[1].vampireAltText, "Hidden ledger page found nearby.", "LoadQuestIntoDraft restores vampireAltText")
+
+        local dup = repo:DuplicateQuest(saved.id)
+        AssertEqual(dup.dialogues[1].vampireAltEnabled, true, "DuplicateQuest preserves vampireAltEnabled")
+        AssertEqual(dup.dialogues[1].vampireAltText, "Hidden ledger page found nearby.", "DuplicateQuest preserves vampireAltText")
+
+        repo:SetActiveQuest(saved.id)
+        local trigOk = repo:MarkDialogueTriggered(saved.id, 1, { viaVampireAlt = true })
+        AssertEqual(trigOk, true, "MarkDialogueTriggered viaVampireAlt succeeds")
+        AssertEqual(saved.dialogues[1].executed, true, "Dialogue marked executed")
+        AssertEqual(saved.dialogues[1].vampireAltUnlocked, true, "vampireAltUnlocked set to true")
+
+        repo:ResetQuest(saved.id)
+        AssertEqual(saved.dialogues[1].vampireAltUnlocked, false, "ResetQuest clears vampireAltUnlocked")
+    end)
+
 end

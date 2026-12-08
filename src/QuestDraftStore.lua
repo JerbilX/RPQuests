@@ -10,6 +10,7 @@
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
+-- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -182,6 +183,9 @@ function QuestDraftStore:EnsureDraft(draft)
         if type(dlg) == "table" then
             dlg.required = (dlg.required == true)
             dlg.executed = false
+            dlg.vampireAltEnabled = (dlg.vampireAltEnabled == true)
+            dlg.vampireAltText = type(dlg.vampireAltText) == "string" and dlg.vampireAltText or ""
+            dlg.vampireAltUnlocked = false
             if type(dlg.announcementMessage) ~= "string" then
                 dlg.announcementMessage = nil
             end
@@ -225,6 +229,9 @@ function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExe
                     parchmentBody = type(d.parchmentBody) == "string" and d.parchmentBody or "",
                     parchmentMedium = self:NormalizeParchmentMedium(d.parchmentMedium),
                     parchmentUnlocked = preserveExecuted and (d.parchmentUnlocked == true) or false,
+                    vampireAltEnabled = (d.vampireAltEnabled == true),
+                    vampireAltText = type(d.vampireAltText) == "string" and d.vampireAltText or "",
+                    vampireAltUnlocked = preserveExecuted and (d.vampireAltUnlocked == true) or false,
                     poiIndex = dPoi,
                     masterPoiCompleted = dPoiDone,
                 })
@@ -534,6 +541,9 @@ function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, c
         parchmentBody = "",
         parchmentMedium = self:NormalizeParchmentMedium(nil),
         parchmentUnlocked = false,
+        vampireAltEnabled = false,
+        vampireAltText = "",
+        vampireAltUnlocked = false,
         poiIndex = pIdx,
         masterPoiCompleted = pDone,
     })
@@ -591,6 +601,12 @@ function QuestDraftStore:UpdateDraftDialogue(repo, index, fields, silent)
     end
     if fields.parchmentMedium ~= nil then
         entry.parchmentMedium = self:NormalizeParchmentMedium(fields.parchmentMedium)
+    end
+    if fields.vampireAltEnabled ~= nil then
+        entry.vampireAltEnabled = (fields.vampireAltEnabled == true)
+    end
+    if fields.vampireAltText ~= nil then
+        entry.vampireAltText = tostring(fields.vampireAltText)
     end
     if not silent then
         repo:NotifyListeners("DRAFT_UPDATED", draft)

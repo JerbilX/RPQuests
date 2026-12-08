@@ -179,6 +179,7 @@ BindDelegates(Addon.QuestRuntime, {
     "IsPlayerInsideTargetLocation", "IsPlayerInsideQuestArea",
     "FindPendingTarget", "RecordTargetEliminated",
     "HasPendingDiscoveries", "MarkDiscoveryTriggered", "MarkDialogueTriggered",
+    "FindPendingVampireFeedDialogue",
     "RecordPlayerDetected", "FindDialogueForActiveQuest",
 })
 

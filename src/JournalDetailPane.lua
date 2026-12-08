@@ -115,7 +115,7 @@ local function BuildDetailHeaderAndBody(tab, pane, panelName)
     end
     dialoguesHeader:SetHandler("OnClicked", function()
         PlaySound(SOUNDS.DEFAULT_CLICK)
-        tab.detailDialoguesCollapsed = (tab.detailDialoguesCollapsed == false)
+        tab.detailDialoguesCollapsed = (tab.detailDialoguesCollapsed ~= true)
         DetailPane.Refresh(tab)
     end)
     dialoguesHeader:SetHidden(true)
@@ -201,7 +201,10 @@ local function BuildDetailMapControls(tab, contentParent, panelName)
             local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
             local dlgIdx = btn._rpqDialogueIndex
             local dlg = q and q.dialogues and dlgIdx and q.dialogues[dlgIdx]
-            if q and dlg and dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true and Addon.Announcements and Addon.Announcements.ShowDialogueParchment then
+            if not q or not dlg or not Addon.Announcements then
+                return
+            end
+            if dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true and Addon.Announcements.ShowDialogueParchment then
                 Addon.Announcements:ShowDialogueParchment(q, dlg, { autoOpen = false })
             end
         end)
@@ -743,8 +746,11 @@ local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary,
         for _, dlg in ipairs(selectedQuest.dialogues or {}) do
             if dlg.executed == true then
                 local npcName = dlg.npcName or ""
-                local response = type(dlg.response) == "string"
-                    and dlg.response:gsub("^%s+", ""):gsub("%s+$", "")
+                local rawLine = (dlg.vampireAltUnlocked == true and type(dlg.vampireAltText) == "string" and dlg.vampireAltText ~= "")
+                    and dlg.vampireAltText
+                    or dlg.response
+                local response = type(rawLine) == "string"
+                    and rawLine:gsub("^%s+", ""):gsub("%s+$", "")
                     or ""
                 if response ~= "" then
                     table.insert(spokenLines, bullet .. "|cE8D5A0" .. npcName .. ":|r " .. response)
@@ -763,7 +769,7 @@ local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary,
         return baseAnchor, baseOffsetX, baseOffsetY, 0
     end
 
-    local isCollapsed = (tab.detailDialoguesCollapsed ~= false)
+    local isCollapsed = (tab.detailDialoguesCollapsed == true)
     local arrowTex = isCollapsed and "/esoui/art/buttons/tree_closed_up.dds" or "/esoui/art/buttons/tree_open_up.dds"
     local titleColor = isCollapsed and "|cC5C29E" or "|cFFFFFF"
     local headerText = string.format("|t22:22:%s|t %s%s|r", arrowTex, titleColor, Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER", #spokenLines))
@@ -811,6 +817,7 @@ local function UpdateUnlockedParchmentsSection(tab, selectedQuest, isMasterSumma
 
     for _, btn in ipairs(tab.detailDlgParchmentButtons) do
         btn._rpqDialogueIndex = nil
+        btn._rpqParchmentKind = nil
         btn:SetHidden(true)
     end
 
