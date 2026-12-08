@@ -154,10 +154,10 @@ function EditorPane.Build(tab, parent)
         tab.discoveryMsgEdit,
         tab.clueEdit,
         tab.dlgResponseEdit,
+        tab.dlgVampireAltTextEdit,
         tab.dlgAnnouncementEdit,
         tab.dlgParchmentTitleEdit,
         tab.dlgParchmentBodyEdit,
-        tab.dlgVampireAltTextEdit,
         tab.completionEdit,
     }, tab.editorScroll)
 end

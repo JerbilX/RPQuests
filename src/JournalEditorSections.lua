@@ -685,8 +685,56 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgResponseBg = dlgResponseBg
     tab.dlgResponseEdit = dlgResponseEdit
 
+    local vampireHeaderBg = WINDOW_MANAGER:CreateControl(panelName .. "_DlgVampireHeaderBg", dlgBody, CT_BACKDROP)
+    vampireHeaderBg:SetDimensions(510, 30)
+    vampireHeaderBg:SetAnchor(TOPLEFT, dlgResponseBg, BOTTOMLEFT, 0, 10)
+    vampireHeaderBg:SetCenterColor(0.10, 0.06, 0.08, 0.78)
+    vampireHeaderBg:SetEdgeColor(0.48, 0.24, 0.28, 0.65)
+    tab.dlgVampireHeaderBg = vampireHeaderBg
+
+    tab.chkDlgVampireAltEnabled = CreateCheckButton(
+        panelName .. "_ChkDlgVampireAltEnabled", dlgBody,
+        Addon.Locale:Get("OPT_DIALOGUE_VAMPIRE_ALT_ENABLED"),
+        function(isChecked)
+            local idx = tab.selectedDialogueIndex
+            if idx then
+                Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltEnabled = isChecked })
+            end
+        end
+    )
+    tab.chkDlgVampireAltEnabled:SetAnchor(TOPLEFT, vampireHeaderBg, TOPLEFT, 8, 5)
+
+    local vampireContainer = WINDOW_MANAGER:CreateControl(panelName .. "_DlgVampireBodyContainer", dlgBody, CT_SCROLL)
+    vampireContainer:SetDimensions(510, 0)
+    vampireContainer:SetAnchor(TOPLEFT, vampireHeaderBg, BOTTOMLEFT, 0, 2)
+    vampireContainer:SetAlpha(0)
+    vampireContainer:SetHidden(true)
+    tab.dlgVampireBodyContainer = vampireContainer
+
+    local lblDlgVampireAltText = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireAltText", vampireContainer, CT_LABEL)
+    lblDlgVampireAltText:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 6)
+    if lblDlgVampireAltText.SetFont then lblDlgVampireAltText:SetFont("ZoFontGameBold") end
+    lblDlgVampireAltText:SetText(Addon.Locale:Get("LABEL_DIALOGUE_VAMPIRE_ALT_TEXT"))
+    tab.lblDlgVampireAltText = lblDlgVampireAltText
+
+    local dlgVampireAltTextBg, dlgVampireAltTextEdit = CreateEditBox(
+        panelName .. "_DlgVampireAltTextEdit", vampireContainer, 510, 52, limits.DIALOGUE_VAMPIRE_ALT_TEXT, true,
+        function(val)
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDialogueIndex
+            if idx and draft.dialogues and draft.dialogues[idx] then
+                Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltText = val }, true)
+            end
+        end
+    )
+    dlgVampireAltTextBg:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 28)
+    dlgVampireAltTextBg:SetCenterColor(0.10, 0.06, 0.08, 0.78)
+    dlgVampireAltTextBg:SetEdgeColor(0.48, 0.24, 0.28, 0.65)
+    tab.dlgVampireAltTextBg = dlgVampireAltTextBg
+    tab.dlgVampireAltTextEdit = dlgVampireAltTextEdit
+
     local lblDlgAnnouncement = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgAnnouncement", dlgBody, CT_LABEL)
-    lblDlgAnnouncement:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 234)
+    lblDlgAnnouncement:SetAnchor(TOPLEFT, vampireContainer, BOTTOMLEFT, 0, 8)
     if lblDlgAnnouncement.SetFont then lblDlgAnnouncement:SetFont("ZoFontGameBold") end
     lblDlgAnnouncement:SetText(Addon.Locale:Get("LABEL_DIALOGUE_ANNOUNCEMENT"))
     tab.lblDlgAnnouncement = lblDlgAnnouncement
@@ -702,13 +750,13 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             end
         end
     )
-    dlgAnnouncementBg:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 256)
+    dlgAnnouncementBg:SetAnchor(TOPLEFT, lblDlgAnnouncement, BOTTOMLEFT, 0, 4)
     tab.dlgAnnouncementBg = dlgAnnouncementBg
     tab.dlgAnnouncementEdit = dlgAnnouncementEdit
 
     local parchmentHeaderBg = WINDOW_MANAGER:CreateControl(panelName .. "_DlgParchmentHeaderBg", dlgBody, CT_BACKDROP)
     parchmentHeaderBg:SetDimensions(510, 30)
-    parchmentHeaderBg:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 294)
+    parchmentHeaderBg:SetAnchor(TOPLEFT, dlgAnnouncementBg, BOTTOMLEFT, 0, 8)
     parchmentHeaderBg:SetCenterColor(0.08, 0.08, 0.11, 0.78)
     parchmentHeaderBg:SetEdgeColor(0.42, 0.36, 0.22, 0.65)
     tab.dlgParchmentHeaderBg = parchmentHeaderBg
@@ -723,11 +771,11 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             end
         end
     )
-    tab.chkDlgParchmentEnabled:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 8, 299)
+    tab.chkDlgParchmentEnabled:SetAnchor(TOPLEFT, parchmentHeaderBg, TOPLEFT, 8, 5)
 
     local parchmentContainer = WINDOW_MANAGER:CreateControl(panelName .. "_DlgParchmentBodyContainer", dlgBody, CT_SCROLL)
     parchmentContainer:SetDimensions(510, 0)
-    parchmentContainer:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 326)
+    parchmentContainer:SetAnchor(TOPLEFT, parchmentHeaderBg, BOTTOMLEFT, 0, 2)
     parchmentContainer:SetAlpha(0)
     parchmentContainer:SetHidden(true)
     tab.dlgParchmentBodyContainer = parchmentContainer
@@ -801,52 +849,6 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     dlgParchmentBodyBg:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 146)
     tab.dlgParchmentBodyBg = dlgParchmentBodyBg
     tab.dlgParchmentBodyEdit = dlgParchmentBodyEdit
-
-    local vampireHeaderBg = WINDOW_MANAGER:CreateControl(panelName .. "_DlgVampireHeaderBg", dlgBody, CT_BACKDROP)
-    vampireHeaderBg:SetDimensions(510, 30)
-    vampireHeaderBg:SetAnchor(TOPLEFT, parchmentContainer, BOTTOMLEFT, 0, 8)
-    vampireHeaderBg:SetCenterColor(0.10, 0.06, 0.08, 0.78)
-    vampireHeaderBg:SetEdgeColor(0.48, 0.24, 0.28, 0.65)
-    tab.dlgVampireHeaderBg = vampireHeaderBg
-
-    tab.chkDlgVampireAltEnabled = CreateCheckButton(
-        panelName .. "_ChkDlgVampireAltEnabled", dlgBody,
-        Addon.Locale:Get("OPT_DIALOGUE_VAMPIRE_ALT_ENABLED"),
-        function(isChecked)
-            local idx = tab.selectedDialogueIndex
-            if idx then
-                Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltEnabled = isChecked })
-            end
-        end
-    )
-    tab.chkDlgVampireAltEnabled:SetAnchor(TOPLEFT, vampireHeaderBg, TOPLEFT, 8, 5)
-
-    local vampireContainer = WINDOW_MANAGER:CreateControl(panelName .. "_DlgVampireBodyContainer", dlgBody, CT_SCROLL)
-    vampireContainer:SetDimensions(510, 0)
-    vampireContainer:SetAnchor(TOPLEFT, vampireHeaderBg, BOTTOMLEFT, 0, 2)
-    vampireContainer:SetAlpha(0)
-    vampireContainer:SetHidden(true)
-    tab.dlgVampireBodyContainer = vampireContainer
-
-    local lblDlgVampireAltText = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireAltText", vampireContainer, CT_LABEL)
-    lblDlgVampireAltText:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 6)
-    if lblDlgVampireAltText.SetFont then lblDlgVampireAltText:SetFont("ZoFontGameBold") end
-    lblDlgVampireAltText:SetText(Addon.Locale:Get("LABEL_DIALOGUE_VAMPIRE_ALT_TEXT"))
-    tab.lblDlgVampireAltText = lblDlgVampireAltText
-
-    local dlgVampireAltTextBg, dlgVampireAltTextEdit = CreateEditBox(
-        panelName .. "_DlgVampireAltTextEdit", vampireContainer, 510, 52, limits.DIALOGUE_VAMPIRE_ALT_TEXT, true,
-        function(val)
-            local draft = Addon.QuestRepository:GetDraft()
-            local idx = tab.selectedDialogueIndex
-            if idx and draft.dialogues and draft.dialogues[idx] then
-                Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltText = val }, true)
-            end
-        end
-    )
-    dlgVampireAltTextBg:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 28)
-    tab.dlgVampireAltTextBg = dlgVampireAltTextBg
-    tab.dlgVampireAltTextEdit = dlgVampireAltTextEdit
 end
 
 function EditorSections.BuildRulesSection(tab, rulesBody, panelName)
