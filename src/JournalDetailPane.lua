@@ -72,7 +72,6 @@ local function BuildDetailHeaderAndBody(tab, pane, panelName)
 
     local descBody = CreateDetailLabel(contentParent, panelName .. "_DetailDescBody", 495, 104, "ZoFontWinH4", locLabel, BOTTOMLEFT, 25, 12)
     if descBody.SetColor then descBody:SetColor(0.77, 0.76, 0.62, 1) end
-    if descBody.SetMaxLineCount then descBody:SetMaxLineCount(5) end
     tab.detailDescBody = descBody
 
     local divider = WINDOW_MANAGER:CreateControl(panelName .. "_DetailDivider", contentParent, CT_TEXTURE)
@@ -1280,7 +1279,17 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
 
     local descText = (selectedQuest.description and selectedQuest.description ~= "" and selectedQuest.description)
         or Addon.Locale:Get("LABEL_NO_DESCRIPTION")
+    tab.detailDescBody:SetDimensions(495, 0)
     tab.detailDescBody:SetText(descText)
+    local dTextHeight = tab.detailDescBody.GetTextHeight and tab.detailDescBody:GetTextHeight()
+    local descHeight
+    if dTextHeight then
+        descHeight = math.max(32, dTextHeight + 12)
+    else
+        local _, newlines = descText:gsub("\n", "\n")
+        descHeight = math.max(32, (newlines + 1) * 24)
+    end
+    tab.detailDescBody:SetDimensions(495, descHeight)
 
     local objLines = BuildObjectiveLines(selectedQuest, isPrepared, isCurrentActive)
     local objAnchor, objOffsetX, objOffsetY, objHeight
@@ -1322,6 +1331,6 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
     )
     UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepared, anchorControl, offsetX, offsetY)
     if tab.detailScrollChild and tab.detailScrollChild.SetDimensions then
-        tab.detailScrollChild:SetDimensions(526, math.max(650, 715 + missionHeight + objHeight + dialoguesHeight + parchmentsHeight + completionHeight + math.max(0, statusHeight - 24) + extraMapHeight))
+        tab.detailScrollChild:SetDimensions(526, math.max(650, 715 + math.max(0, descHeight - 104) + missionHeight + objHeight + dialoguesHeight + parchmentsHeight + completionHeight + math.max(0, statusHeight - 24) + extraMapHeight))
     end
 end

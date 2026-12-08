@@ -936,15 +936,21 @@ local function BuildNormalizedDraftFields(repo, draft, fallbackTitle)
         cleanSenderChar = repo:GetPlayerCharacterName()
     end
 
+    local rawDescription = tostring(draft.description or ""):gsub("\r\n", "\n"):gsub("\r", "\n")
+    if rawDescription:match("^%s*$") then
+        rawDescription = ""
+    end
+
     local fields = {
         title = cleanTitle,
-        description = (draft.description or ""):gsub("^%s+", ""):gsub("%s+$", ""),
+        description = rawDescription,
         clue = (draft.clue or ""):gsub("^%s+", ""):gsub("%s+$", ""),
         completionMessage = (draft.completionMessage or ""):gsub("^%s+", ""):gsub("%s+$", ""),
         recipientAccount = repo:NormalizeAccountName(draft.recipientAccount),
         recipientCharacterName = repo:NormalizeCharacterName(draft.recipientCharacterName),
         senderCharacterName = cleanSenderChar,
     }
+    draft.description = fields.description
     draft.clue = fields.clue
     draft.completionMessage = fields.completionMessage
     draft.recipientAccount = fields.recipientAccount

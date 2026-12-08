@@ -1953,4 +1953,43 @@ return function(T)
         AssertEqual(saved.dialogues[1].vampireAltUnlocked, false, "ResetQuest clears vampireAltUnlocked")
     end)
 
+    RunTest("Issue #457: SaveDraft, CommitDraftChanges, DuplicateQuest, and TutorialQuest refresh preserve description line breaks and indentation", function()
+        local repo = RPQuest.QuestRepository
+        local store = RPQuest.QuestDraftStore
+        repo:Initialize({ nextId = 1, quests = {} })
+
+        local indentedDesc = "    First paragraph.\n\n    Second paragraph.\n        Sub-indented line."
+        local saved = repo:SaveDraft("Formatted Quest", indentedDesc)
+        AssertTrue(saved ~= nil, "SaveDraft succeeds with indented multi-paragraph description")
+        AssertEqual(saved.description, indentedDesc, "SaveDraft preserves leading indentation and internal line breaks")
+
+        store:LoadQuestIntoDraft(repo, saved.id)
+        local editedDesc = "  Updated lead.\r\n\r\n      Indented second."
+        repo:UpdateDraftFields({ description = editedDesc })
+        local committed = store:CommitDraftChanges(repo)
+        AssertTrue(committed ~= nil, "CommitDraftChanges succeeds")
+        AssertEqual(committed.description, "  Updated lead.\n\n      Indented second.", "CommitDraftChanges normalizes CRLF and preserves indentation")
+
+        local dup = repo:DuplicateQuest(committed.id)
+        AssertTrue(dup ~= nil, "DuplicateQuest succeeds")
+        AssertEqual(dup.description, committed.description, "DuplicateQuest preserves description line breaks and indentation")
+
+        local blankQuest = repo:SaveDraft("Whitespace Only", "   \n  \r\n\t ")
+        AssertEqual(blankQuest.description, "", "Whitespace-only description normalizes to empty string")
+
+        -- TutorialQuest refresh preserves canonical description formatting
+        local tut = RPQuest.TutorialQuest:BuildQuestRecordForStep(repo, 1, 900)
+        tut.description = "stale"
+        local prevLocaleDesc = RPQuest.Locale:Get("TUTORIAL_1_DESC")
+        local activeLang = RPQuest.Locale:GetLanguage()
+        local langTable = RPQuest.Locales and RPQuest.Locales[activeLang]
+        if langTable then
+            langTable.TUTORIAL_1_DESC = indentedDesc
+            local refreshed = RPQuest.TutorialQuest:RefreshExistingQuest(repo, tut)
+            langTable.TUTORIAL_1_DESC = prevLocaleDesc
+            AssertEqual(refreshed, true, "TutorialQuest:RefreshExistingQuest succeeds")
+            AssertEqual(tut.description, indentedDesc, "TutorialQuest refresh preserves description line breaks and indentation")
+        end
+    end)
+
 end
