@@ -840,7 +840,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.lblDlgParchmentBody = lblDlgParchmentBody
 
     local dlgParchmentBodyBg, dlgParchmentBodyEdit = CreateEditBox(
-        panelName .. "_DlgParchmentBodyEdit", parchmentContainer, 510, 52, limits.DIALOGUE_PARCHMENT_BODY, true,
+        panelName .. "_DlgParchmentBodyEdit", parchmentContainer, 510, 140, limits.DIALOGUE_PARCHMENT_BODY, true,
         function(val)
             local draft = Addon.QuestRepository:GetDraft()
             local idx = tab.selectedDialogueIndex
