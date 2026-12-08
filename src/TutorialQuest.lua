@@ -401,6 +401,46 @@ function TutorialQuest:SeedStep(repo, step, notify)
     return quest
 end
 
+local function ClearTutorialQuests(repo, state)
+    state.steps = {}
+    local keptQuests = {}
+    local hadActiveTutorial = false
+    for _, q in ipairs(repo.savedVars.quests or {}) do
+        if q.isTutorial == true then
+            if repo.savedVars.activeQuestId == q.id then
+                hadActiveTutorial = true
+            end
+            if repo._questById and q.id then
+                repo._questById[q.id] = nil
+            end
+        else
+            table.insert(keptQuests, q)
+        end
+    end
+    repo.savedVars.quests = keptQuests
+    if hadActiveTutorial or (repo.savedVars.activeQuestId and repo._questById and not repo._questById[repo.savedVars.activeQuestId]) then
+        repo.savedVars.activeQuestId = nil
+        return true
+    end
+    return false
+end
+
+function TutorialQuest:ResetTutorial(repo)
+    if not repo or not repo.savedVars then
+        return nil
+    end
+    local state = EnsureTutorialState(repo.savedVars)
+    local activeCleared = ClearTutorialQuests(repo, state)
+    local currentVersion = Addon.Constants and Addon.Constants.METADATA and Addon.Constants.METADATA.VERSION
+    if currentVersion then
+        state.lastShowcaseVersion = currentVersion
+    end
+    if activeCleared then
+        repo:NotifyListeners("ACTIVE_QUEST_CHANGED", nil)
+    end
+    return self:SeedStep(repo, 1, true)
+end
+
 function TutorialQuest:InitializeForRepository(repo)
     if not repo or not repo.savedVars then
         return
@@ -408,21 +448,7 @@ function TutorialQuest:InitializeForRepository(repo)
     local state = EnsureTutorialState(repo.savedVars)
     local currentVersion = Addon.Constants and Addon.Constants.METADATA and Addon.Constants.METADATA.VERSION
     if currentVersion and state.lastShowcaseVersion ~= currentVersion then
-        state.steps = {}
-        local keptQuests = {}
-        for _, q in ipairs(repo.savedVars.quests or {}) do
-            if q.isTutorial == true then
-                if repo._questById and q.id then
-                    repo._questById[q.id] = nil
-                end
-            else
-                table.insert(keptQuests, q)
-            end
-        end
-        repo.savedVars.quests = keptQuests
-        if repo.savedVars.activeQuestId and repo._questById and not repo._questById[repo.savedVars.activeQuestId] then
-            repo.savedVars.activeQuestId = nil
-        end
+        ClearTutorialQuests(repo, state)
         state.lastShowcaseVersion = currentVersion
     end
 

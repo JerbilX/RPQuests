@@ -328,4 +328,67 @@ return function(h)
 
         Addon.Constants.METADATA.VERSION = origVersion
     end)
+
+    RunTest("Tutorial: ResetTutorial clears tutorial state/quests, clears activeQuestId, preserves user quests, and re-seeds Step 1", function()
+        local sv = ResetForTutorialTest("en")
+        local q1 = sv.quests[1]
+        local copied = Addon.QuestRepository:DuplicateQuest(q1.id)
+        AssertTrue(copied ~= nil, "Copied quest created")
+
+        Addon.QuestRepository:AcceptOfferedQuest(q1.id)
+        Addon.QuestRepository:MarkDialogueTriggered(q1.id, 1)
+        Addon.QuestRepository:MarkDialogueTriggered(q1.id, 2)
+        local q2 = sv.quests[3]
+        AssertTrue(q2 ~= nil and q2.tutorialStep == 2, "Step 2 seeded")
+        Addon.QuestRepository:AcceptOfferedQuest(q2.id)
+        AssertEqual(sv.activeQuestId, q2.id, "Step 2 is activeQuestId")
+
+        local resetQuest = Addon.TutorialQuest:ResetTutorial(Addon.QuestRepository)
+        AssertTrue(resetQuest ~= nil, "ResetTutorial returns freshly seeded Step 1")
+        AssertEqual(resetQuest.isTutorial, true, "Fresh quest is tutorial")
+        AssertEqual(resetQuest.tutorialStep, 1, "Fresh quest is Step 1")
+        AssertEqual(sv.activeQuestId, nil, "activeQuestId cleared when pointing to deleted tutorial quest")
+        AssertEqual(sv.tutorialState.steps[2], nil, "Step 2 state cleared")
+        AssertEqual(sv.tutorialState.steps[1].seeded, true, "Step 1 state re-seeded")
+        AssertEqual(#sv.quests, 2, "Only copied quest and fresh Step 1 remain")
+    end)
+
+    RunTest("Tutorial: UI reset button opens confirmation dialog and resets on confirm (all 7 locales)", function()
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        for _, lang in ipairs(allLangs) do
+            Addon.Locale:Initialize(lang)
+            for _, key in ipairs({ "BTN_RESET_TUTORIAL", "DLG_RESET_TUTORIAL_TITLE", "DLG_RESET_TUTORIAL_TEXT" }) do
+                local val = Addon.Locale:Get(key)
+                AssertTrue(type(val) == "string" and val ~= "" and val ~= key, "Missing/empty " .. key .. " in " .. lang)
+            end
+        end
+
+        local sv = ResetForTutorialTest("en")
+        Addon.JournalTab:Initialize()
+        local btn = Addon.JournalTab.resetTutorialBtn
+        AssertTrue(btn ~= nil, "resetTutorialBtn created in left column")
+        AssertEqual(btn:IsHidden(), false, "resetTutorialBtn is visible")
+
+        local shownDialogName = nil
+        local origShowDialog = _G.ZO_Dialogs_ShowDialog
+        _G.ZO_Dialogs_ShowDialog = function(name)
+            shownDialogName = name
+        end
+        btn:GetHandler("OnClicked")()
+        _G.ZO_Dialogs_ShowDialog = origShowDialog
+
+        AssertEqual(shownDialogName, "RPQUEST_RESET_TUTORIAL", "Clicking resetTutorialBtn opens RPQUEST_RESET_TUTORIAL dialog")
+        local dlg = _G.ESO_Dialogs["RPQUEST_RESET_TUTORIAL"]
+        AssertTrue(dlg ~= nil and dlg.buttons and dlg.buttons[1] and dlg.buttons[1].callback, "Confirmation dialog registered with confirm callback")
+
+        local q1 = sv.quests[1]
+        Addon.QuestRepository:AcceptOfferedQuest(q1.id)
+        Addon.QuestRepository:MarkDialogueTriggered(q1.id, 1)
+        Addon.QuestRepository:MarkDialogueTriggered(q1.id, 2)
+        AssertEqual(#sv.quests, 2, "Step 1 + Step 2 present before dialog confirm")
+
+        dlg.buttons[1].callback()
+        AssertEqual(#sv.quests, 1, "Confirming dialog resets tutorial back to Step 1")
+        AssertEqual(sv.quests[1].tutorialStep, 1, "Remaining tutorial quest is Step 1")
+    end)
 end
