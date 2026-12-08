@@ -186,6 +186,27 @@ local function EnsureShareWorldProfileDialog()
     }
 end
 
+local function EnsureResetTutorialDialog()
+    if ESO_Dialogs["RPQUEST_RESET_TUTORIAL"] then
+        return
+    end
+    ESO_Dialogs["RPQUEST_RESET_TUTORIAL"] = {
+        title = { text = Addon.Locale:Get("DLG_RESET_TUTORIAL_TITLE") },
+        mainText = { text = Addon.Locale:Get("DLG_RESET_TUTORIAL_TEXT") },
+        buttons = {
+            {
+                text = Addon.Locale:Get("BTN_RESET_TUTORIAL"),
+                callback = function()
+                    if Addon.TutorialQuest and Addon.QuestRepository then
+                        Addon.TutorialQuest:ResetTutorial(Addon.QuestRepository)
+                    end
+                end,
+            },
+            { text = SI_DIALOG_CANCEL },
+        },
+    }
+end
+
 function JournalQuestList:BuildLeftColumn(tab, panel)
     local leftCol = WINDOW_MANAGER:CreateControl(PANEL_NAME .. "_LeftCol", panel, CT_CONTROL)
     leftCol:SetDimensions(340, 620)
@@ -250,7 +271,7 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     chkAutoOpen:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -10)
     local chkLabel = chkAutoOpen.GetNamedChild and chkAutoOpen:GetNamedChild("Label")
     if chkLabel and chkLabel.SetWidth then
-        chkLabel:SetWidth(300)
+        chkLabel:SetWidth(175)
     end
     ZO_CheckButton_SetCheckState(
         chkAutoOpen,
@@ -258,7 +279,20 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     )
     tab.chkAutoOpenJournalOnReceive = chkAutoOpen
 
+    tab.resetTutorialBtn = CreateStyledButton(
+        PANEL_NAME .. "_ResetTutorialBtn",
+        leftCol,
+        124,
+        28,
+        Addon.Locale:Get("BTN_RESET_TUTORIAL"),
+        function()
+            ZO_Dialogs_ShowDialog("RPQUEST_RESET_TUTORIAL")
+        end
+    )
+    tab.resetTutorialBtn:SetAnchor(BOTTOMRIGHT, leftCol, BOTTOMRIGHT, -8, -4)
+
     EnsureShareWorldProfileDialog()
+    EnsureResetTutorialDialog()
 end
 
 function JournalQuestList:ToggleSection(tab, sectionKey)
