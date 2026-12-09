@@ -50,7 +50,7 @@ return function(h)
         AssertEqual(d2.announcementMessage, "Information gathered", "Showcase 1 dialogue 2 announcement")
         AssertEqual(d2.parchmentEnabled, true, "Showcase 1 dialogue 2 enables note parchment")
         AssertEqual(d2.parchmentMedium, "note", "Showcase 1 dialogue 2 uses note medium")
-        AssertEqual(d2.parchmentTitle, "A Rat Problem!", "Showcase 1 dialogue 2 parchment title")
+        AssertEqual(d2.parchmentTitle, "Rats!", "Showcase 1 dialogue 2 parchment title")
         AssertTrue(type(d2.parchmentBody) == "string" and string.find(d2.parchmentBody, "Near the outer wall", 1, true) ~= nil, "Showcase 1 dialogue 2 parchment body set")
 
         AssertEqual(q2.icon, "steal", "Showcase 2 icon = steal")
