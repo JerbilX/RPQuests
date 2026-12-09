@@ -418,6 +418,46 @@ local function RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
         }
     end
 
+    if not ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"] then
+        ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"] = {
+            title = { text = Addon.Locale:Get("DLG_SHOWCASE_SAVE_TITLE") },
+            mainText = { text = Addon.Locale:Get("DLG_SHOWCASE_SAVE_TEXT") },
+            callback = function()
+                ZO_Dialog1Button1:ClearAnchors()
+                ZO_Dialog1Button1:SetAnchor(TOPLEFT, ZO_Dialog1Text, BOTTOMLEFT, 0, 23)
+                ZO_Dialog1Button2:ClearAnchors()
+                ZO_Dialog1Button2:SetAnchor(TOPLEFT, ZO_Dialog1Button1, BOTTOMLEFT, 0, 8)
+            end,
+            buttons = {
+                {
+                    text = Addon.Locale:Get("BTN_SHOWCASE_SAVE_COPY"),
+                    callback = function(dialog)
+                        local data = dialog and dialog.data
+                        if data and data.tab then
+                            Addon.JournalActions:SaveShowcaseDraftAsCopy(data)
+                        end
+                    end,
+                },
+                {
+                    text = Addon.Locale:Get("BTN_SHOWCASE_SAVE_OVERWRITE"),
+                    callback = function(dialog)
+                        local data = dialog and dialog.data
+                        if data and data.tab then
+                            Addon.JournalActions:CommitSaveDraft(
+                                data.tab,
+                                data.titleText,
+                                data.descText,
+                                data.compMsgText,
+                                data.recipientText,
+                                data.recipientCharText
+                            )
+                        end
+                    end,
+                },
+            },
+        }
+    end
+
     local function CanAbandonSelectedQuest()
         if (tab.viewMode ~= DETAIL_MODE and tab.viewMode ~= EDITOR_MODE) or not tab.selectedQuestId then
             return false
