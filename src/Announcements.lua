@@ -165,6 +165,30 @@ local function buildParchmentCompletionSection(quest)
     return Addon.Locale:Get("LABEL_COMPLETION_MESSAGE_HEADER") .. "\n\n" .. completionMsg
 end
 
+local function buildParchmentHeaderSection(quest)
+    local lines = {}
+    local fromName = (type(quest.senderCharacterName) == "string" and quest.senderCharacterName ~= "")
+        and stripEsoColorTags(quest.senderCharacterName)
+        or ((type(quest.senderDisplayName) == "string" and quest.senderDisplayName ~= "")
+            and stripEsoColorTags(quest.senderDisplayName)
+            or nil)
+    if fromName then
+        table.insert(lines, stripEsoColorTags(Addon.Locale:Get("MAIL_FROM_LABEL", fromName)))
+    end
+
+    local locText = (type(quest.mapName) == "string" and quest.mapName ~= "")
+        and stripEsoColorTags(quest.mapName)
+        or nil
+    if locText then
+        table.insert(lines, stripEsoColorTags(Addon.Locale:Get("LABEL_LOCATION", locText)))
+    end
+
+    if #lines == 0 then
+        return nil
+    end
+    return table.concat(lines, "\n")
+end
+
 local function buildParchmentProgressSection(quest)
     local sections = {}
     local objectivesSection = buildParchmentObjectivesSection(quest)
@@ -197,7 +221,16 @@ function Announcements:ShowQuestParchment(quest, options)
     end
 
     local title = (type(quest.title) == "string") and quest.title or ""
-    local body = (type(quest.description) == "string") and quest.description or ""
+    local headerSection = buildParchmentHeaderSection(quest)
+    local desc = (type(quest.description) == "string") and quest.description or ""
+    local body
+    if headerSection and desc ~= "" then
+        body = headerSection .. "\n\n" .. desc
+    elseif headerSection then
+        body = headerSection
+    else
+        body = desc
+    end
     local progressSection = buildParchmentProgressSection(quest)
     if progressSection then
         if body ~= "" then

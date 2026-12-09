@@ -3634,6 +3634,8 @@ return function(T)
             lifecycle = lifecycles.RECEIVED,
             resolution = "accepted",
             completed = false,
+            senderCharacterName = "Lady Laurent",
+            mapName = "Glenumbra",
             completionMessage = "  The ruins are safe once more.  ",
             targets = {
                 { name = "Cultist", currentCount = 0, requiredCount = 2 },
@@ -3649,6 +3651,7 @@ return function(T)
         -- 1. Pending required objectives in parchment (completionMessage hidden while incomplete)
         RPQuest.Announcements:ShowQuestParchment(quest, { autoOpen = false })
         local pendingBody = mockState.loreReaderCalls[1].body
+        AssertTrue(pendingBody:find("From: Lady Laurent\nLocation: Glenumbra\n\nFind the hidden trail.", 1, true) == 1, "Parchment includes sender and location header before description")
         AssertTrue(pendingBody:find("[ ] Eliminate Cultist: 0 / 2", 1, true) ~= nil, "Parchment shows [ ] for pending target")
         AssertTrue(pendingBody:find("[ ] Discovery #1", 1, true) ~= nil, "Parchment shows [ ] for pending required discovery")
         AssertTrue(pendingBody:find("[ ] Speak with Captain Velez", 1, true) ~= nil, "Parchment shows [ ] for pending required dialogue")
@@ -4246,7 +4249,7 @@ return function(T)
         mockState.loreReaderCalls = {}
         local shown = RPQuest.Announcements:ShowQuestParchment(repo:GetQuestById(q.id))
         AssertEqual(shown, true, "ShowQuestParchment opens LORE_READER")
-        AssertEqual(mockState.loreReaderCalls[1].body, multiParaDesc, "LORE_READER receives exact description line breaks and indentation")
+        AssertTrue(mockState.loreReaderCalls[1].body:find(multiParaDesc, 1, true) ~= nil, "LORE_READER receives exact description line breaks and indentation")
     end)
 
     RunTest("Issue #469: JournalDetailPane wraps long titles and anchors detailStatus dynamically", function()
