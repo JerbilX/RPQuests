@@ -250,7 +250,12 @@ function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex, option
     end
 
     local viaVampireAlt = (type(options) == "table" and options.viaVampireAlt == true)
+    local rawMethod = (type(options) == "table" and type(options.method) == "string") and options.method or nil
+    local method = (rawMethod == "dialogue" or rawMethod == "feed" or rawMethod == "mesmerize")
+        and rawMethod
+        or (viaVampireAlt and "feed" or "dialogue")
     dialogue.executed = true
+    dialogue.executedMethod = method
     if viaVampireAlt then
         if dialogue.vampireAltEnabled == true then
             dialogue.vampireAltUnlocked = true

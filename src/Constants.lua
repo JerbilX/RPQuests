@@ -20,7 +20,7 @@ Addon.Constants = {
     METADATA = {
         NAME = "RPQuest",
         TITLE = "RPQuest",
-        VERSION = "1.14.29",
+        VERSION = "1.14.30",
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {
@@ -87,6 +87,11 @@ Addon.Constants = {
     },
     DIALOGUE = {
         MAX_NPCS = 4,
+        SOURCE_LOCALE_KEYS = {
+            dialogue = "LABEL_DIALOGUE_SOURCE_DIALOGUE",
+            feed = "LABEL_DIALOGUE_SOURCE_FEED",
+            mesmerize = "LABEL_DIALOGUE_SOURCE_MESMERIZE",
+        },
     },
     TEXT_LIMITS = {
         TITLE = 80,

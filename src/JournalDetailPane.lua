@@ -868,6 +868,13 @@ local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary,
         return baseAnchor, baseOffsetX, baseOffsetY, 0
     end
 
+    local function GetDialogueSourceLabel(dlg)
+        local keys = Addon.Constants.DIALOGUE.SOURCE_LOCALE_KEYS
+        local method = type(dlg) == "table" and dlg.executedMethod or nil
+        local localeKey = keys[method] or keys.dialogue
+        return Addon.Locale:Get(localeKey)
+    end
+
     local spokenLines = {}
     if not isMasterSummary then
         for _, dlg in ipairs(selectedQuest.dialogues or {}) do
@@ -879,11 +886,12 @@ local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary,
                 local response = type(rawLine) == "string"
                     and rawLine:gsub("^%s+", ""):gsub("%s+$", "")
                     or ""
+                local sourceLabel = GetDialogueSourceLabel(dlg)
                 if response ~= "" then
-                    table.insert(spokenLines, bullet .. "|cE8D5A0" .. npcName .. ":|r " .. response)
+                    table.insert(spokenLines, bullet .. "|cAAAAAA[" .. sourceLabel .. "]|r |cE8D5A0" .. npcName .. ":|r " .. response)
                 else
-                    local spokenLine = Addon.Locale:Get("DIALOGUE_SPOKEN_FORMAT", npcName):gsub("^•%s*", bullet)
-                    table.insert(spokenLines, spokenLine)
+                    local spokenLine = Addon.Locale:Get("DIALOGUE_SPOKEN_FORMAT", npcName):gsub("^•%s*", "")
+                    table.insert(spokenLines, bullet .. "|cAAAAAA[" .. sourceLabel .. "]|r " .. spokenLine)
                 end
             end
         end
@@ -899,7 +907,7 @@ local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary,
     local isCollapsed = (tab.detailDialoguesCollapsed == true)
     local arrowTex = isCollapsed and "/esoui/art/buttons/tree_closed_up.dds" or "/esoui/art/buttons/tree_open_up.dds"
     local titleColor = isCollapsed and "|cC5C29E" or "|cFFFFFF"
-    local headerText = string.format("|t22:22:%s|t %s%s|r", arrowTex, titleColor, Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER", #spokenLines))
+    local headerText = string.format("|t22:22:%s|t %s%s|r", arrowTex, titleColor, Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER"))
 
     tab.detailDialoguesHeader:ClearAnchors()
     tab.detailDialoguesHeader:SetAnchor(TOPLEFT, baseAnchor, BOTTOMLEFT, baseOffsetX, baseOffsetY)
@@ -912,7 +920,7 @@ local function UpdateSpokenDialoguesSection(tab, selectedQuest, isMasterSummary,
         return tab.detailDialoguesHeader, 0, 14, 38
     end
 
-    local bodyText = table.concat(spokenLines, "\n")
+    local bodyText = table.concat(spokenLines, "\n\n")
     tab.detailDialoguesText:SetDimensions(495, 0)
     tab.detailDialoguesText:SetText(bodyText)
     local textHeight = tab.detailDialoguesText.GetTextHeight and tab.detailDialoguesText:GetTextHeight()

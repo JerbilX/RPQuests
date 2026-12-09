@@ -10,8 +10,39 @@ local DialogueInjector = Addon.DialogueInjector
 
 local LISTENER_NAME = "RPQuest_DialogueInjector"
 local VAMPIRE_WARNING_COOLDOWN_SEC = 5
+local VAMPIRE_MESMERIZE_WINDOW_SEC = 120
 local seenDialogues = {}
 local vampireWarningCooldowns = {}
+local vampireMesmerizePending = {}
+
+local function IsUnitMesmerized(unitTag)
+    if not DoesUnitExist(unitTag) then
+        return false
+    end
+    local numBuffs = GetNumBuffs(unitTag) or 0
+    for i = 1, numBuffs do
+        local _, _, _, _, _, iconFilename, _, _, _, statusEffectType = GetUnitBuffInfo(unitTag, i)
+        if statusEffectType == STATUS_EFFECT_TYPE_MESMERIZE then
+            return true
+        end
+        if type(iconFilename) == "string" and iconFilename:lower():find("mesmerize", 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+local function HasRecentMesmerizeRefusal(seenKey)
+    if not seenKey then return false end
+    local warnedAt = vampireMesmerizePending[seenKey]
+    if not warnedAt then return false end
+    local now = GetTimeStamp() or 0
+    if (now - warnedAt) <= VAMPIRE_MESMERIZE_WINDOW_SEC then
+        return true
+    end
+    vampireMesmerizePending[seenKey] = nil
+    return false
+end
 
 local function GetSeenDialogueKey(match)
     if not match then return nil end
@@ -72,20 +103,26 @@ local function HookInteractionClass(cls)
         injected = false,
         offset = 0,
         match = nil,
+        isMesmerized = false,
     }
 
-    local function BuildDialogueOptionCallback(interactionSelf, controlID, match, seenKey)
+    local function BuildDialogueOptionCallback(interactionSelf, controlID, match, seenKey, method)
         local responseText = match.response
         local questId = match.questId
         local dialogueIndex = match.dialogueIndex
         return function()
             if seenKey then
                 seenDialogues[seenKey] = true
+                vampireMesmerizePending[seenKey] = nil
             end
             DisplayDialogueResponse(interactionSelf, responseText)
             ApplySeenOptionColor(interactionSelf, controlID)
             if questId and dialogueIndex then
-                local ok, quest, isCompleted, triggeredDialogue, questFailed, failReason = Addon.QuestRepository:MarkDialogueTriggered(questId, dialogueIndex)
+                local ok, quest, isCompleted, triggeredDialogue, questFailed, failReason = Addon.QuestRepository:MarkDialogueTriggered(
+                    questId,
+                    dialogueIndex,
+                    { method = method }
+                )
                 if ok and quest then
                     if questFailed then
                         Addon.Announcements:AnnounceQuestFailed(quest, nil, failReason)
@@ -111,6 +148,7 @@ local function HookInteractionClass(cls)
         state.injected = false
         state.offset = 0
         state.match = match
+        state.isMesmerized = (match ~= nil) and (IsUnitMesmerized("interact") or IsUnitMesmerized("reticleover") or HasRecentMesmerizeRefusal(GetSeenDialogueKey(match)))
         state.importantOptions = nil
 
         local finalCount, importantOptions = origPopulateOptions(interactionSelf, optionCount, backToTOCOption)
@@ -118,6 +156,7 @@ local function HookInteractionClass(cls)
 
         state.active = false
         state.match = nil
+        state.isMesmerized = false
         state.importantOptions = nil
 
         return (finalCount or 0) + totalOffset, importantOptions
@@ -147,7 +186,8 @@ local function HookInteractionClass(cls)
                 local seenKey = GetSeenDialogueKey(match)
                 local wasChosenBefore = (match.executed == true) or ((seenKey and seenDialogues[seenKey]) == true)
                 local injectedControlID = controlID
-                local callback = BuildDialogueOptionCallback(interactionSelf, injectedControlID, match, seenKey)
+                local method = state.isMesmerized and "mesmerize" or "dialogue"
+                local callback = BuildDialogueOptionCallback(interactionSelf, injectedControlID, match, seenKey, method)
                 origPopulateOption(
                     interactionSelf,
                     injectedControlID,
@@ -193,7 +233,8 @@ local function HookInteractionClass(cls)
                 local match = state.match
                 local seenKey = GetSeenDialogueKey(match)
                 local wasChosenBefore = (match.executed == true) or ((seenKey and seenDialogues[seenKey]) == true)
-                local callback = BuildDialogueOptionCallback(interactionSelf, nextID, match, seenKey)
+                local method = state.isMesmerized and "mesmerize" or "dialogue"
+                local callback = BuildDialogueOptionCallback(interactionSelf, nextID, match, seenKey, method)
                 origPopulateOption(
                     interactionSelf,
                     nextID,
@@ -241,6 +282,11 @@ function DialogueInjector:ClearSeenDialoguesForQuest(questId)
     for key in pairs(vampireWarningCooldowns) do
         if key:sub(1, #prefix) == prefix then
             vampireWarningCooldowns[key] = nil
+        end
+    end
+    for key in pairs(vampireMesmerizePending) do
+        if key:sub(1, #prefix) == prefix then
+            vampireMesmerizePending[key] = nil
         end
     end
 end
@@ -308,6 +354,9 @@ function DialogueInjector:OnClientInteractResult(result, interactTargetName)
     local hasVampireAlt = (match.vampireAltEnabled == true)
 
     if canMesmerize then
+        if cooldownKey then
+            vampireMesmerizePending[cooldownKey] = now
+        end
         Addon.Announcements:AnnounceVampireInteractRefusal("mesmerize")
     elseif canFeed and hasVampireAlt then
         Addon.Announcements:AnnounceVampireInteractRefusal("feed")

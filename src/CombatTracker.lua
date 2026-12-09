@@ -342,7 +342,7 @@ local function TryResolveVampireFeedDialogue(self, sourceType, hasCoop, targetNa
     local ok, quest, isCompleted, triggeredDialogue, questFailed, failReason = Addon.QuestRepository:MarkDialogueTriggered(
         feedQuest.id,
         dialogueIndex,
-        { viaVampireAlt = true }
+        { viaVampireAlt = true, method = "feed" }
     )
     if not ok or not quest then
         return false

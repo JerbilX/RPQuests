@@ -78,6 +78,7 @@ EVENT_CLIENT_INTERACT_RESULT = 131401
 CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE = 1
 CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE = 2
 CLIENT_INTERACT_RESULT_GENERIC_ERROR = 3
+STATUS_EFFECT_TYPE_MESMERIZE = 12
 EVENT_GROUP_UPDATE = 131500
 EVENT_GROUP_MEMBER_LEFT = 131501
 EVENT_GROUP_MEMBER_CONNECTED_STATUS = 131502
@@ -218,10 +219,27 @@ end
 
 GetUnitName = function(tag)
     if tag == "reticleover" then return mockState.reticleName end
+    if tag == "interact" and mockState.interactName ~= nil then return mockState.interactName end
     if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
         return mockState.groupUnits[tag].characterName or tag
     end
     return mockState.playerName or "Jugador"
+end
+
+GetNumBuffs = function(tag)
+    local buffs = type(mockState.unitBuffs) == "table" and mockState.unitBuffs[tag] or nil
+    return type(buffs) == "table" and #buffs or 0
+end
+
+GetUnitBuffInfo = function(tag, buffIndex)
+    local buffs = type(mockState.unitBuffs) == "table" and mockState.unitBuffs[tag] or nil
+    local b = type(buffs) == "table" and buffs[buffIndex] or nil
+    if type(b) ~= "table" then
+        return "", 0, 0, 0, 0, "", "", 0, 0, 0, 0, false, false
+    end
+    return b.buffName or "", b.timeStarted or 0, b.timeEnding or 0, b.buffSlot or 0, b.stackCount or 0,
+        b.iconFilename or "", b.deprecatedBuffType or "", b.effectType or 0, b.abilityType or 0,
+        b.statusEffectType or 0, b.abilityId or 0, b.canClickOff == true, b.castByPlayer == true
 end
 
 GetUnitDisplayName = function(tag)
