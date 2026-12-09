@@ -165,7 +165,7 @@ local function buildParchmentCompletionSection(quest)
     return Addon.Locale:Get("LABEL_COMPLETION_MESSAGE_HEADER") .. "\n\n" .. completionMsg
 end
 
-local function buildParchmentHeaderSection(quest)
+local function buildParchmentMetaSection(quest)
     local lines = {}
     local fromName = (type(quest.senderCharacterName) == "string" and quest.senderCharacterName ~= "")
         and stripEsoColorTags(quest.senderCharacterName)
@@ -203,6 +203,10 @@ local function buildParchmentProgressSection(quest)
     if completionSection then
         table.insert(sections, completionSection)
     end
+    local metaSection = buildParchmentMetaSection(quest)
+    if metaSection then
+        table.insert(sections, metaSection)
+    end
     if #sections == 0 then
         return nil
     end
@@ -221,16 +225,7 @@ function Announcements:ShowQuestParchment(quest, options)
     end
 
     local title = (type(quest.title) == "string") and quest.title or ""
-    local headerSection = buildParchmentHeaderSection(quest)
-    local desc = (type(quest.description) == "string") and quest.description or ""
-    local body
-    if headerSection and desc ~= "" then
-        body = headerSection .. "\n\n" .. desc
-    elseif headerSection then
-        body = headerSection
-    else
-        body = desc
-    end
+    local body = (type(quest.description) == "string") and quest.description or ""
     local progressSection = buildParchmentProgressSection(quest)
     if progressSection then
         if body ~= "" then
