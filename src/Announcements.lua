@@ -191,6 +191,10 @@ end
 
 local function buildParchmentProgressSection(quest)
     local sections = {}
+    local metaSection = buildParchmentMetaSection(quest)
+    if metaSection then
+        table.insert(sections, metaSection)
+    end
     local objectivesSection = buildParchmentObjectivesSection(quest)
     if objectivesSection then
         table.insert(sections, objectivesSection)
@@ -202,10 +206,6 @@ local function buildParchmentProgressSection(quest)
     local completionSection = buildParchmentCompletionSection(quest)
     if completionSection then
         table.insert(sections, completionSection)
-    end
-    local metaSection = buildParchmentMetaSection(quest)
-    if metaSection then
-        table.insert(sections, metaSection)
     end
     if #sections == 0 then
         return nil
