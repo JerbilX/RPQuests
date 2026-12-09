@@ -311,6 +311,7 @@ RPQuest.Locales["ru"] = {
     DISCOVERY_SEQUENTIAL_SUFFIX = " (Последовательно)",
     LABEL_SPOKEN_DIALOGUES_HEADER = "СОБРАННАЯ ИНФОРМАЦИЯ (%d)",
     DIALOGUE_SPOKEN_FORMAT = "• Разговор с %s",
+    OBJECTIVE_DIALOGUE_FORMAT = "Поговорить с %s",
     CSA_DIALOGUE_PROGRESS = "Диалог (%s)",
     OBJECTIVE_FREEFORM = "• Свободное ролевое задание (завершите вручную по окончании)",
     ALERT_QUEST_FAILED_REQUIRED_DISCOVERY = "Пропущена обязательная точка исследования.",

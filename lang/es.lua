@@ -311,6 +311,7 @@ RPQuest.Locales["es"] = {
     DISCOVERY_SEQUENTIAL_SUFFIX = " (Secuencial)",
     LABEL_SPOKEN_DIALOGUES_HEADER = "INFORMACIÓN RECOPILADA (%d)",
     DIALOGUE_SPOKEN_FORMAT = "• Hablaste con %s",
+    OBJECTIVE_DIALOGUE_FORMAT = "Hablar con %s",
     CSA_DIALOGUE_PROGRESS = "Diálogo (%s)",
     OBJECTIVE_FREEFORM = "• Misión free-form de rol (complétala manualmente al terminar)",
     ALERT_QUEST_FAILED_REQUIRED_DISCOVERY = "Faltó un punto de descubrimiento obligatorio.",

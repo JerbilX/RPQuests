@@ -311,6 +311,7 @@ RPQuest.Locales["zh"] = {
     DISCOVERY_SEQUENTIAL_SUFFIX = " (按顺序)",
     LABEL_SPOKEN_DIALOGUES_HEADER = "收集到的信息 (%d)",
     DIALOGUE_SPOKEN_FORMAT = "• 已与 %s 对话",
+    OBJECTIVE_DIALOGUE_FORMAT = "与 %s 对话",
     CSA_DIALOGUE_PROGRESS = "对话 (%s)",
     OBJECTIVE_FREEFORM = "• 自由形式角色扮演任务（完成后手动完成）",
     ALERT_QUEST_FAILED_REQUIRED_DISCOVERY = "遗漏了必需的探索点。",

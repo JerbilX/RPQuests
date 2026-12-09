@@ -81,21 +81,35 @@ local function buildParchmentObjectivesSection(quest)
     for _, t in ipairs(targets) do
         local currentCount = t.currentCount or 0
         local requiredCount = t.requiredCount or 1
+        local isCompleted = (currentCount >= requiredCount)
         local formatKey = (t.isPlayer == true) and "OBJECTIVE_DUEL_FORMAT" or "OBJECTIVE_KILL_FORMAT"
-        local line = Addon.Locale:Get(formatKey, t.name or "", currentCount, requiredCount)
+        local prefix = isCompleted and "[X] " or "[ ] "
+        local line = Addon.Locale:Get(formatKey, t.name or "", currentCount, requiredCount):gsub("^•%s*", prefix)
         if t.optional == true then
             line = line .. stripEsoColorTags(Addon.Locale:Get("OBJECTIVE_OPTIONAL_SUFFIX"))
-        end
-        if currentCount >= requiredCount then
-            line = line .. stripEsoColorTags(Addon.Locale:Get("OBJECTIVE_COMPLETED_SUFFIX"))
         end
         table.insert(lines, line)
     end
 
     local discoveries = type(quest.discoveries) == "table" and quest.discoveries or {}
-    for _, d in ipairs(discoveries) do
-        if d.discovered == true then
-            table.insert(lines, Addon.Locale:Get("DISCOVERY_CLUE_FORMAT", d.message or ""))
+    for i, d in ipairs(discoveries) do
+        if type(d) == "table" then
+            if d.discovered == true then
+                local clueLine = Addon.Locale:Get("DISCOVERY_CLUE_FORMAT", d.message or ""):gsub("^•%s*", "[X] ")
+                table.insert(lines, clueLine)
+            elseif d.required == true then
+                table.insert(lines, "[ ] " .. Addon.Locale:Get("MAP_TOOLTIP_DISCOVERY_PLAYER", i))
+            end
+        end
+    end
+
+    local dialogues = type(quest.dialogues) == "table" and quest.dialogues or {}
+    for _, dlg in ipairs(dialogues) do
+        if type(dlg) == "table" and dlg.required == true then
+            local isSpoken = (dlg.executed == true or dlg.spoken == true)
+            local prefix = isSpoken and "[X] " or "[ ] "
+            local npcName = type(dlg.npcName) == "string" and stripEsoColorTags(dlg.npcName) or ""
+            table.insert(lines, prefix .. Addon.Locale:Get("OBJECTIVE_DIALOGUE_FORMAT", npcName))
         end
     end
 
@@ -103,7 +117,7 @@ local function buildParchmentObjectivesSection(quest)
         return nil
     end
 
-    return Addon.Locale:Get("LABEL_OBJECTIVE_HEADER") .. "\n" .. table.concat(lines, "\n")
+    return table.concat(lines, "\n")
 end
 
 local function buildParchmentDialoguesSection(quest)
@@ -130,7 +144,25 @@ local function buildParchmentDialoguesSection(quest)
         return nil
     end
 
-    return Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER", #lines) .. "\n" .. table.concat(lines, "\n")
+    return Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER", #lines) .. "\n\n" .. table.concat(lines, "\n")
+end
+
+local function buildParchmentCompletionSection(quest)
+    local resolution = Addon.QuestRepository and Addon.QuestRepository.GetQuestResolution and Addon.QuestRepository:GetQuestResolution(quest) or quest.resolution
+    local isCompleted = (resolution == "completed")
+        or (quest.completed == true and resolution ~= "failed" and resolution ~= "rejected" and not quest.failed)
+    if not isCompleted then
+        return nil
+    end
+
+    local completionMsg = type(quest.completionMessage) == "string"
+        and stripEsoColorTags(quest.completionMessage):gsub("^%s+", ""):gsub("%s+$", "")
+        or ""
+    if completionMsg == "" then
+        return nil
+    end
+
+    return Addon.Locale:Get("LABEL_COMPLETION_MESSAGE_HEADER") .. "\n\n" .. completionMsg
 end
 
 local function buildParchmentProgressSection(quest)
@@ -142,6 +174,10 @@ local function buildParchmentProgressSection(quest)
     local dialoguesSection = buildParchmentDialoguesSection(quest)
     if dialoguesSection then
         table.insert(sections, dialoguesSection)
+    end
+    local completionSection = buildParchmentCompletionSection(quest)
+    if completionSection then
+        table.insert(sections, completionSection)
     end
     if #sections == 0 then
         return nil
