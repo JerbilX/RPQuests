@@ -13,6 +13,7 @@
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
+-- Ref: docs/adr/0024-pergaminos-desbloqueables-en-puntos-de-descubrimiento.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -514,10 +515,12 @@ local function PackQuestBinary(quest)
     local parchmentEnabled = (quest.parchmentEnabled == true)
     local hasDlgParchments = HasAnyFlagTrue(dialogues, "parchmentEnabled")
     local hasDlgVampireAlts = HasAnyFlagTrue(dialogues, "vampireAltEnabled")
+    local hasDiscParchments = HasAnyFlagTrue(discoveries, "parchmentEnabled")
     local extFlags2 = (allowCoop and 1 or 0)
         + (parchmentEnabled and 2 or 0)
         + (hasDlgParchments and 4 or 0)
         + (hasDlgVampireAlts and 8 or 0)
+        + (hasDiscParchments and 16 or 0)
     local hasExtFlags2 = (extFlags2 > 0)
     local hasExtFlags = isStealthRequired or hasIcon or seqDisc or hasDiscReq or hasDlgReq or hasPoiFingerprints or hasDlgAnnouncements or hasExtFlags2
     local hasTrailing = hasCharNames or hasExtFlags
@@ -590,6 +593,18 @@ local function PackQuestBinary(quest)
                     local dlg = dialogues[i]
                     if dlg.vampireAltEnabled == true then
                         BinaryCodec:WriteStr(buf, dlg.vampireAltText or "")
+                    end
+                end
+            end
+            if hasDiscParchments and #discoveries > 0 then
+                BinaryCodec:WriteBitset(buf, discoveries, #discoveries, "parchmentEnabled")
+                for i = 1, #discoveries do
+                    local disc = discoveries[i]
+                    if disc.parchmentEnabled == true then
+                        local pWireId = Addon.QuestDraftStore and Addon.QuestDraftStore:GetParchmentMediumWireId(disc.parchmentMedium) or 1
+                        BinaryCodec:WriteByte(buf, pWireId)
+                        BinaryCodec:WriteStr(buf, disc.parchmentTitle or "")
+                        BinaryCodec:WriteStr(buf, disc.parchmentBody or "")
                     end
                 end
             end
@@ -965,6 +980,32 @@ local function UnpackQuestBinary(data)
                             end
                             decodedDialogues[i].vampireAltEnabled = true
                             decodedDialogues[i].vampireAltText = vText
+                        end
+                    end
+                end
+                if floor(extFlags2 / 16) % 2 == 1 and #decodedDiscoveries > 0 then
+                    local discParchBits
+                    discParchBits, pos = BinaryCodec:ReadBitset(data, pos, len, #decodedDiscoveries)
+                    if not discParchBits then
+                        return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                    end
+                    for i = 1, #decodedDiscoveries do
+                        if discParchBits[i] then
+                            local pWireId
+                            pWireId, pos = BinaryCodec:ReadByte(data, pos, len)
+                            local pTitle
+                            pTitle, pos = BinaryCodec:ReadStr(data, pos, len)
+                            local pBody
+                            pBody, pos = BinaryCodec:ReadStr(data, pos, len)
+                            if not pWireId or not pTitle or not pBody then
+                                return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                            end
+                            decodedDiscoveries[i].parchmentEnabled = true
+                            decodedDiscoveries[i].parchmentMedium = (Addon.QuestDraftStore and Addon.QuestDraftStore.ResolveParchmentMediumByWireId)
+                                and Addon.QuestDraftStore:ResolveParchmentMediumByWireId(pWireId)
+                                or "scroll"
+                            decodedDiscoveries[i].parchmentTitle = pTitle
+                            decodedDiscoveries[i].parchmentBody = pBody
                         end
                     end
                 end

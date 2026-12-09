@@ -7,6 +7,7 @@
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
+-- Ref: docs/adr/0024-pergaminos-desbloqueables-en-puntos-de-descubrimiento.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -263,6 +264,29 @@ QuestMigration.SCHEMA_MIGRATORS[9] = function(quest)
                 dialogue.vampireAltEnabled = (dialogue.vampireAltEnabled == true)
                 dialogue.vampireAltText = type(dialogue.vampireAltText) == "string" and dialogue.vampireAltText or ""
                 dialogue.vampireAltUnlocked = (dialogue.vampireAltUnlocked == true)
+            end
+        end
+    end
+    return true
+end
+
+QuestMigration.SCHEMA_MIGRATORS[10] = function(quest)
+    if type(quest) ~= "table" then
+        return true
+    end
+    local store = Addon.QuestDraftStore
+    if type(quest.discoveries) == "table" then
+        for _, point in ipairs(quest.discoveries) do
+            if type(point) == "table" then
+                point.parchmentEnabled = (point.parchmentEnabled == true)
+                point.parchmentTitle = type(point.parchmentTitle) == "string" and point.parchmentTitle or ""
+                point.parchmentBody = type(point.parchmentBody) == "string" and point.parchmentBody or ""
+                if store and store.NormalizeParchmentMedium then
+                    point.parchmentMedium = store:NormalizeParchmentMedium(point.parchmentMedium)
+                elseif type(point.parchmentMedium) ~= "string" or point.parchmentMedium == "" then
+                    point.parchmentMedium = "scroll"
+                end
+                point.parchmentUnlocked = (point.parchmentUnlocked == true)
             end
         end
     end

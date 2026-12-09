@@ -260,6 +260,11 @@ function QuestDraftStore:CloneDiscoveriesList(discoveries, preserveDiscovered)
                 message = type(d.message) == "string" and d.message or "",
                 required = (d.required == true),
                 discovered = preserveDiscovered and (d.discovered == true) or false,
+                parchmentEnabled = (d.parchmentEnabled == true),
+                parchmentTitle = type(d.parchmentTitle) == "string" and d.parchmentTitle or "",
+                parchmentBody = type(d.parchmentBody) == "string" and d.parchmentBody or "",
+                parchmentMedium = self:NormalizeParchmentMedium(d.parchmentMedium),
+                parchmentUnlocked = preserveDiscovered and (d.parchmentUnlocked == true) or false,
                 poiIndex = dPoi,
                 masterPoiCompleted = dPoiDone,
             })
@@ -421,6 +426,11 @@ function QuestDraftStore:AddDraftDiscoveryPoint(repo, data)
         message = type(data.message) == "string" and data.message or "",
         required = (data.required == true),
         discovered = false,
+        parchmentEnabled = (data.parchmentEnabled == true),
+        parchmentTitle = type(data.parchmentTitle) == "string" and data.parchmentTitle or "",
+        parchmentBody = type(data.parchmentBody) == "string" and data.parchmentBody or "",
+        parchmentMedium = self:NormalizeParchmentMedium(data.parchmentMedium),
+        parchmentUnlocked = false,
         poiIndex = (pIdx > 0) and pIdx or nil,
         masterPoiCompleted = pDone,
     }
@@ -467,6 +477,18 @@ function QuestDraftStore:UpdateDraftDiscoveryPoint(repo, index, fields, silent)
     end
     if fields.required ~= nil then
         point.required = (fields.required == true)
+    end
+    if fields.parchmentEnabled ~= nil then
+        point.parchmentEnabled = (fields.parchmentEnabled == true)
+    end
+    if fields.parchmentTitle ~= nil then
+        point.parchmentTitle = tostring(fields.parchmentTitle)
+    end
+    if fields.parchmentBody ~= nil then
+        point.parchmentBody = tostring(fields.parchmentBody)
+    end
+    if fields.parchmentMedium ~= nil then
+        point.parchmentMedium = self:NormalizeParchmentMedium(fields.parchmentMedium)
     end
     if not silent then
         repo:NotifyListeners("DRAFT_UPDATED", draft)

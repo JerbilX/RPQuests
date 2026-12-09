@@ -1917,7 +1917,7 @@ return function(T)
         repo:Initialize(sv)
 
         local q1 = repo:GetQuestById(1)
-        AssertEqual(q1.schemaVersion, 10, "v9 quest migrated to v10")
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v9 quest migrated to current schema")
         AssertEqual(q1.dialogues[1].vampireAltEnabled, false, "v9 dialogue defaults vampireAltEnabled to false")
         AssertEqual(q1.dialogues[1].vampireAltText, "", "v9 dialogue defaults vampireAltText to empty")
         AssertEqual(q1.dialogues[1].vampireAltUnlocked, false, "v9 dialogue defaults vampireAltUnlocked to false")
@@ -1988,6 +1988,95 @@ return function(T)
             AssertTrue(tut ~= nil, "TutorialQuest:BuildQuestRecordForStep succeeds")
             AssertEqual(tut.description, indentedDesc, "TutorialQuest build preserves description line breaks and indentation")
         end
+    end)
+
+    RunTest("Issue #484: schema v11 migration, discovery parchment draft/save/load/dup, and unlock/reset lifecycle", function()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local sv = {
+            nextId = 4,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = 10,
+                    title = "V10 Discovery Quest",
+                    description = "Desc",
+                    role = roles.PREPARED,
+                    discoveries = {
+                        { zoneId = 381, worldX = 1000, worldY = 0, worldZ = 2000, mapId = 32, x = 0.5, y = 0.5, radius = 800, message = "Point A" },
+                        {
+                            zoneId = 381,
+                            worldX = 1500,
+                            worldY = 0,
+                            worldZ = 2500,
+                            mapId = 32,
+                            x = 0.6,
+                            y = 0.6,
+                            radius = 800,
+                            message = "Point B",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Old Note",
+                            parchmentBody = "Found under a stone.",
+                            parchmentMedium = "invalid_med",
+                        },
+                    },
+                },
+            },
+        }
+        repo:Initialize(sv)
+
+        local q1 = repo:GetQuestById(1)
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v10 quest migrated to current schema")
+        AssertEqual(q1.discoveries[1].parchmentEnabled, false, "v10 discovery defaults parchmentEnabled to false")
+        AssertEqual(q1.discoveries[1].parchmentTitle, "", "v10 discovery defaults parchmentTitle to empty")
+        AssertEqual(q1.discoveries[1].parchmentBody, "", "v10 discovery defaults parchmentBody to empty")
+        AssertEqual(q1.discoveries[1].parchmentMedium, "scroll", "v10 discovery defaults parchmentMedium to scroll")
+        AssertEqual(q1.discoveries[1].parchmentUnlocked, false, "v10 discovery defaults parchmentUnlocked to false")
+        AssertEqual(q1.discoveries[2].parchmentEnabled, true, "v10 discovery parchmentEnabled preserved")
+        AssertEqual(q1.discoveries[2].parchmentMedium, "scroll", "v10 invalid discovery parchmentMedium normalized to scroll")
+
+        repo:ResetDraft()
+        repo:UpdateDraftFields({ title = "Buried Cache", description = "Search the ruins." })
+        local _, idx = repo:AddDraftDiscoveryPoint({
+            zoneId = 381,
+            worldX = 5000,
+            worldY = 0,
+            worldZ = 6000,
+            mapId = 32,
+            x = 0.4,
+            y = 0.4,
+            radius = 800,
+            message = "You found a cache.",
+        })
+        repo:UpdateDraftDiscoveryPoint(idx, {
+            parchmentEnabled = true,
+            parchmentTitle = "Smuggler's Note",
+            parchmentBody = "Meet at the dock.",
+            parchmentMedium = "note",
+        })
+        local saved = repo:SaveDraft()
+        AssertEqual(saved.discoveries[1].parchmentEnabled, true, "SaveDraft persists discovery parchmentEnabled")
+        AssertEqual(saved.discoveries[1].parchmentTitle, "Smuggler's Note", "SaveDraft persists discovery parchmentTitle")
+        AssertEqual(saved.discoveries[1].parchmentBody, "Meet at the dock.", "SaveDraft persists discovery parchmentBody")
+        AssertEqual(saved.discoveries[1].parchmentMedium, "note", "SaveDraft persists discovery parchmentMedium")
+        AssertEqual(saved.discoveries[1].parchmentUnlocked, false, "SaveDraft initializes discovery parchmentUnlocked=false")
+
+        local loaded = repo:LoadQuestIntoDraft(saved.id)
+        AssertEqual(loaded.discoveries[1].parchmentTitle, "Smuggler's Note", "LoadQuestIntoDraft restores discovery parchmentTitle")
+        AssertEqual(loaded.discoveries[1].parchmentMedium, "note", "LoadQuestIntoDraft restores discovery parchmentMedium")
+
+        local dup = repo:DuplicateQuest(saved.id)
+        AssertEqual(dup.discoveries[1].parchmentEnabled, true, "DuplicateQuest preserves discovery parchmentEnabled")
+        AssertEqual(dup.discoveries[1].parchmentBody, "Meet at the dock.", "DuplicateQuest preserves discovery parchmentBody")
+
+        repo:SetActiveQuest(saved.id)
+        local ok, unlockedQuest, _, triggeredPoint = repo:MarkDiscoveryTriggered(saved.id, 1)
+        AssertEqual(ok, true, "MarkDiscoveryTriggered succeeds")
+        AssertEqual(unlockedQuest.discoveries[1].parchmentUnlocked, true, "MarkDiscoveryTriggered unlocks discovery parchment")
+        AssertEqual(triggeredPoint.parchmentUnlocked, true, "Returned discovery has parchmentUnlocked=true")
+
+        repo:ResetQuest(saved.id)
+        AssertEqual(saved.discoveries[1].parchmentUnlocked, false, "ResetQuest resets discovery parchmentUnlocked to false")
     end)
 
 end

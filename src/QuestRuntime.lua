@@ -222,6 +222,9 @@ function QuestRuntime:MarkDiscoveryTriggered(repo, questId, discoveryIndex)
     end
 
     point.discovered = true
+    if point.parchmentEnabled == true then
+        point.parchmentUnlocked = true
+    end
 
     if repo:AreAllObjectivesCompleted(quest) then
         local _, questFailed, failReason = Addon.QuestLifecycle:ResolveQuestCompletion(repo, quest, "DISCOVERY_TRIGGERED")

@@ -177,8 +177,8 @@ function Announcements:ShowQuestParchment(quest, options)
     return true
 end
 
-function Announcements:ShowDialogueParchment(quest, dialogue, options)
-    if type(dialogue) ~= "table" or dialogue.parchmentEnabled ~= true then
+local function showEntityParchment(quest, entity, fallbackTitle, options)
+    if type(entity) ~= "table" or entity.parchmentEnabled ~= true then
         return false
     end
     local autoOpen = (type(options) == "table" and options.autoOpen == true)
@@ -189,16 +189,24 @@ function Announcements:ShowDialogueParchment(quest, dialogue, options)
         end
     end
 
-    local title = (type(dialogue.parchmentTitle) == "string" and dialogue.parchmentTitle ~= "")
-        and dialogue.parchmentTitle
-        or ((type(dialogue.npcName) == "string" and dialogue.npcName ~= "") and dialogue.npcName
+    local title = (type(entity.parchmentTitle) == "string" and entity.parchmentTitle ~= "")
+        and entity.parchmentTitle
+        or ((type(fallbackTitle) == "string" and fallbackTitle ~= "") and fallbackTitle
             or (type(quest) == "table" and type(quest.title) == "string" and quest.title or ""))
-    local body = (type(dialogue.parchmentBody) == "string") and dialogue.parchmentBody or ""
+    local body = (type(entity.parchmentBody) == "string") and entity.parchmentBody or ""
     local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
-        and Addon.QuestDraftStore:GetParchmentMediumConstant(dialogue.parchmentMedium)
+        and Addon.QuestDraftStore:GetParchmentMediumConstant(entity.parchmentMedium)
         or BOOK_MEDIUM_SCROLL
     LORE_READER:Show(title, body, medium, true)
     return true
+end
+
+function Announcements:ShowDialogueParchment(quest, dialogue, options)
+    return showEntityParchment(quest, dialogue, type(dialogue) == "table" and dialogue.npcName or nil, options)
+end
+
+function Announcements:ShowDiscoveryParchment(quest, point, options)
+    return showEntityParchment(quest, point, type(point) == "table" and point.message or nil, options)
 end
 
 local LORE_READER_SCENES = {
@@ -304,6 +312,13 @@ function Announcements:GetAvailableParchments(quest)
     if quest.parchmentEnabled == true then
         table.insert(items, { kind = "quest", quest = quest })
     end
+    if type(quest.discoveries) == "table" then
+        for _, point in ipairs(quest.discoveries) do
+            if type(point) == "table" and point.parchmentEnabled == true and point.parchmentUnlocked == true then
+                table.insert(items, { kind = "discovery", quest = quest, discovery = point })
+            end
+        end
+    end
     if type(quest.dialogues) == "table" then
         for _, dlg in ipairs(quest.dialogues) do
             if type(dlg) == "table" then
@@ -349,6 +364,8 @@ function Announcements:CycleQuestParchments()
     local entry = parchments[cycle.index]
     if entry.kind == "quest" then
         return self:ShowQuestParchment(entry.quest, { autoOpen = false })
+    elseif entry.kind == "discovery" then
+        return self:ShowDiscoveryParchment(entry.quest, entry.discovery, { autoOpen = false })
     end
     return self:ShowDialogueParchment(entry.quest, entry.dialogue, { autoOpen = false })
 end

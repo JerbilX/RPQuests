@@ -4299,4 +4299,123 @@ return function(T)
         mockState.skipTutorialSeed = true
     end)
 
+    RunTest("Issue #484: Editor discovery parchment controls, DetailPane re-read, and CycleQuestParchments", function()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        repo:Initialize({
+            nextId = 10,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Discovery Lore",
+                    description = "Main quest.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    parchmentEnabled = false,
+                    discoveries = {
+                        {
+                            zoneId = 381,
+                            worldX = 1000,
+                            worldY = 0,
+                            worldZ = 2000,
+                            mapId = 32,
+                            x = 0.5,
+                            y = 0.5,
+                            radius = 800,
+                            message = "Locked spot",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Locked Note",
+                            parchmentBody = "Hidden",
+                            parchmentMedium = "letter",
+                            parchmentUnlocked = false,
+                        },
+                        {
+                            zoneId = 381,
+                            worldX = 3000,
+                            worldY = 0,
+                            worldZ = 4000,
+                            mapId = 32,
+                            x = 0.6,
+                            y = 0.6,
+                            radius = 800,
+                            message = "Unlocked spot",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Scout Report",
+                            parchmentBody = "All clear.",
+                            parchmentMedium = "stone_tablet",
+                            parchmentUnlocked = true,
+                        },
+                    },
+                },
+            },
+        })
+
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        -- 1. Editor controls update selected discovery parchment fields
+        tab:OpenCreateEditor()
+        repo:AddDraftDiscoveryPoint({
+            zoneId = 381,
+            worldX = 5000,
+            worldY = 0,
+            worldZ = 6000,
+            mapId = 32,
+            x = 0.4,
+            y = 0.4,
+            radius = 800,
+            message = "Old shrine",
+        })
+        tab.selectedDiscoveryIndex = 1
+        tab:RefreshEditorPane()
+
+        AssertTrue(tab.chkDiscParchmentEnabled ~= nil, "chkDiscParchmentEnabled created")
+        AssertTrue(tab.discParchmentTitleEdit ~= nil, "discParchmentTitleEdit created")
+        AssertTrue(tab.discParchmentBodyEdit ~= nil, "discParchmentBodyEdit created")
+        AssertTrue(tab.discParchmentMediumComboBox ~= nil, "discParchmentMediumComboBox created")
+
+        ZO_CheckButton_SetCheckState(tab.chkDiscParchmentEnabled, true)
+        tab.chkDiscParchmentEnabled.toggleFunction(tab.chkDiscParchmentEnabled, true)
+        tab.discParchmentTitleEdit:SetText("Shrine Inscription")
+        tab.discParchmentTitleEdit:GetHandler("OnTextChanged")(tab.discParchmentTitleEdit)
+        tab.discParchmentBodyEdit:SetText("Carved in ancient stone.")
+        tab.discParchmentBodyEdit:GetHandler("OnTextChanged")(tab.discParchmentBodyEdit)
+
+        local disc = repo:GetDraft().discoveries[1]
+        AssertEqual(disc.parchmentEnabled, true, "Editor enables discovery parchment")
+        AssertEqual(disc.parchmentTitle, "Shrine Inscription", "Editor updates discovery parchmentTitle")
+        AssertEqual(disc.parchmentBody, "Carved in ancient stone.", "Editor updates discovery parchmentBody")
+
+        -- 2. JournalDetailPane shows unlocked discovery parchment and opens LORE_READER on click
+        mockState.loreReaderCalls = {}
+        tab:SelectQuest(1)
+        AssertEqual(tab.detailDlgParchmentsHeader:IsHidden(), false, "Unlocked parchments header visible")
+        AssertEqual(tab.detailDlgParchmentButtons[1]:IsHidden(), false, "Unlocked discovery parchment button visible")
+        AssertEqual(tab.detailDlgParchmentButtons[1]:GetText(), "Scout Report", "Unlocked discovery parchment title shown")
+        AssertEqual(tab.detailDlgParchmentButtons[2]:IsHidden(), true, "Locked discovery parchment hidden")
+
+        tab.detailDlgParchmentButtons[1]:GetHandler("OnClicked")()
+        AssertEqual(#mockState.loreReaderCalls, 1, "Clicking unlocked discovery parchment opens LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Scout Report", "DetailPane opens discovery parchment title")
+        AssertEqual(mockState.loreReaderCalls[1].body, "All clear.", "DetailPane opens discovery parchment body")
+        AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_STONE_TABLET, "DetailPane opens discovery parchment medium")
+
+        -- 3. Announcements:GetAvailableParchments & CycleQuestParchments include unlocked discovery parchment
+        local q1 = repo:GetQuestById(1)
+        local avail = RPQuest.Announcements:GetAvailableParchments(q1)
+        AssertEqual(#avail, 1, "GetAvailableParchments includes only unlocked discovery parchment")
+        AssertEqual(avail[1].kind, "discovery", "Available parchment kind is discovery")
+
+        repo:SetActiveQuest(1)
+        mockState.loreReaderCalls = {}
+        RPQuest.Announcements:ResetParchmentCycle()
+        local cycled = RPQuest:OnCycleParchmentsKeybind()
+        AssertEqual(cycled, true, "CycleQuestParchments opens unlocked discovery parchment")
+        AssertEqual(#mockState.loreReaderCalls, 1, "CycleQuestParchments calls LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Scout Report", "CycleQuestParchments shows discovery parchment")
+    end)
+
 end
