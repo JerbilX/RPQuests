@@ -634,7 +634,7 @@ end
 function QuestDraftStore:LoadQuestIntoDraft(repo, questId)
     local quest = repo:GetQuestById(questId)
     if not quest then return nil end
-    if not repo:IsPreparedQuest(quest) then
+    if not repo:IsPreparedQuest(quest) and quest.isTutorial ~= true then
         return nil, Addon.Locale:Get("ERR_CANNOT_EDIT_RECEIVED")
     end
     if quest.needsMigration then
@@ -1057,7 +1057,7 @@ end
 function QuestDraftStore:CommitDraftChanges(repo)
     local draft = self:GetDraft(repo)
     local existing = draft.editingQuestId and repo:GetQuestById(draft.editingQuestId) or nil
-    if not existing or not repo:IsPreparedQuest(existing) then
+    if not existing or (not repo:IsPreparedQuest(existing) and existing.isTutorial ~= true) then
         return nil
     end
 

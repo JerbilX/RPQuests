@@ -227,7 +227,9 @@ function TutorialQuest:BuildQuestRecordForStep(repo, step, newId)
     local dialogues = def.buildDialogues()
 
     local data = {
-        lifecycle = lifecycles.DRAFT,
+        lifecycle = lifecycles.RECEIVED,
+        status = Addon.Constants.QUEST_STATUS.OFFERED,
+        resolution = nil,
         senderDisplayName = "",
         senderCharacterName = L:Get("TUTORIAL_SENDER_NAME"),
         recipientAccount = "",
@@ -260,7 +262,7 @@ function TutorialQuest:BuildQuestRecordForStep(repo, step, newId)
         L:Get(def.descKey),
         targets,
         data,
-        roles.PREPARED
+        roles.RECEIVED
     )
     quest.isTutorial = true
     quest.tutorialStep = def.step
