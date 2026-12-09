@@ -146,6 +146,9 @@ BOOK_MEDIUM_RUBBING_PAPER = BOOK_MEDIUM_RUBBING_PAPER or 8
 BOOK_MEDIUM_SCROLL = BOOK_MEDIUM_SCROLL or 9
 BOOK_MEDIUM_STONE_TABLET = BOOK_MEDIUM_STONE_TABLET or 10
 BOOK_MEDIUM_YELLOWED_PAPER = BOOK_MEDIUM_YELLOWED_PAPER or 11
+GetBookMediumInfo = GetBookMediumInfo or function(_medium)
+    return "", 1, 400, 600, 0, 0, 0, "", "", ""
+end
 LORE_READER = LORE_READER or {
     Show = function(_self, title, body, medium, showTitle)
         mockState.loreReaderCalls = mockState.loreReaderCalls or {}
