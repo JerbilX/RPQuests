@@ -310,8 +310,9 @@ return function(h)
         AssertEqual(tab.collapsedSections.showcase, true, "SHOWCASE collapsed when active quest is in missions")
     end)
 
-    RunTest("Showcase: all 7 locales use RPQuest Showcase branding and define SECTION_SHOWCASE_QUESTS", function()
+    RunTest("Showcase: all 7 locales use Quest I-III titles and define SECTION_SHOWCASE_QUESTS", function()
         local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        local romanSteps = { "I", "II", "III" }
         for _, lang in ipairs(allLangs) do
             Addon.Locale:Initialize(lang)
             local secTitle = Addon.Locale:Get("SECTION_SHOWCASE_QUESTS", 3)
@@ -320,10 +321,15 @@ return function(h)
                 "Expected SECTION_SHOWCASE_QUESTS to contain SHOWCASE in " .. lang
             )
             for step = 1, 3 do
+                local expectedPrefix = "Quest " .. romanSteps[step]
                 local title = Addon.Locale:Get("TUTORIAL_" .. step .. "_TITLE")
                 AssertTrue(
-                    type(title) == "string" and string.find(title, "RPQuest Showcase", 1, true) ~= nil,
-                    "Expected 'RPQuest Showcase' in TUTORIAL_" .. step .. "_TITLE for " .. lang .. ", got: " .. tostring(title)
+                    type(title) == "string" and string.find(title, expectedPrefix, 1, true) == 1,
+                    "Expected '" .. expectedPrefix .. "' prefix in TUTORIAL_" .. step .. "_TITLE for " .. lang .. ", got: " .. tostring(title)
+                )
+                AssertTrue(
+                    string.find(title, "RPQuest Showcase", 1, true) == nil,
+                    "Unexpected 'RPQuest Showcase' in TUTORIAL_" .. step .. "_TITLE for " .. lang .. ", got: " .. tostring(title)
                 )
             end
         end
