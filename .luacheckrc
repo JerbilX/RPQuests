@@ -57,6 +57,7 @@ read_globals = {
     "DoesCurrentMapMatchMapForPlayerLocation",
     "DoesUnitExist",
     "GetAbilityIcon",
+    "GetBookMediumInfo",
     "GetCVar",
     "GetCharacterInfo",
     "GetClientLanguage",
