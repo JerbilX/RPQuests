@@ -149,17 +149,18 @@ end
 
 function JournalQuestList:RestoreUiState(tab)
     local uiState = Addon.QuestRepository and Addon.QuestRepository.GetJournalUiState and Addon.QuestRepository:GetJournalUiState() or {}
-    local targetSection = self:IsValidSectionKey(uiState.lastSectionKey) and uiState.lastSectionKey or nil
+    local savedQuestId = uiState.lastSelectedQuestId
+    local savedQuest = (savedQuestId and Addon.QuestRepository and Addon.QuestRepository.GetQuestById)
+        and Addon.QuestRepository:GetQuestById(savedQuestId)
+        or nil
+    local targetSection = (savedQuest and self:GetQuestSectionKey(savedQuest))
+        or (self:IsValidSectionKey(uiState.lastSectionKey) and uiState.lastSectionKey)
+        or nil
     tab.collapsedSections = {}
     for _, key in ipairs(QUEST_SECTIONS) do
         tab.collapsedSections[key] = (key ~= targetSection)
     end
-    local savedQuestId = uiState.lastSelectedQuestId
-    if savedQuestId and Addon.QuestRepository and Addon.QuestRepository:GetQuestById(savedQuestId) then
-        tab.selectedQuestId = savedQuestId
-    else
-        tab.selectedQuestId = nil
-    end
+    tab.selectedQuestId = savedQuest and savedQuest.id or nil
 end
 
 local function EnsureShareWorldProfileDialog()
