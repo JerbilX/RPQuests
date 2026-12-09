@@ -117,7 +117,14 @@ local function buildParchmentObjectivesSection(quest)
         return nil
     end
 
-    return table.concat(lines, "\n")
+    return table.concat(lines, "\n\n")
+end
+
+local function getDialogueSourceLabel(dlg)
+    local keys = Addon.Constants.DIALOGUE.SOURCE_LOCALE_KEYS
+    local method = type(dlg) == "table" and dlg.executedMethod or nil
+    local localeKey = keys[method] or keys.dialogue
+    return stripEsoColorTags(Addon.Locale:Get(localeKey))
 end
 
 local function buildParchmentDialoguesSection(quest)
@@ -132,10 +139,11 @@ local function buildParchmentDialoguesSection(quest)
             local response = type(rawLine) == "string"
                 and stripEsoColorTags(rawLine):gsub("^%s+", ""):gsub("%s+$", "")
                 or ""
+            local sourceLabel = getDialogueSourceLabel(dlg)
             if response ~= "" then
-                table.insert(lines, stripEsoColorTags(npcName) .. ": " .. response)
+                table.insert(lines, "[" .. sourceLabel .. "] " .. stripEsoColorTags(npcName) .. ": " .. response)
             else
-                table.insert(lines, stripEsoColorTags(Addon.Locale:Get("DIALOGUE_SPOKEN_FORMAT", npcName)))
+                table.insert(lines, "[" .. sourceLabel .. "] " .. stripEsoColorTags(Addon.Locale:Get("DIALOGUE_SPOKEN_FORMAT", npcName)))
             end
         end
     end
@@ -144,7 +152,7 @@ local function buildParchmentDialoguesSection(quest)
         return nil
     end
 
-    return Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER", #lines) .. "\n\n" .. table.concat(lines, "\n")
+    return Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER") .. "\n\n" .. table.concat(lines, "\n\n")
 end
 
 local function buildParchmentCompletionSection(quest)

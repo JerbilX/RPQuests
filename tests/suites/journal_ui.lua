@@ -3056,7 +3056,8 @@ return function(T)
         AssertEqual(text1:find("NPC Dialogues", 1, true), nil, "Detail pane still hides X / Y dialogue progress counter")
         AssertEqual(text1:find("Secret Witness", 1, true), nil, "Spoken NPC is not duplicated in detailObjText")
         AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Spoken dialogues header visible after 1 dialogue executed")
-        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED (1)", 1, true) ~= nil, "Header shows spoken count without total")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED", 1, true) ~= nil, "Header shows INFORMATION GATHERED without counter")
+        AssertEqual(tab.detailDialoguesHeader:GetText():find("(", 1, true), nil, "Header does not include count parentheses")
         AssertEqual(tab.detailDialoguesHeader:GetText():find("/ 2", 1, true), nil, "Header does not reveal total dialogue count")
         AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Information Gathered section expanded by default")
 
@@ -3075,7 +3076,7 @@ return function(T)
 
         repo:MarkDialogueTriggered(rxDlg.id, 2)
         tab:Refresh()
-        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED (2)", 1, true) ~= nil, "Header updates spoken count to 2")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED", 1, true) ~= nil, "Header keeps INFORMATION GATHERED without counter")
         onClicked()
         AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Information Gathered body expands on second click")
         local spokenBody2 = tab.detailDialoguesText:GetText()
@@ -3596,7 +3597,7 @@ return function(T)
         }, { autoOpen = false })
         AssertEqual(ok5, true, "ShowQuestParchment succeeds with spoken dialogues")
         local body5 = mockState.loreReaderCalls[1].body
-        AssertTrue(body5:find("Ask around Daggerfall.\n\n---\n\nINFORMATION GATHERED (2)\n\nRodolphe: I saw them head north.", 1, true) == 1, "Appends separator and INFORMATION GATHERED (2) with blank line before entries")
+        AssertTrue(body5:find("Ask around Daggerfall.\n\n---\n\nINFORMATION GATHERED\n\n[Dialogue] Rodolphe: I saw them head north.\n\n[Dialogue] Innkeeper: They left at midnight.", 1, true) == 1, "Appends separator and INFORMATION GATHERED with blank line between entries and source tag")
         AssertTrue(body5:find("Innkeeper: They left at midnight.", 1, true) ~= nil, "Includes spoken dialogue npcName and text")
         AssertTrue(body5:find("Fabio", 1, true) == nil, "Excludes unspoken dialogue")
 
@@ -3613,7 +3614,7 @@ return function(T)
         local body6 = mockState.loreReaderCalls[1].body
         AssertTrue(body6:find("TASKS", 1, true) == nil, "Omits TASKS header in mixed quest parchment")
         AssertTrue(body6:find("[ ] Eliminate Bandit: 1 / 2", 1, true) ~= nil, "Includes target checkbox")
-        AssertTrue(body6:find("INFORMATION GATHERED (1)\n\nScout: Two bandits remain.", 1, true) ~= nil, "Includes INFORMATION GATHERED section with blank line")
+        AssertTrue(body6:find("INFORMATION GATHERED\n\n[Dialogue] Scout: Two bandits remain.", 1, true) ~= nil, "Includes INFORMATION GATHERED section with blank line and source tag")
     end)
 
     RunTest("Issue #488: Parchment and JournalDetailPane show [ ]/[X] checkboxes for required objectives and completionMessage", function()
@@ -3691,8 +3692,8 @@ return function(T)
         AssertTrue(doneBody:find("[X] Eliminate Cultist: 2 / 2", 1, true) ~= nil, "Parchment updates target to [X]")
         AssertTrue(doneBody:find("[X] Clue: Bloodstains on the altar.", 1, true) ~= nil, "Parchment updates discovery to [X] Clue")
         AssertTrue(doneBody:find("[X] Speak with Captain Velez", 1, true) ~= nil, "Parchment updates dialogue to [X]")
-        AssertTrue(doneBody:find("COMPLETION MESSAGE\n\nThe ruins are safe once more.", 1, true) ~= nil, "Parchment shows completionMessage when quest is completed")
-        AssertTrue(doneBody:find("From: Lady Laurent\nLocation: Glenumbra", 1, true) < doneBody:find("COMPLETION MESSAGE\n\nThe ruins are safe once more.", 1, true), "Sender and location appear before completionMessage")
+        AssertTrue(doneBody:find("Mission Complete\n\nThe ruins are safe once more.", 1, true) ~= nil, "Parchment shows completionMessage when quest is completed")
+        AssertTrue(doneBody:find("From: Lady Laurent\nLocation: Glenumbra", 1, true) < doneBody:find("Mission Complete\n\nThe ruins are safe once more.", 1, true), "Sender and location appear before completionMessage")
     end)
 
     RunTest("Issue #402: Editor dialogue parchment controls and JournalDetailPane unlocked parchment re-read buttons", function()
@@ -4185,7 +4186,8 @@ return function(T)
         tab:SelectQuest(received.id)
         AssertEqual(tab.detailDlgParchmentsHeader:IsHidden(), true, "Unlocked parchments header stays hidden for Feed clues")
         AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Information Gathered header visible after Feed resolution")
-        AssertTrue(string.find(tab.detailDialoguesHeader:GetText(), "INFORMATION GATHERED (1)", 1, true) ~= nil, "Header uses Information Gathered label")
+        AssertTrue(string.find(tab.detailDialoguesHeader:GetText(), "INFORMATION GATHERED", 1, true) ~= nil, "Header uses Information GATHERED label without count")
+        AssertEqual(string.find(tab.detailDialoguesHeader:GetText(), "(1)", 1, true), nil, "Header omits count")
         AssertTrue(string.find(tab.detailDialoguesText:GetText(), "Hidden note behind the counter.", 1, true) ~= nil, "Information Gathered displays Feed clue text")
         AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER is not opened for Feed clues")
     end)
@@ -4485,6 +4487,119 @@ return function(T)
         AssertEqual(cycled, true, "CycleQuestParchments opens unlocked discovery parchment")
         AssertEqual(#mockState.loreReaderCalls, 1, "CycleQuestParchments calls LORE_READER")
         AssertEqual(mockState.loreReaderCalls[1].title, "Scout Report", "CycleQuestParchments shows discovery parchment")
+    end)
+
+    RunTest("Issue #492: Parchment blank-line spacing, dialogue source tags (dialogue/feed/mesmerize), and Mission Complete header", function()
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        local requiredKeys = {
+            "LABEL_COMPLETION_MESSAGE_HEADER",
+            "LABEL_SPOKEN_DIALOGUES_HEADER",
+            "LABEL_DIALOGUE_SOURCE_DIALOGUE",
+            "LABEL_DIALOGUE_SOURCE_FEED",
+            "LABEL_DIALOGUE_SOURCE_MESMERIZE",
+        }
+        for _, lang in ipairs(allLangs) do
+            local tbl = RPQuest.Locales[lang]
+            AssertTrue(type(tbl) == "table", "Locale table exists for " .. lang)
+            for _, key in ipairs(requiredKeys) do
+                AssertTrue(type(tbl[key]) == "string" and tbl[key] ~= "", "Missing locale key " .. key .. " in " .. lang)
+            end
+            AssertEqual(tbl.LABEL_SPOKEN_DIALOGUES_HEADER:find("%d", 1, true), nil, "No %d counter in LABEL_SPOKEN_DIALOGUES_HEADER for " .. lang)
+        end
+
+        mockState.language = "en"
+        mockState.loreReaderCalls = {}
+        mockState.unitBuffs = {}
+        RPQuest.Locale:Initialize("en")
+        AssertEqual(RPQuest.Locale:Get("LABEL_COMPLETION_MESSAGE_HEADER"), "Mission Complete", "English completion header is Mission Complete")
+
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local lifecycles = RPQuest.Constants.QUEST_LIFECYCLE
+        repo:Initialize({
+            nextId = 49202,
+            activeQuestId = 49201,
+            quests = {
+                {
+                    id = 49201,
+                    title = "Night Whispers",
+                    description = "Uncover the informants.",
+                    parchmentEnabled = true,
+                    parchmentMedium = "scroll",
+                    role = roles.RECEIVED,
+                    lifecycle = lifecycles.RECEIVED,
+                    resolution = "accepted",
+                    completed = true,
+                    completionMessage = "Case closed.",
+                    targets = {
+                        { name = "Bandit", currentCount = 1, requiredCount = 2 },
+                    },
+                    discoveries = {
+                        { message = "Torn ledger.", discovered = true },
+                    },
+                    dialogues = {
+                        { npcName = "Guard", clue = "Ask", response = "Check the tavern.", executed = true },
+                        { npcName = "Merchant", clue = "Ask", response = "I saw a shadow.", executed = true, executedMethod = "mesmerize" },
+                        { npcName = "Cultist", clue = "Ask", response = "Normal reply", vampireAltEnabled = true, vampireAltText = "Secret vault.", vampireAltUnlocked = true, executed = true, executedMethod = "feed" },
+                    },
+                },
+            },
+        })
+
+        local q = repo:GetQuestById(49201)
+        RPQuest.Announcements:ShowQuestParchment(q, { autoOpen = false })
+        local body = mockState.loreReaderCalls[1].body
+        AssertTrue(body:find("[ ] Eliminate Bandit: 1 / 2\n\n[X] Clue: Torn ledger.", 1, true) ~= nil, "Parchment separates tasks/clues with blank line")
+        AssertTrue(body:find("INFORMATION GATHERED\n\n[Dialogue] Guard: Check the tavern.\n\n[Mesmerize] Merchant: I saw a shadow.\n\n[Feed] Cultist: Secret vault.", 1, true) ~= nil, "Parchment shows source tags with Dialogue fallback and blank-line spacing")
+        AssertTrue(body:find("Mission Complete\n\nCase closed.", 1, true) ~= nil, "Parchment shows Mission Complete header")
+
+        RPQuest.JournalTab:Initialize()
+        local tab = RPQuest.JournalTab
+        tab:SelectQuest(49201)
+        AssertEqual(tab.detailCompletionHeader:GetText(), "Mission Complete", "DetailPane completion header is Mission Complete")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED", 1, true) ~= nil, "DetailPane header shows INFORMATION GATHERED without count")
+        local detailBody = tab.detailDialoguesText:GetText()
+        AssertTrue(detailBody:find("[Dialogue]", 1, true) ~= nil, "DetailPane shows Dialogue tag fallback")
+        AssertTrue(detailBody:find("[Mesmerize]", 1, true) ~= nil, "DetailPane shows Mesmerize tag")
+        AssertTrue(detailBody:find("[Feed]", 1, true) ~= nil, "DetailPane shows Feed tag")
+        AssertTrue(detailBody:find("\n\n", 1, true) ~= nil, "DetailPane separates Information Gathered entries with blank line")
+
+        -- DialogueInjector records mesmerize when NPC has STATUS_EFFECT_TYPE_MESMERIZE buff
+        local savedNpcQuest = {
+            id = 49203,
+            title = "Mesmerize Test",
+            role = roles.RECEIVED,
+            lifecycle = lifecycles.RECEIVED,
+            resolution = "accepted",
+            dialogues = {
+                { npcName = "Suspicious Banker", clue = "Question", response = "The key is under the rug.", zoneId = 0 },
+            },
+        }
+        repo:Initialize({ nextId = 49204, activeQuestId = 49203, quests = { savedNpcQuest } })
+        local capturedCallback = nil
+        _G.ZO_Interaction = {
+            PopulateChatterOptions = function(selfObj)
+                selfObj:FinalizeChatterOptions(0)
+                return 0, nil
+            end,
+            PopulateChatterOption = function(_, _, cb) capturedCallback = cb end,
+            FinalizeChatterOptions = function(_, count) return count end,
+        }
+        RPQuest.DialogueInjector:InstallHooks()
+        mockState.interactName = "Suspicious Banker"
+        mockState.unitBuffs = {
+            interact = {
+                { statusEffectType = STATUS_EFFECT_TYPE_MESMERIZE, iconFilename = "/esoui/art/icons/ability_vampire_mesmerize.dds" },
+            },
+        }
+        _G.ZO_Interaction:PopulateChatterOptions(0, false)
+        AssertTrue(type(capturedCallback) == "function", "DialogueInjector injects option for mesmerized NPC")
+        capturedCallback()
+        local updated = repo:GetQuestById(49203)
+        AssertEqual(updated.dialogues[1].executedMethod, "mesmerize", "DialogueInjector records mesmerize method on mesmerized NPC")
+        mockState.interactName = nil
+        mockState.unitBuffs = {}
+        _G.ZO_Interaction = nil
     end)
 
 end
