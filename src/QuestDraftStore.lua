@@ -205,6 +205,16 @@ function QuestDraftStore:EnsureDraft(draft)
     return draft
 end
 
+local function NormalizeExecutedMethod(method, vampireAltUnlocked)
+    if method == "dialogue" or method == "feed" or method == "mesmerize" then
+        return method
+    end
+    if vampireAltUnlocked then
+        return "feed"
+    end
+    return nil
+end
+
 function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExecuted)
     local out = {}
     if type(dialogues) ~= "table" then return out end
@@ -224,6 +234,7 @@ function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExe
                     announcementMessage = type(d.announcementMessage) == "string" and d.announcementMessage or nil,
                     required = (d.required == true),
                     executed = preserveExecuted and (d.executed == true) or false,
+                    executedMethod = preserveExecuted and NormalizeExecutedMethod(d.executedMethod, d.executed == true and d.vampireAltUnlocked == true) or nil,
                     parchmentEnabled = (d.parchmentEnabled == true),
                     parchmentTitle = type(d.parchmentTitle) == "string" and d.parchmentTitle or "",
                     parchmentBody = type(d.parchmentBody) == "string" and d.parchmentBody or "",
@@ -558,6 +569,7 @@ function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, c
         announcementMessage = type(announcementMessage) == "string" and announcementMessage or nil,
         required = (required == true),
         executed = false,
+        executedMethod = nil,
         parchmentEnabled = false,
         parchmentTitle = "",
         parchmentBody = "",

@@ -2192,4 +2192,85 @@ return function(T)
         AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER not reopened on subsequent visit")
     end)
 
+    RunTest("Issue #497: Vampire Feed preserves executedMethod = 'feed' and displays [Feed] tag in parchment and DetailPane", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        mockState.csaMessages = {}
+        mockState.chatMessages = {}
+        mockState.loreReaderCalls = {}
+        mockState.abilityIcons = {
+            [33152] = "/esoui/art/icons/ability_vampire_003_feed.dds",
+        }
+
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local lifecycles = RPQuest.Constants.QUEST_LIFECYCLE
+        RPQuest.QuestRepository:Initialize({
+            nextId = 49702,
+            quests = {
+                {
+                    id = 49701,
+                    title = "Blood Ledger",
+                    description = "Question Rodolphe.",
+                    parchmentEnabled = true,
+                    parchmentMedium = "scroll",
+                    role = roles.RECEIVED,
+                    lifecycle = lifecycles.RECEIVED,
+                    resolution = "accepted",
+                    dialogues = {
+                        {
+                            npcName = "Rodolphe",
+                            zoneId = 3,
+                            clue = "Ask Rodolphe",
+                            response = "Normal talk.",
+                            executed = false,
+                            vampireAltEnabled = true,
+                            vampireAltText = "Unnatural secrets whispered in the dark.",
+                            vampireAltUnlocked = false,
+                        },
+                    },
+                },
+            },
+        })
+        RPQuest.QuestRepository:SetActiveQuest(49701)
+        RPQuest.CombatTracker:Initialize()
+
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        _G.GetUnitWorldPosition = function() return 3, 10000, 0, 20000 end
+        EVENT_MANAGER:FireEvent(EVENT_COMBAT_EVENT, ACTION_RESULT_DIED, false, "Feed", 0, 0, "Player", COMBAT_UNIT_TYPE_PLAYER, "Rodolphe^m", 2, 100, 0, 0, false, 1, 601, 33152)
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+        mockState.abilityIcons = nil
+
+        local q = RPQuest.QuestRepository:GetQuestById(49701)
+        AssertEqual(q.dialogues[1].executed, true, "Vampire Feed marks dialogue executed")
+        AssertEqual(q.dialogues[1].vampireAltUnlocked, true, "Vampire Feed unlocks vampireAltUnlocked")
+        AssertEqual(q.dialogues[1].executedMethod, "feed", "Vampire Feed records executedMethod = 'feed'")
+
+        -- CloneDialoguesList with preserveExecuted=true must preserve executedMethod
+        local cloned = RPQuest.QuestDraftStore:CloneDialoguesList(q.dialogues, "", true)
+        AssertEqual(cloned[1].executedMethod, "feed", "CloneDialoguesList preserves executedMethod = 'feed'")
+
+        -- Parchment and DetailPane both render [Feed] instead of [Dialogue]
+        RPQuest.Announcements:ShowQuestParchment(q, { autoOpen = false })
+        local parchmentBody = mockState.loreReaderCalls[1].body
+        AssertTrue(parchmentBody:find("[Feed] Rodolphe: Unnatural secrets whispered in the dark.", 1, true) ~= nil, "Parchment renders [Feed] tag for Vampire Feed dialogue")
+        AssertTrue(parchmentBody:find("[Dialogue]", 1, true) == nil, "Parchment does not fall back to [Dialogue]")
+
+        RPQuest.JournalTab:Initialize()
+        RPQuest.JournalTab:SelectQuest(49701)
+        local detailBody = RPQuest.JournalTab.detailDialoguesText:GetText()
+        AssertTrue(detailBody:find("[Feed]", 1, true) ~= nil, "DetailPane renders [Feed] tag for Vampire Feed dialogue")
+        AssertTrue(detailBody:find("[Dialogue]", 1, true) == nil, "DetailPane does not fall back to [Dialogue]")
+
+        -- Migration repairs legacy SavedVars entry where vampireAltUnlocked=true lost executedMethod
+        local legacyQuest = {
+            id = 49703,
+            schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+            dialogues = {
+                { npcName = "Rodolphe", executed = true, vampireAltEnabled = true, vampireAltUnlocked = true },
+            },
+        }
+        RPQuest.QuestMigration:MigrateQuestRecord(legacyQuest)
+        AssertEqual(legacyQuest.dialogues[1].executedMethod, "feed", "Migration restores executedMethod = 'feed' when vampireAltUnlocked=true")
+    end)
+
 end
