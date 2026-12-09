@@ -137,6 +137,10 @@ function JournalActions:SelectQuest(tab, questId)
         Addon.QuestRepository:ResetDraft()
     end
     tab._suppressRepositoryRefresh = false
+    local quest = questId and Addon.QuestRepository:GetQuestById(questId) or nil
+    if quest then
+        QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(quest))
+    end
     QuestList:SetSelectedQuestId(tab, questId)
     tab.viewMode = VIEW_MODE.DETAIL
     if tab.detailScroll and tab.detailScroll.scroll and tab.detailScroll.scroll.SetVerticalScroll then

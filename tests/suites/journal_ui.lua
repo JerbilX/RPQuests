@@ -4160,4 +4160,66 @@ return function(T)
         tab.detailTitle.GetTextHeight = prevGetTextHeight
     end)
 
+    RunTest("Issue #475: Accordion section syncs with selected quest on SelectQuest and RestoreUiState while respecting manual ToggleSection", function()
+        local repo = RPQuest.QuestRepository
+        local tab = RPQuest.JournalTab
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local res = RPQuest.Constants.QUEST_RESOLUTION
+
+        local savedVars = repo:GetDefaults()
+        savedVars.quests = {
+            {
+                id = 920,
+                title = "Active Mission",
+                description = "M",
+                role = roles.RECEIVED,
+                resolution = res.ACCEPTED,
+                completed = false,
+                targets = { { type = "npc", name = "Wolf", requiredCount = 1, currentCount = 0 } },
+            },
+        }
+        savedVars.nextId = 921
+        mockState.skipTutorialSeed = false
+        repo:Initialize(savedVars)
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        local showcaseQuest = nil
+        for _, q in ipairs(repo:GetAllQuests()) do
+            if q.isTutorial == true then
+                showcaseQuest = q
+                break
+            end
+        end
+        AssertTrue(showcaseQuest ~= nil, "Showcase quest seeded")
+
+        -- 1. SelectQuest switches accordion from missions to showcase
+        tab:SelectQuest(920)
+        AssertEqual(tab.collapsedSections.missions, false, "Missions expanded when mission 920 selected")
+        AssertEqual(tab.collapsedSections.showcase, true, "Showcase collapsed when mission 920 selected")
+
+        tab:SelectQuest(showcaseQuest.id)
+        AssertEqual(tab.collapsedSections.showcase, false, "Showcase expands automatically on SelectQuest")
+        AssertEqual(tab.collapsedSections.missions, true, "Missions collapses automatically when selecting Showcase quest")
+        AssertEqual(repo:GetJournalUiState().lastSectionKey, "showcase", "lastSectionKey updated to showcase")
+
+        -- 2. Manual ToggleSection is respected without changing selectedQuestId
+        tab:ToggleSection("missions")
+        AssertEqual(tab.collapsedSections.missions, false, "Manual ToggleSection opens missions")
+        AssertEqual(tab.collapsedSections.showcase, true, "Manual ToggleSection collapses showcase")
+        AssertEqual(tab.selectedQuestId, showcaseQuest.id, "Manual ToggleSection keeps selectedQuestId unchanged")
+        tab:Refresh()
+        AssertEqual(tab.collapsedSections.missions, false, "Refresh preserves manual ToggleSection expansion")
+
+        -- 3. RestoreUiState syncs accordion to lastSelectedQuestId even if lastSectionKey is stale
+        savedVars.uiState.lastSelectedQuestId = showcaseQuest.id
+        savedVars.uiState.lastSectionKey = "missions"
+        tab:RestoreUiState()
+        tab:Refresh()
+        AssertEqual(tab.selectedQuestId, showcaseQuest.id, "RestoreUiState keeps Showcase quest selected")
+        AssertEqual(tab.collapsedSections.showcase, false, "RestoreUiState expands Showcase section for selected Showcase quest")
+        AssertEqual(tab.collapsedSections.missions, true, "RestoreUiState collapses stale missions section")
+        mockState.skipTutorialSeed = true
+    end)
+
 end
