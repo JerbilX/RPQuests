@@ -4108,4 +4108,56 @@ return function(T)
         AssertEqual(mockState.loreReaderCalls[1].body, multiParaDesc, "LORE_READER receives exact description line breaks and indentation")
     end)
 
+    RunTest("Issue #469: JournalDetailPane wraps long titles and anchors detailStatus dynamically", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        AssertEqual(tab.detailTitle:GetMaxLineCount(), 2, "detailTitle allows 2 lines")
+
+        local prevGetTextHeight = tab.detailTitle.GetTextHeight
+        tab.detailTitle.GetTextHeight = function(self)
+            return (#(self:GetText() or "") > 35) and 62 or 30
+        end
+
+        local longTitle = "A Very Long Showcase Quest Title That Wraps Across Two Lines"
+        local qNoIcon = repo:BuildQuestRecord(910, longTitle, "Desc", {
+            { name = "Target", currentCount = 0, requiredCount = 1 },
+        }, { mapId = 1, zoneId = 2 }, RPQuest.Constants.QUEST_ROLE.PREPARED)
+        table.insert(repo.savedVars.quests, qNoIcon)
+        repo._questById[910] = qNoIcon
+        tab:SelectQuest(910)
+
+        AssertEqual(tab.detailTitle:GetWidth(), 500, "detailTitle uses 500px width without icon")
+        AssertEqual(tab.detailTitle:GetHeight(), 62, "detailTitle expands height for wrapped 2-line title")
+        local ok, pt, relTo, relPt, sx, sy = tab.detailStatus:GetAnchor(1)
+        AssertTrue(ok, "detailStatus has anchor")
+        AssertEqual(pt, TOPLEFT, "detailStatus anchored at TOPLEFT")
+        AssertEqual(relTo, tab.detailTitle, "detailStatus anchored to detailTitle")
+        AssertEqual(relPt, BOTTOMLEFT, "detailStatus anchored to detailTitle BOTTOMLEFT")
+        AssertEqual(sx, 0, "detailStatus X offset is 0 without icon")
+        AssertEqual(sy, 8, "detailStatus Y offset is 8 below detailTitle")
+
+        local qWithIcon = repo:BuildQuestRecord(911, longTitle, "Desc", {
+            { name = "Target", currentCount = 0, requiredCount = 1 },
+        }, { mapId = 1, zoneId = 2, icon = "search" }, RPQuest.Constants.QUEST_ROLE.PREPARED)
+        table.insert(repo.savedVars.quests, qWithIcon)
+        repo._questById[911] = qWithIcon
+        tab:SelectQuest(911)
+
+        AssertEqual(tab.detailTitle:GetWidth(), 464, "detailTitle uses 464px width with icon")
+        AssertEqual(tab.detailTitle:GetHeight(), 62, "detailTitle expands height for wrapped 2-line title with icon")
+        local _, _, iconRelTo, iconRelPt, iconSx, iconSy = tab.detailStatus:GetAnchor(1)
+        AssertEqual(iconRelTo, tab.detailTitle, "detailStatus stays anchored to detailTitle with icon")
+        AssertEqual(iconRelPt, BOTTOMLEFT, "detailStatus anchored to detailTitle BOTTOMLEFT with icon")
+        AssertEqual(iconSx, -36, "detailStatus compensates -36px X offset to stay aligned with detailIcon")
+        AssertEqual(iconSy, 8, "detailStatus Y offset is 8 below detailTitle with icon")
+
+        tab.detailTitle.GetTextHeight = prevGetTextHeight
+    end)
+
 end

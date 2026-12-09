@@ -33,6 +33,34 @@ local function CreateDetailScrollContainer(tab, pane, panelName)
     return contentParent
 end
 
+local DETAIL_TITLE_WIDTH_NO_ICON = 500
+local DETAIL_TITLE_WIDTH_WITH_ICON = 464
+local DETAIL_TITLE_MIN_HEIGHT = 34
+local DETAIL_ICON_OFFSET_X = 36
+
+local function UpdateDetailTitleAndStatusAnchor(tab, titleText, hasIcon)
+    local titleWidth = hasIcon and DETAIL_TITLE_WIDTH_WITH_ICON or DETAIL_TITLE_WIDTH_NO_ICON
+    if tab.detailTitle then
+        tab.detailTitle:ClearAnchors()
+        if hasIcon and tab.detailIcon then
+            tab.detailTitle:SetAnchor(TOPLEFT, tab.detailIcon, TOPRIGHT, 8, -2)
+        elseif tab.detailTitleParent then
+            tab.detailTitle:SetAnchor(TOPLEFT, tab.detailTitleParent, TOPLEFT, 0, 0)
+        end
+        tab.detailTitle:SetDimensions(titleWidth, 0)
+        tab.detailTitle:SetText(titleText)
+        local measuredHeight = tab.detailTitle.GetTextHeight and tab.detailTitle:GetTextHeight()
+        local titleHeight = math.max(DETAIL_TITLE_MIN_HEIGHT, measuredHeight or DETAIL_TITLE_MIN_HEIGHT)
+        tab.detailTitle:SetDimensions(titleWidth, titleHeight)
+        if tab.detailStatus then
+            tab.detailStatus:ClearAnchors()
+            tab.detailStatus:SetAnchor(TOPLEFT, tab.detailTitle, BOTTOMLEFT, hasIcon and -DETAIL_ICON_OFFSET_X or 0, 8)
+        end
+        return titleHeight
+    end
+    return DETAIL_TITLE_MIN_HEIGHT
+end
+
 local function CreateDetailLabel(parent, name, width, height, font, anchorTo, anchorPoint, offsetX, offsetY)
     local label = WINDOW_MANAGER:CreateControl(name, parent, CT_LABEL)
     label:SetDimensions(width, height)
@@ -51,12 +79,14 @@ local function BuildDetailHeaderAndBody(tab, pane, panelName)
     tab.detailIcon = detailIcon
     tab.detailTitleParent = contentParent
 
-    local titleLabel = CreateDetailLabel(contentParent, panelName .. "_DetailTitle", 500, 34, "ZoFontWinH2", contentParent, TOPLEFT, 0, 0)
+    local titleLabel = CreateDetailLabel(contentParent, panelName .. "_DetailTitle", DETAIL_TITLE_WIDTH_NO_ICON, DETAIL_TITLE_MIN_HEIGHT, "ZoFontWinH2", contentParent, TOPLEFT, 0, 0)
     if titleLabel.SetColor then titleLabel:SetColor(1, 1, 1, 1) end
     if titleLabel.SetModifyTextType then titleLabel:SetModifyTextType(MODIFY_TEXT_TYPE_UPPERCASE) end
+    if titleLabel.SetMaxLineCount then titleLabel:SetMaxLineCount(2) end
+    if titleLabel.SetWrapMode then titleLabel:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS) end
     tab.detailTitle = titleLabel
 
-    tab.detailStatus = CreateDetailLabel(contentParent, panelName .. "_DetailStatus", 500, 24, "ZoFontWinH4", contentParent, TOPLEFT, 0, 42)
+    tab.detailStatus = CreateDetailLabel(contentParent, panelName .. "_DetailStatus", 500, 24, "ZoFontWinH4", titleLabel, BOTTOMLEFT, 0, 8)
 
     local fromLabel = CreateDetailLabel(contentParent, panelName .. "_DetailFrom", 500, 22, "ZoFontWinH4", tab.detailStatus, BOTTOMLEFT, 0, 6)
     if fromLabel.SetColor then fromLabel:SetColor(0.77, 0.76, 0.62, 1) end
@@ -1126,12 +1156,7 @@ local function RenderEmptyDetailPane(tab)
     if tab.detailIcon then
         tab.detailIcon:SetHidden(true)
     end
-    if tab.detailTitle and tab.detailTitleParent then
-        tab.detailTitle:ClearAnchors()
-        tab.detailTitle:SetAnchor(TOPLEFT, tab.detailTitleParent, TOPLEFT, 0, 0)
-        tab.detailTitle:SetDimensions(500, 34)
-    end
-    tab.detailTitle:SetText(Addon.Locale:Get("TAB_TITLE"))
+    UpdateDetailTitleAndStatusAnchor(tab, Addon.Locale:Get("TAB_TITLE"), false)
     tab.detailStatus:SetText(Addon.Locale:Get("EMPTY_QUEST_LIST"))
     tab.detailFrom:SetText("")
     tab.detailTo:SetText("")
@@ -1187,21 +1212,16 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
 
     tab.detailObjHeader:SetHidden(false)
     local iconTex = Addon.QuestDraftStore and Addon.QuestDraftStore:GetQuestIconTexture(selectedQuest.icon) or nil
-    if tab.detailIcon and tab.detailTitleParent then
-        if iconTex then
+    local hasIcon = (iconTex ~= nil and tab.detailIcon ~= nil)
+    if tab.detailIcon then
+        if hasIcon then
             tab.detailIcon:SetTexture(iconTex)
             tab.detailIcon:SetHidden(false)
-            tab.detailTitle:ClearAnchors()
-            tab.detailTitle:SetAnchor(TOPLEFT, tab.detailIcon, TOPRIGHT, 8, -2)
-            tab.detailTitle:SetDimensions(464, 34)
         else
             tab.detailIcon:SetHidden(true)
-            tab.detailTitle:ClearAnchors()
-            tab.detailTitle:SetAnchor(TOPLEFT, tab.detailTitleParent, TOPLEFT, 0, 0)
-            tab.detailTitle:SetDimensions(500, 34)
         end
     end
-    tab.detailTitle:SetText((selectedQuest.title or ""):upper())
+    local titleHeight = UpdateDetailTitleAndStatusAnchor(tab, (selectedQuest.title or ""):upper(), hasIcon)
 
     local isPrepared = Addon.QuestRepository:IsPreparedQuest(selectedQuest)
     local isOffered = Addon.QuestRepository:IsOfferedQuest(selectedQuest)
@@ -1333,6 +1353,6 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
     )
     UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepared, anchorControl, offsetX, offsetY)
     if tab.detailScrollChild and tab.detailScrollChild.SetDimensions then
-        tab.detailScrollChild:SetDimensions(526, math.max(650, 715 + math.max(0, descHeight - 104) + missionHeight + objHeight + dialoguesHeight + parchmentsHeight + completionHeight + math.max(0, statusHeight - 24) + extraMapHeight))
+        tab.detailScrollChild:SetDimensions(526, math.max(650, 715 + math.max(0, titleHeight - DETAIL_TITLE_MIN_HEIGHT) + math.max(0, descHeight - 104) + missionHeight + objHeight + dialoguesHeight + parchmentsHeight + completionHeight + math.max(0, statusHeight - 24) + extraMapHeight))
     end
 end
