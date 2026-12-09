@@ -197,7 +197,7 @@ local function buildParchmentMetaSection(quest)
     return table.concat(lines, "\n")
 end
 
-local function buildParchmentProgressSection(quest)
+local function buildParchmentProgressSection(quest, separator)
     local sections = {}
     local metaSection = buildParchmentMetaSection(quest)
     if metaSection then
@@ -218,7 +218,10 @@ local function buildParchmentProgressSection(quest)
     if #sections == 0 then
         return nil
     end
-    return table.concat(sections, "\n\n")
+    local joiner = (type(separator) == "string" and separator ~= "")
+        and ("\n\n" .. separator .. "\n\n")
+        or "\n\n"
+    return table.concat(sections, joiner)
 end
 
 function Announcements:ShowQuestParchment(quest, options)
@@ -232,19 +235,23 @@ function Announcements:ShowQuestParchment(quest, options)
         end
     end
 
+    local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
+        and Addon.QuestDraftStore:GetParchmentMediumConstant(quest.parchmentMedium)
+        or BOOK_MEDIUM_SCROLL
+    local _, _, pageWidth = GetBookMediumInfo(medium)
+    local dividerWidth = (type(pageWidth) == "number" and pageWidth > 0) and math.floor(pageWidth) or 400
+    local separator = string.format("|t%d:4:%s|t", dividerWidth, Addon.Constants.UI.DIVIDER_TEXTURE)
+
     local title = (type(quest.title) == "string") and quest.title or ""
     local body = (type(quest.description) == "string") and quest.description or ""
-    local progressSection = buildParchmentProgressSection(quest)
+    local progressSection = buildParchmentProgressSection(quest, separator)
     if progressSection then
         if body ~= "" then
-            body = body .. "\n\n---\n\n" .. progressSection
+            body = body .. "\n\n" .. separator .. "\n\n" .. progressSection
         else
             body = progressSection
         end
     end
-    local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
-        and Addon.QuestDraftStore:GetParchmentMediumConstant(quest.parchmentMedium)
-        or BOOK_MEDIUM_SCROLL
     LORE_READER:Show(title, body, medium, true)
     return true
 end
