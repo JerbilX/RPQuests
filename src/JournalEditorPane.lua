@@ -132,7 +132,7 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
-    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 374)
+    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 420)
     EditorSections.BuildDialogueControls(tab, dialogueSec.body, panelName)
     EditorSections.BuildDialogueInputs(tab, dialogueSec.body, panelName)
 
@@ -573,6 +573,148 @@ function EditorPane.RefreshDialogueDropdown(tab, draft)
     end
 end
 
+local DIALOGUE_BASE_COLLAPSED_HEIGHT = 180
+
+local DIALOGUE_ACCORDIONS = {
+    main = {
+        fullHeight = 240,
+        pctKey = "dlgMainOpenPercentage",
+        openKey = "dlgMainIsOpen",
+        containerKey = "dlgMainBodyContainer",
+        timelineKey = "dlgMainTimeline",
+        btnKey = "btnDlgMainAccordion",
+        localeKey = "LABEL_DIALOGUE_ACCORDION_DIALOGUE",
+        followScroll = false,
+        defaultOpen = true,
+    },
+    vampire = {
+        fullHeight = 116,
+        pctKey = "dlgVampireOpenPercentage",
+        openKey = "dlgVampireIsOpen",
+        containerKey = "dlgVampireBodyContainer",
+        timelineKey = "dlgVampireTimeline",
+        btnKey = "btnDlgVampireAccordion",
+        localeKey = "LABEL_DIALOGUE_ACCORDION_VAMPIRE",
+        followScroll = false,
+        defaultOpen = false,
+    },
+    parchment = {
+        fullHeight = 322,
+        pctKey = "dlgParchmentOpenPercentage",
+        openKey = "dlgParchmentIsOpen",
+        containerKey = "dlgParchmentBodyContainer",
+        timelineKey = "dlgParchmentTimeline",
+        btnKey = "btnDlgParchmentAccordion",
+        localeKey = "LABEL_DIALOGUE_ACCORDION_PARCHMENT",
+        followScroll = true,
+        defaultOpen = false,
+    },
+}
+
+local function RefreshDialogueAccordionHeader(tab, cfg)
+    local btn = tab[cfg.btnKey]
+    if not btn then return end
+    local isOpen = (tab[cfg.openKey] == true)
+    local arrowTex = isOpen and "/esoui/art/buttons/tree_open_up.dds" or "/esoui/art/buttons/tree_closed_up.dds"
+    local headerColor = isOpen and "|cFFFFFF" or "|cC5C29E"
+    btn:SetText(string.format("|t24:24:%s|t %s%s|r", arrowTex, headerColor, Addon.Locale:Get(cfg.localeKey)))
+end
+
+local function UpdateDialogueSectionHeight(tab)
+    local openHeight = 0
+    for _, cfg in pairs(DIALOGUE_ACCORDIONS) do
+        openHeight = openHeight + math.floor(cfg.fullHeight * (tab[cfg.pctKey] or 0) + 0.5)
+    end
+    local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
+    if dialogueSec then
+        local targetHeight = DIALOGUE_BASE_COLLAPSED_HEIGHT + openHeight
+        if dialogueSec.bodyHeight ~= targetHeight then
+            dialogueSec.bodyHeight = targetHeight
+            if dialogueSec.body and dialogueSec.body.SetDimensions then
+                dialogueSec.body:SetDimensions(510, targetHeight)
+            end
+            EditorPane.LayoutSections(tab)
+        end
+    end
+end
+
+local function ApplyDialogueAccordionProgress(tab, cfg, progress, followScroll)
+    tab[cfg.pctKey] = progress
+    local currentHeight = math.floor(cfg.fullHeight * progress + 0.5)
+    local container = tab[cfg.containerKey]
+    if container then
+        container:SetDimensions(510, currentHeight)
+        container:SetHidden(currentHeight <= 0)
+    end
+    UpdateDialogueSectionHeight(tab)
+    if followScroll and tab.editorScroll and tab.editorScroll.scroll then
+        local scroll = tab.editorScroll.scroll
+        if scroll.GetScrollExtents and scroll.SetVerticalScroll then
+            local _, verticalExtents = scroll:GetScrollExtents()
+            if verticalExtents and verticalExtents > 0 then
+                scroll:SetVerticalScroll(verticalExtents)
+            end
+        end
+    end
+end
+
+local function SetDialogueAccordionState(tab, cfg, targetOpen, immediate)
+    local timeline = tab[cfg.timelineKey]
+    local container = tab[cfg.containerKey]
+    local canAnimate = not immediate
+        and timeline ~= nil
+        and tab.panel and not tab.panel:IsHidden()
+        and tab.editorPane and not tab.editorPane:IsHidden()
+        and tab.activeEditorTab == "dialogue"
+
+    if not canAnimate then
+        if timeline and timeline:IsPlaying() then
+            timeline:Stop()
+        end
+        tab[cfg.openKey] = targetOpen
+        RefreshDialogueAccordionHeader(tab, cfg)
+        if container then
+            container:SetAlpha(targetOpen and 1 or 0)
+        end
+        ApplyDialogueAccordionProgress(tab, cfg, targetOpen and 1 or 0, false)
+        return
+    end
+
+    if tab[cfg.openKey] == targetOpen then return end
+    tab[cfg.openKey] = targetOpen
+    RefreshDialogueAccordionHeader(tab, cfg)
+
+    if timeline:IsPlaying() then
+        if targetOpen then
+            timeline:PlayForward()
+        else
+            timeline:PlayBackward()
+        end
+    else
+        local customAnim = timeline:GetFirstAnimation()
+        customAnim:SetUpdateFunction(function(_, progress)
+            ApplyDialogueAccordionProgress(tab, cfg, progress, cfg.followScroll and tab[cfg.openKey])
+        end)
+        local numAnimations = timeline:GetNumAnimations()
+        for i = 2, numAnimations do
+            timeline:GetAnimation(i):SetAnimatedControl(container)
+        end
+        if targetOpen then
+            customAnim:SetEasingFunction(ZO_EaseOutQuadratic)
+            timeline:PlayFromStart()
+        else
+            customAnim:SetEasingFunction(ZO_EaseInQuadratic)
+            timeline:PlayFromEnd()
+        end
+    end
+end
+
+function EditorPane.ToggleDialogueAccordion(tab, key)
+    local cfg = DIALOGUE_ACCORDIONS[key]
+    if not cfg then return end
+    SetDialogueAccordionState(tab, cfg, tab[cfg.openKey] ~= true, false)
+end
+
 local function RefreshEditorDialoguesAndOptions(tab, draft)
     if tab.lblLastNpc then
         local lastNpc = Addon.QuestRepository:GetLastInteractedNpc()
@@ -614,94 +756,8 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         ZO_CheckButton_SetCheckState(tab.chkDialogueRequired, selectedDlg and selectedDlg.required == true or false)
         ZO_CheckButton_SetEnableState(tab.chkDialogueRequired, selectedDlg ~= nil)
     end
-    local PARCHMENT_COLLAPSED_HEIGHT = 374
-    local PARCHMENT_BODY_FULL_HEIGHT = 292
-    local VAMPIRE_BODY_FULL_HEIGHT = 90
     local dlgVampireEnabled = (selectedDlg ~= nil and selectedDlg.vampireAltEnabled == true)
-
-    local function UpdateDialogueSectionHeight()
-        local parchHeight = math.floor(PARCHMENT_BODY_FULL_HEIGHT * (tab.dlgParchmentOpenPercentage or 0) + 0.5)
-        local vampireHeight = math.floor(VAMPIRE_BODY_FULL_HEIGHT * (tab.dlgVampireOpenPercentage or 0) + 0.5)
-        local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
-        if dialogueSec then
-            local targetHeight = PARCHMENT_COLLAPSED_HEIGHT + parchHeight + vampireHeight
-            if dialogueSec.bodyHeight ~= targetHeight then
-                dialogueSec.bodyHeight = targetHeight
-                EditorPane.LayoutSections(tab)
-            end
-        end
-    end
-
-    local function ApplyAccordionProgress(cfg, progress, followScroll)
-        tab[cfg.pctKey] = progress
-        local currentHeight = math.floor(cfg.fullHeight * progress + 0.5)
-        if cfg.container then
-            cfg.container:SetDimensions(510, currentHeight)
-            cfg.container:SetHidden(currentHeight <= 0)
-        end
-        UpdateDialogueSectionHeight()
-        if followScroll and tab.editorScroll and tab.editorScroll.scroll then
-            local scroll = tab.editorScroll.scroll
-            if scroll.GetScrollExtents and scroll.SetVerticalScroll then
-                local _, verticalExtents = scroll:GetScrollExtents()
-                if verticalExtents and verticalExtents > 0 then
-                    scroll:SetVerticalScroll(verticalExtents)
-                end
-            end
-        end
-    end
-
-    local function SetAccordionState(cfg, targetOpen, immediate)
-        local timeline = cfg.timeline
-        local canAnimate = not immediate
-            and timeline ~= nil
-            and tab.panel and not tab.panel:IsHidden()
-            and tab.editorPane and not tab.editorPane:IsHidden()
-            and tab.activeEditorTab == "dialogue"
-
-        if not canAnimate then
-            if timeline and timeline:IsPlaying() then
-                timeline:Stop()
-            end
-            tab[cfg.openKey] = targetOpen
-            if cfg.container then
-                cfg.container:SetAlpha(targetOpen and 1 or 0)
-            end
-            ApplyAccordionProgress(cfg, targetOpen and 1 or 0, false)
-            return
-        end
-
-        if tab[cfg.openKey] == targetOpen then return end
-        tab[cfg.openKey] = targetOpen
-
-        if timeline:IsPlaying() then
-            if targetOpen then
-                timeline:PlayForward()
-            else
-                timeline:PlayBackward()
-            end
-        else
-            local customAnim = timeline:GetFirstAnimation()
-            customAnim:SetUpdateFunction(function(_, progress)
-                ApplyAccordionProgress(cfg, progress, cfg.followScroll and tab[cfg.openKey])
-            end)
-            local numAnimations = timeline:GetNumAnimations()
-            for i = 2, numAnimations do
-                timeline:GetAnimation(i):SetAnimatedControl(cfg.container)
-            end
-            if targetOpen then
-                customAnim:SetEasingFunction(ZO_EaseOutQuadratic)
-                timeline:PlayFromStart()
-            else
-                customAnim:SetEasingFunction(ZO_EaseInQuadratic)
-                timeline:PlayFromEnd()
-            end
-        end
-    end
-
     local dlgParchEnabled = (selectedDlg ~= nil and selectedDlg.parchmentEnabled == true)
-    local dialogueChanged = (selectedDlg ~= tab._lastParchmentSyncDlg)
-    tab._lastParchmentSyncDlg = selectedDlg
 
     if tab.chkDlgParchmentEnabled then
         ZO_CheckButton_SetCheckState(tab.chkDlgParchmentEnabled, dlgParchEnabled)
@@ -753,22 +809,14 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, selectedDlg and (selectedDlg.vampireAltText or "") or "")
 
-    SetAccordionState({
-        timeline = tab.dlgVampireTimeline,
-        container = tab.dlgVampireBodyContainer,
-        fullHeight = VAMPIRE_BODY_FULL_HEIGHT,
-        pctKey = "dlgVampireOpenPercentage",
-        openKey = "dlgVampireIsOpen",
-        followScroll = false,
-    }, dlgVampireEnabled, dialogueChanged)
-    SetAccordionState({
-        timeline = tab.dlgParchmentTimeline,
-        container = tab.dlgParchmentBodyContainer,
-        fullHeight = PARCHMENT_BODY_FULL_HEIGHT,
-        pctKey = "dlgParchmentOpenPercentage",
-        openKey = "dlgParchmentIsOpen",
-        followScroll = true,
-    }, dlgParchEnabled, dialogueChanged)
+    for _, cfg in pairs(DIALOGUE_ACCORDIONS) do
+        if tab[cfg.openKey] == nil then
+            SetDialogueAccordionState(tab, cfg, cfg.defaultOpen, true)
+        else
+            RefreshDialogueAccordionHeader(tab, cfg)
+            ApplyDialogueAccordionProgress(tab, cfg, tab[cfg.pctKey] or (tab[cfg.openKey] and 1 or 0), false)
+        end
+    end
 
     if tab.stealthComboBox then
         local targetMode = Addon.QuestDraftStore:NormalizeStealthMode(draft.stealthMode, draft.requireUndetected)

@@ -3790,9 +3790,26 @@ return function(T)
         AssertEqual(tab.dialogueComboBox:GetSelectedItem(), RPQuest.Locale:Get("DIALOGUE_NOT_CAPTURED"), "dialogueComboBox shows empty placeholder")
         AssertEqual(tab.btnRemoveDialogue:IsEnabled(), false, "btnRemoveDialogue disabled when empty")
         AssertEqual(tab.btnClearDialogues:IsEnabled(), false, "btnClearDialogues disabled when empty")
+
+        -- Issue #481: Last NPC indicator sits above the + Last NPC row
+        local _, _, _, _, _, lastNpcY = tab.lblLastNpc:GetAnchor(1)
+        local _, _, _, _, _, addBtnY = tab.btnAddLastNpc:GetAnchor(1)
+        AssertTrue(lastNpcY < addBtnY, "Last NPC label placed above + Last NPC row")
+
+        -- Issue #481: Three independent accordions (Dialogue open, Vampire Feed & Deliver Parchment collapsed)
+        AssertTrue(tab.btnDlgMainAccordion ~= nil, "btnDlgMainAccordion exists")
+        AssertTrue(tab.btnDlgVampireAccordion ~= nil, "btnDlgVampireAccordion exists")
+        AssertTrue(tab.btnDlgParchmentAccordion ~= nil, "btnDlgParchmentAccordion exists")
+        AssertEqual(tab.dlgMainIsOpen, true, "Dialogue accordion open by default")
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), false, "Dialogue accordion container visible initially")
+        AssertTrue(tab.btnDlgMainAccordion:GetText():find("tree_open_up.dds", 1, true) ~= nil, "Dialogue header uses open arrow")
+        AssertEqual(tab.dlgVampireIsOpen, false, "Vampire Feed accordion collapsed by default")
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire Feed accordion container collapsed initially")
+        AssertTrue(tab.btnDlgVampireAccordion:GetText():find("tree_closed_up.dds", 1, true) ~= nil, "Vampire Feed header uses closed arrow")
+        AssertEqual(tab.dlgParchmentIsOpen, false, "Deliver Parchment accordion collapsed by default")
         AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion container collapsed initially")
-        AssertEqual(tab.btnDlgParchmentAccordion, nil, "No independent accordion button; linked to checkbox")
-        local collapsedHeight = dialogueSec.bodyHeight
+        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("tree_closed_up.dds", 1, true) ~= nil, "Deliver Parchment header uses closed arrow")
+        local initialHeight = dialogueSec.bodyHeight
 
         repo:SetLastInteractedNpc("Guard Lyra", 381)
         tab.btnAddLastNpc:GetHandler("OnClicked")()
@@ -3809,43 +3826,49 @@ return function(T)
 
         -- Verify Parchment accordion header and field order (Style -> Title -> Text)
         AssertTrue(tab.dlgParchmentHeaderBg ~= nil, "dlgParchmentHeaderBg created")
-        AssertEqual(tab.dlgParchmentArrow, nil, "dlgParchmentArrow removed to avoid confusion")
         local _, _, _, _, _, medY = tab.lblDlgParchmentMedium:GetAnchor(1)
         local _, _, _, _, _, titleY = tab.lblDlgParchmentTitle:GetAnchor(1)
         local _, _, _, _, _, bodyY = tab.lblDlgParchmentBody:GetAnchor(1)
         AssertTrue(medY < titleY and titleY < bodyY, "Parchment order is Style -> Title -> Text")
 
-        -- Toggling checkbox on NPC 2 plays open animation and expands accordion
-        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
-        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Enabling checkbox starts open animation")
+        -- Issue #481: Clicking Parchment header expands/collapses accordion independently of checkbox
+        tab.btnDlgParchmentAccordion:GetHandler("OnClicked")()
+        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Clicking Parchment header starts open animation")
         tab.dlgParchmentTimeline:StepTo(1)
-        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Parchment accordion container visible when expanded")
-        AssertTrue(dialogueSec.bodyHeight > collapsedHeight, "dialogueSec.bodyHeight expands when checkbox checked")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Parchment accordion container visible when expanded via header")
+        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("tree_open_up.dds", 1, true) ~= nil, "Parchment header switches to open arrow")
+        AssertTrue(dialogueSec.bodyHeight > initialHeight, "dialogueSec.bodyHeight expands when Parchment accordion opened")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.chkDlgParchmentEnabled), false, "Opening Parchment accordion does not auto-check checkbox")
 
-        -- Unchecking checkbox plays close animation and collapses accordion
+        -- Toggling checkbox enables/disables internal inputs without collapsing accordion
         ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
-        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Disabling checkbox starts close animation")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Checking Parchment checkbox keeps accordion open")
+        AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), true, "Parchment medium enabled when checkbox checked")
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Unchecking Parchment checkbox does not collapse accordion")
+        AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), false, "Parchment medium disabled when checkbox unchecked")
+
+        -- Clicking Parchment header again collapses accordion
+        tab.btnDlgParchmentAccordion:GetHandler("OnClicked")()
+        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Clicking Parchment header again starts close animation")
         tab.dlgParchmentTimeline:StepTo(0)
-        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion container hidden when collapsed")
-        AssertEqual(dialogueSec.bodyHeight, collapsedHeight, "dialogueSec.bodyHeight returns to collapsed height")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion container hidden when collapsed via header")
+        AssertEqual(dialogueSec.bodyHeight, initialHeight, "dialogueSec.bodyHeight returns to initial height")
 
-        -- Re-enable on NPC 2 for cross-dialogue sync test
-        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
-        tab.dlgParchmentTimeline:StepTo(1)
+        -- Clicking Dialogue header collapses and re-expands main Dialogue accordion
+        tab.btnDlgMainAccordion:GetHandler("OnClicked")()
+        tab.dlgMainTimeline:StepTo(0)
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), true, "Dialogue accordion collapses via header")
+        AssertTrue(dialogueSec.bodyHeight < initialHeight, "dialogueSec.bodyHeight shrinks when Dialogue accordion collapsed")
+        tab.btnDlgMainAccordion:GetHandler("OnClicked")()
+        tab.dlgMainTimeline:StepTo(1)
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), false, "Dialogue accordion expands via header")
+        AssertEqual(dialogueSec.bodyHeight, initialHeight, "dialogueSec.bodyHeight restored when Dialogue accordion re-expanded")
 
-        -- Switch to NPC 1 (parchment off): collapses immediately and shrinks bodyHeight
+        -- Switching between NPCs preserves accordion open/collapsed state
         tab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 1 end)
         AssertEqual(tab.selectedDialogueIndex, 1, "Dropdown switches selection to NPC 1")
-        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment fields collapse when switching to NPC without parchment")
-        AssertEqual(dialogueSec.bodyHeight, collapsedHeight, "dialogueSec.bodyHeight returns to collapsed height")
-
-        -- Switch back to NPC 2 (parchment on): auto-expands immediately
-        tab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 2 end)
-        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Parchment fields auto-expand when switching to NPC with parchment")
-        AssertTrue(dialogueSec.bodyHeight > collapsedHeight, "dialogueSec.bodyHeight expands for NPC with parchment")
-
-        -- Return to NPC 1 for remaining checks
-        tab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 1 end)
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion stays collapsed when switching NPCs")
 
         -- Toggle Required updates dropdown entry suffix
         ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
@@ -4064,15 +4087,22 @@ return function(T)
         repo:SetLastInteractedNpc("Merchant Valen", 381)
         tab.btnAddLastNpc:GetHandler("OnClicked")(tab.btnAddLastNpc)
 
-        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire body container hidden when disabled")
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire body container hidden initially")
+        AssertEqual(tab.dlgVampireAltTextBg:GetAlpha() < 1, true, "Vampire alt text disabled initially")
         ZO_CheckButton_SetCheckState(tab.chkDlgVampireAltEnabled, true)
         tab.chkDlgVampireAltEnabled.toggleFunction(tab.chkDlgVampireAltEnabled, true)
         tab:RefreshEditorPane()
 
         local draft = repo:GetDraft()
         AssertEqual(draft.dialogues[1].vampireAltEnabled, true, "Checkbox enables vampireAltEnabled on dialogue")
-        AssertEqual(tab.dlgVampireIsOpen, true, "Vampire accordion opens when enabled")
+        AssertEqual(tab.dlgVampireIsOpen, false, "Vampire accordion remains collapsed when checkbox toggled")
+        AssertEqual(tab.dlgVampireAltTextBg:GetAlpha(), 1, "Vampire alt text enabled when checkbox checked")
+
+        tab.btnDlgVampireAccordion:GetHandler("OnClicked")()
+        AssertEqual(tab.dlgVampireIsOpen, true, "Vampire accordion opens when header clicked")
         AssertEqual(tab.dlgVampireTimeline:IsPlaying(), true, "Vampire accordion animates open via timeline")
+        tab.dlgVampireTimeline:StepTo(1)
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), false, "Vampire body container visible after header click")
 
         tab.dlgVampireAltTextEdit:SetText("Hidden note behind the counter.")
         tab.dlgVampireAltTextEdit:GetHandler("OnTextChanged")(tab.dlgVampireAltTextEdit)
