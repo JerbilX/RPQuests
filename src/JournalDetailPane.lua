@@ -422,6 +422,12 @@ local function RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
         ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"] = {
             title = { text = Addon.Locale:Get("DLG_SHOWCASE_SAVE_TITLE") },
             mainText = { text = Addon.Locale:Get("DLG_SHOWCASE_SAVE_TEXT") },
+            callback = function()
+                ZO_Dialog1Button1:ClearAnchors()
+                ZO_Dialog1Button1:SetAnchor(TOPLEFT, ZO_Dialog1Text, BOTTOMLEFT, 0, 23)
+                ZO_Dialog1Button2:ClearAnchors()
+                ZO_Dialog1Button2:SetAnchor(TOPLEFT, ZO_Dialog1Button1, BOTTOMLEFT, 0, 8)
+            end,
             buttons = {
                 {
                     text = Addon.Locale:Get("BTN_SHOWCASE_SAVE_COPY"),
