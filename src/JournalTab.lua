@@ -82,6 +82,7 @@ function JournalTab:Initialize()
     panel:SetAnchor(BOTTOMRIGHT, ZO_QuestJournal, BOTTOMRIGHT, 0, 0)
     panel:SetHidden(true)
     panel:SetHandler("OnHide", function()
+        self._manualSectionKey = nil
         self:AutoPreserveDraft()
     end)
     self.panel = panel

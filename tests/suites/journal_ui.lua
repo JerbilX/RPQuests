@@ -2934,6 +2934,7 @@ return function(T)
         AssertEqual(tab.detailCompletionText:IsHidden(), false, "Completion text visible on completed local test quest")
 
         -- 7. Empty detail pane hides completion section
+        RPQuest.QuestRepository:Initialize({ nextId = 1, quests = {} })
         RPQuest.QuestRepository:SetActiveQuest(nil)
         tab.selectedQuestId = nil
         tab:Refresh()
@@ -4600,6 +4601,70 @@ return function(T)
         mockState.interactName = nil
         mockState.unitBuffs = {}
         _G.ZO_Interaction = nil
+    end)
+
+    RunTest("Issue #493: Refresh syncs expanded section to selected showcase quest while missions has quests", function()
+        local repo = RPQuest.QuestRepository
+        local tab = RPQuest.JournalTab
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local res = RPQuest.Constants.QUEST_RESOLUTION
+
+        local savedVars = repo:GetDefaults()
+        savedVars.quests = {
+            {
+                id = 49301,
+                title = "Active Mission",
+                description = "M",
+                role = roles.RECEIVED,
+                resolution = res.ACCEPTED,
+                completed = false,
+                targets = { { type = "npc", name = "Wolf", requiredCount = 1, currentCount = 0 } },
+            },
+        }
+        savedVars.nextId = 49302
+        mockState.skipTutorialSeed = false
+        repo:Initialize(savedVars)
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        local showcaseQuest = nil
+        for _, q in ipairs(repo:GetAllQuests()) do
+            if q.isTutorial == true then
+                showcaseQuest = q
+                break
+            end
+        end
+        AssertTrue(showcaseQuest ~= nil, "Showcase quest seeded")
+        showcaseQuest.completed = true
+
+        -- Simulate stale open missions section while selectedQuestId is the completed showcase quest
+        tab._manualSectionKey = nil
+        tab.selectedQuestId = showcaseQuest.id
+        tab.collapsedSections = {
+            showcase = true,
+            missions = false,
+            pending = true,
+            preparing = true,
+            sent = true,
+            completed = true,
+        }
+        tab:Refresh()
+        AssertEqual(tab.collapsedSections.showcase, false, "Refresh expands showcase section for selected showcase quest")
+        AssertEqual(tab.collapsedSections.missions, true, "Refresh collapses stale missions section")
+
+        -- Manual ToggleSection overrides during the same interaction
+        tab:ToggleSection("missions")
+        AssertEqual(tab.collapsedSections.missions, false, "Manual ToggleSection opens missions")
+        tab:Refresh()
+        AssertEqual(tab.collapsedSections.missions, false, "Refresh preserves manual ToggleSection during interaction")
+
+        -- Closing panel resets manual override so next Refresh re-syncs to selectedQuestId
+        tab.panel:GetHandler("OnHide")()
+        tab.panel:SetHidden(false)
+        tab:Refresh()
+        AssertEqual(tab.collapsedSections.showcase, false, "Reopening journal re-syncs expanded section to selected showcase quest")
+        AssertEqual(tab.collapsedSections.missions, true, "Reopening journal collapses missions section")
+        mockState.skipTutorialSeed = true
     end)
 
 end

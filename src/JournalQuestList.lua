@@ -29,6 +29,9 @@ function JournalQuestList:IsValidSectionKey(sectionKey)
 end
 
 function JournalQuestList:SetSelectedQuestId(tab, questId)
+    if tab.selectedQuestId ~= questId then
+        tab._manualSectionKey = nil
+    end
     tab.selectedQuestId = questId
     if Addon.QuestRepository and Addon.QuestRepository.SetLastSelectedQuestId then
         Addon.QuestRepository:SetLastSelectedQuestId(questId)
@@ -103,10 +106,21 @@ end
 
 function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQuest)
     if not tab.collapsedSections then return end
-    local userToggled = tab._userToggledSection
+    local manualKey = tab._manualSectionKey
     tab._userToggledSection = nil
-    if userToggled and self:IsValidSectionKey(userToggled) and tab.collapsedSections[userToggled] == false then
+    if manualKey and self:IsValidSectionKey(manualKey) and tab.collapsedSections[manualKey] == false then
         return
+    end
+
+    if tab.selectedQuestId then
+        local selected = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
+        local selectedKey = self:GetQuestSectionKey(selected)
+        if selectedKey and buckets[selectedKey] and #buckets[selectedKey] > 0 then
+            if tab.collapsedSections[selectedKey] ~= false then
+                self:ExpandOnlySection(tab, selectedKey)
+            end
+            return
+        end
     end
 
     for _, key in ipairs(QUEST_SECTIONS) do
@@ -116,15 +130,7 @@ function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQu
     end
 
     local targetKey = nil
-    if tab.selectedQuestId then
-        local selected = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
-        local selectedKey = self:GetQuestSectionKey(selected)
-        if selectedKey and buckets[selectedKey] and #buckets[selectedKey] > 0 then
-            targetKey = selectedKey
-        end
-    end
-
-    if not targetKey and activeQuest then
+    if activeQuest then
         local activeKey = self:GetQuestSectionKey(activeQuest)
         if activeKey and buckets[activeKey] and #buckets[activeKey] > 0 then
             targetKey = activeKey
@@ -148,6 +154,7 @@ function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQu
 end
 
 function JournalQuestList:RestoreUiState(tab)
+    tab._manualSectionKey = nil
     local uiState = Addon.QuestRepository and Addon.QuestRepository.GetJournalUiState and Addon.QuestRepository:GetJournalUiState() or {}
     local savedQuestId = uiState.lastSelectedQuestId
     local savedQuest = (savedQuestId and Addon.QuestRepository and Addon.QuestRepository.GetQuestById)
@@ -273,6 +280,7 @@ function JournalQuestList:ToggleSection(tab, sectionKey)
         return
     end
     tab._userToggledSection = sectionKey
+    tab._manualSectionKey = sectionKey
     self:ExpandOnlySection(tab, sectionKey)
     tab:RefreshQuestList()
 end
