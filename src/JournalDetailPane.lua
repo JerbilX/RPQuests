@@ -415,7 +415,7 @@ local function RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
             return false
         end
         local quest = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
-        return quest ~= nil and ((not Addon.QuestRepository:IsOfferedQuest(quest)) or quest.isTutorial == true)
+        return quest ~= nil and quest.isTutorial ~= true and (not Addon.QuestRepository:IsOfferedQuest(quest))
     end
 
     tab.abandonQuestDescriptor = {
@@ -1034,7 +1034,7 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
     local canCopy = (isPrepared and not needsMigration) or isTutorial
     local canReadParchment = (not isOffered) and (not needsMigration) and (selectedQuest.parchmentEnabled == true)
     if tab.btnAcceptOffered then tab.btnAcceptOffered:SetHidden(not isOffered) end
-    if tab.btnRejectOffered then tab.btnRejectOffered:SetHidden(not isOffered) end
+    if tab.btnRejectOffered then tab.btnRejectOffered:SetHidden((not isOffered) or isTutorial) end
     if tab.btnSendDirect then tab.btnSendDirect:SetHidden((not isPrepared) or isTutorial or needsMigration) end
     if tab.btnCopy then tab.btnCopy:SetHidden(not canCopy) end
     if tab.btnMigrate then tab.btnMigrate:SetHidden(not needsMigration) end
