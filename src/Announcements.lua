@@ -106,6 +106,49 @@ local function buildParchmentObjectivesSection(quest)
     return Addon.Locale:Get("LABEL_OBJECTIVE_HEADER") .. "\n" .. table.concat(lines, "\n")
 end
 
+local function buildParchmentDialoguesSection(quest)
+    local dialogues = type(quest.dialogues) == "table" and quest.dialogues or {}
+    local lines = {}
+    for _, dlg in ipairs(dialogues) do
+        if type(dlg) == "table" and (dlg.executed == true or dlg.spoken == true) then
+            local npcName = type(dlg.npcName) == "string" and dlg.npcName or ""
+            local rawLine = (dlg.vampireAltUnlocked == true and type(dlg.vampireAltText) == "string" and dlg.vampireAltText ~= "")
+                and dlg.vampireAltText
+                or (type(dlg.response) == "string" and dlg.response or dlg.text)
+            local response = type(rawLine) == "string"
+                and stripEsoColorTags(rawLine):gsub("^%s+", ""):gsub("%s+$", "")
+                or ""
+            if response ~= "" then
+                table.insert(lines, stripEsoColorTags(npcName) .. ": " .. response)
+            else
+                table.insert(lines, stripEsoColorTags(Addon.Locale:Get("DIALOGUE_SPOKEN_FORMAT", npcName)))
+            end
+        end
+    end
+
+    if #lines == 0 then
+        return nil
+    end
+
+    return Addon.Locale:Get("LABEL_SPOKEN_DIALOGUES_HEADER", #lines) .. "\n" .. table.concat(lines, "\n")
+end
+
+local function buildParchmentProgressSection(quest)
+    local sections = {}
+    local objectivesSection = buildParchmentObjectivesSection(quest)
+    if objectivesSection then
+        table.insert(sections, objectivesSection)
+    end
+    local dialoguesSection = buildParchmentDialoguesSection(quest)
+    if dialoguesSection then
+        table.insert(sections, dialoguesSection)
+    end
+    if #sections == 0 then
+        return nil
+    end
+    return table.concat(sections, "\n\n")
+end
+
 function Announcements:ShowQuestParchment(quest, options)
     if type(quest) ~= "table" or quest.parchmentEnabled ~= true then
         return false
@@ -119,12 +162,12 @@ function Announcements:ShowQuestParchment(quest, options)
 
     local title = (type(quest.title) == "string") and quest.title or ""
     local body = (type(quest.description) == "string") and quest.description or ""
-    local objectivesSection = buildParchmentObjectivesSection(quest)
-    if objectivesSection then
+    local progressSection = buildParchmentProgressSection(quest)
+    if progressSection then
         if body ~= "" then
-            body = body .. "\n\n---\n\n" .. objectivesSection
+            body = body .. "\n\n---\n\n" .. progressSection
         else
-            body = objectivesSection
+            body = progressSection
         end
     end
     local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)

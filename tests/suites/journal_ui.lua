@@ -3577,6 +3577,53 @@ return function(T)
         AssertTrue(body3:find("TASKS\n", 1, true) == 1, "Starts directly with TASKS when description is empty")
         AssertTrue(body3:find("---", 1, true) == nil, "No separator when description is empty")
         AssertTrue(body3:find("Eliminate Scout: 0 / 3", 1, true) ~= nil, "Includes target progress when description is empty")
+
+        -- 4. Dialogue-only quest with no spoken dialogues omits INFORMATION GATHERED header
+        mockState.loreReaderCalls = {}
+        local ok4 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Whispered Rumors",
+            description = "Ask around Daggerfall.",
+            parchmentEnabled = true,
+            dialogues = {
+                { npcName = "Rodolphe", response = "I saw them head north.", executed = false },
+            },
+        }, { autoOpen = false })
+        AssertEqual(ok4, true, "ShowQuestParchment succeeds with unexecuted dialogues")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Ask around Daggerfall.", "No separator or empty INFORMATION GATHERED when no dialogues are spoken")
+
+        -- 5. Dialogue-only quest with spoken dialogues includes INFORMATION GATHERED section
+        mockState.loreReaderCalls = {}
+        local ok5 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Whispered Rumors",
+            description = "Ask around Daggerfall.",
+            parchmentEnabled = true,
+            dialogues = {
+                { npcName = "Rodolphe", response = "I saw them head north.", executed = true },
+                { npcName = "Fabio", response = "Check the docks.", executed = false },
+                { npcName = "Innkeeper", response = "They left at midnight.", spoken = true },
+            },
+        }, { autoOpen = false })
+        AssertEqual(ok5, true, "ShowQuestParchment succeeds with spoken dialogues")
+        local body5 = mockState.loreReaderCalls[1].body
+        AssertTrue(body5:find("Ask around Daggerfall.\n\n---\n\nINFORMATION GATHERED (2)\n", 1, true) == 1, "Appends separator and INFORMATION GATHERED (2) header")
+        AssertTrue(body5:find("Rodolphe: I saw them head north.", 1, true) ~= nil, "Includes executed dialogue npcName and text")
+        AssertTrue(body5:find("Innkeeper: They left at midnight.", 1, true) ~= nil, "Includes spoken dialogue npcName and text")
+        AssertTrue(body5:find("Fabio", 1, true) == nil, "Excludes unspoken dialogue")
+
+        -- 6. Quest with both targets and spoken dialogues includes TASKS and INFORMATION GATHERED
+        mockState.loreReaderCalls = {}
+        local ok6 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Mixed Quest",
+            description = "Investigate and clear the camp.",
+            parchmentEnabled = true,
+            targets = { { name = "Bandit", currentCount = 1, requiredCount = 2 } },
+            dialogues = { { npcName = "Scout", response = "Two bandits remain.", executed = true } },
+        }, { autoOpen = false })
+        AssertEqual(ok6, true, "ShowQuestParchment succeeds with targets and spoken dialogues")
+        local body6 = mockState.loreReaderCalls[1].body
+        AssertTrue(body6:find("TASKS\n", 1, true) ~= nil, "Includes TASKS section")
+        AssertTrue(body6:find("INFORMATION GATHERED (1)\n", 1, true) ~= nil, "Includes INFORMATION GATHERED section")
+        AssertTrue(body6:find("Scout: Two bandits remain.", 1, true) ~= nil, "Includes spoken dialogue entry alongside tasks")
     end)
 
     RunTest("Issue #402: Editor dialogue parchment controls and JournalDetailPane unlocked parchment re-read buttons", function()
