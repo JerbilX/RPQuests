@@ -309,7 +309,7 @@ end
 
 function QuestLifecycle:RejectOfferedQuest(repo, questId)
     local q = repo:GetQuestById(questId)
-    if not q or not repo:IsOfferedQuest(q) then
+    if not q or q.isTutorial == true or not repo:IsOfferedQuest(q) then
         return false, nil
     end
     q.resolution = Addon.Constants.QUEST_RESOLUTION.REJECTED
