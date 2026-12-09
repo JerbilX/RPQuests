@@ -273,6 +273,19 @@ function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex, option
     return true, quest, false, dialogue, false, nil
 end
 
+function QuestRuntime:GetDialogueSourceLocaleKey(dlg)
+    local keys = Addon.Constants.DIALOGUE.SOURCE_LOCALE_KEYS
+    if type(dlg) == "table" then
+        if keys[dlg.executedMethod] then
+            return keys[dlg.executedMethod]
+        end
+        if dlg.vampireAltUnlocked == true then
+            return keys.feed
+        end
+    end
+    return keys.dialogue
+end
+
 function QuestRuntime:FindPendingVampireFeedDialogue(repo, rawNpcName, zoneId)
     local activeQuest = repo:GetActiveQuest()
     if not activeQuest or activeQuest.completed or activeQuest.failed or type(activeQuest.dialogues) ~= "table" then

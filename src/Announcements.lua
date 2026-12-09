@@ -121,9 +121,7 @@ local function buildParchmentObjectivesSection(quest)
 end
 
 local function getDialogueSourceLabel(dlg)
-    local keys = Addon.Constants.DIALOGUE.SOURCE_LOCALE_KEYS
-    local method = type(dlg) == "table" and dlg.executedMethod or nil
-    local localeKey = keys[method] or keys.dialogue
+    local localeKey = Addon.QuestRuntime:GetDialogueSourceLocaleKey(dlg)
     return stripEsoColorTags(Addon.Locale:Get(localeKey))
 end
 

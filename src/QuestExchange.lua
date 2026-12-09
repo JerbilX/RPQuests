@@ -371,6 +371,7 @@ function QuestExchange:RecordCoopPartners(repo, questId, partners)
     end
     for _, dlg in ipairs(quest.dialogues or {}) do
         dlg.executed = false
+        dlg.executedMethod = nil
         dlg.parchmentUnlocked = false
         dlg.vampireAltUnlocked = false
     end

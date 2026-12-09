@@ -337,6 +337,14 @@ function QuestMigration:MigrateQuestRecord(quest, options)
         didMigrate = true
     end
 
+    if type(quest.dialogues) == "table" then
+        for _, dialogue in ipairs(quest.dialogues) do
+            if type(dialogue) == "table" and dialogue.executed == true and dialogue.executedMethod == nil and dialogue.vampireAltUnlocked == true then
+                dialogue.executedMethod = "feed"
+            end
+        end
+    end
+
     quest.schemaVersion = version
     quest.needsMigration = nil
     quest.migrationReason = nil
