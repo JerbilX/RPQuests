@@ -841,14 +841,10 @@ return function(T)
 
         RPQuest.QuestRepository:RecordTargetEliminated("MainTarget")
         RPQuest.JournalTab:Refresh()
-        AssertEqual(RPQuest.JournalTab.btnComplete:IsHidden(), false, "btnComplete visible once mandatory target is done")
-
-        RPQuest.JournalTab:OnCompleteQuestClicked()
-        AssertEqual(imported.completed, true, "OnCompleteQuestClicked completes the quest")
-        AssertEqual(RPQuest.JournalTab.btnComplete:IsHidden(), true, "btnComplete hidden after quest is completed")
+        AssertEqual(imported.completed, true, "Quest auto-completes once mandatory target is done, ignoring optional target")
+        AssertEqual(RPQuest.JournalTab.btnComplete:IsHidden(), true, "btnComplete remains hidden for non-free-form quest")
 
         -- Master report shows optional target completion status
-        imported.completed = true
         local compCode = RPQuest.QuestRepository:ExportCompletionCode(imported.id)
         local okVal, valRes = RPQuest.QuestRepository:ValidateResultCode(prepared.id, compCode)
         AssertEqual(okVal, true, "Prepared quest validates completion code")
@@ -1126,7 +1122,7 @@ return function(T)
             completionMessage = "¡Prueba completada con éxito!",
             senderDisplayName = "@AuthorGM",
             discoveries = {
-                { zoneId = 41, worldX = 1500, worldZ = 2500, radius = 1500, message = "Pista descubierta", discovered = false },
+                { zoneId = 41, worldX = 1500, worldZ = 2500, radius = 1500, message = "Pista descubierta", required = true, discovered = false },
             },
             dialogues = {
                 { npcName = "Informante", zoneId = 41, clue = "Pregunta por el campamento", response = "Están al norte." },
@@ -3173,7 +3169,7 @@ return function(T)
         AssertEqual(ffRx.failed, false, "Pure free-form completion does not fail")
         AssertEqual(tab.btnComplete:IsHidden(), true, "btnComplete hidden after free-form quest completes")
 
-        -- 3. OnCompleteQuestClicked announces failure when required discovery is missed
+        -- 3. Non-free-form quest with required discovery hides btnComplete and auto-completes when mandatory + required objectives are met
         repo:ResetDraft()
         repo:SetDraftCapturedTarget({ targetName = "Guard", mapId = 1, zoneId = 381, mapName = "Auridon", targetX = 0.5, targetY = 0.5 })
         repo:SetDraftCapturedTarget({ targetName = "OptionalGuard", mapId = 1, zoneId = 381, mapName = "Auridon", targetX = 0.5, targetY = 0.5 })
@@ -3185,20 +3181,15 @@ return function(T)
         repo:RecordTargetEliminated("Guard")
         tab:SelectQuest(reqRx.id)
         tab:Refresh()
-        AssertEqual(tab.btnComplete:IsHidden(), false, "btnComplete visible once mandatory target is done")
+        AssertEqual(reqRx.completed, false, "Quest waits for required discovery after mandatory target")
+        AssertEqual(reqRx.failed, false, "Quest does not fail while required discovery is pending")
+        AssertEqual(tab.btnComplete:IsHidden(), true, "btnComplete hidden for non-free-form quest")
 
-        local origAnnounceFail = RPQuest.Announcements.AnnounceQuestFailed
-        local uiFailReason = nil
-        RPQuest.Announcements.AnnounceQuestFailed = function(_, _, _, reasonText)
-            uiFailReason = reasonText
-        end
-        tab:OnCompleteQuestClicked()
-        AssertEqual(reqRx.failed, true, "OnCompleteQuestClicked fails quest when required discovery is missed")
-        AssertEqual(reqRx.completed, false, "Quest not marked completed on missed required discovery")
-        AssertEqual(uiFailReason, RPQuest.Locale:Get("ALERT_QUEST_FAILED_REQUIRED_DISCOVERY"), "AnnounceQuestFailed invoked with required discovery reason")
-        AssertEqual(tab.btnComplete:IsHidden(), true, "btnComplete hidden after quest fails")
-        AssertEqual(tab.btnReset:IsHidden(), false, "btnReset shown after quest fails")
-        RPQuest.Announcements.AnnounceQuestFailed = origAnnounceFail
+        repo:MarkDiscoveryTriggered(reqRx.id, 1)
+        tab:Refresh()
+        AssertEqual(reqRx.completed, true, "Quest auto-completes once required discovery is triggered, ignoring optional target")
+        AssertEqual(reqRx.failed, false, "Quest completes without failure")
+        AssertEqual(tab.btnComplete:IsHidden(), true, "btnComplete remains hidden after auto-completion")
     end)
 
     RunTest("Issue #366: JournalTab facade parity, submodule delegation, and receiver semantics", function()

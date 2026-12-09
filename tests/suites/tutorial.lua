@@ -398,4 +398,30 @@ return function(h)
         end
         Addon.Locale:Initialize("en")
     end)
+
+    RunTest("Showcase III: auto-completes on mandatory target elimination, ignoring optional target", function()
+        local sv = Addon.QuestRepository:GetDefaults()
+        Addon.QuestRepository:Initialize(sv)
+        local q3 = nil
+        for _, q in ipairs(sv.quests) do
+            if q.tutorialStep == 3 then
+                q3 = q
+                break
+            end
+        end
+        AssertTrue(q3 ~= nil, "Showcase III quest seeded")
+        AssertEqual(#q3.targets, 2, "Showcase III has 2 targets")
+        AssertEqual(q3.targets[1].optional, false, "Target 1 is mandatory")
+        AssertEqual(q3.targets[2].optional, true, "Target 2 is optional")
+
+        Addon.QuestRepository:AcceptOfferedQuest(q3.id)
+        Addon.QuestRepository:SetActiveQuest(q3.id)
+        AssertEqual(Addon.QuestRepository:CanManuallyCompleteQuest(q3), false, "Showcase III does not allow manual completion")
+
+        local ok, updated, justCompleted, _, failed = Addon.QuestRepository:RecordTargetEliminated(q3.targets[1].name)
+        AssertEqual(ok, true, "Mandatory target eliminated")
+        AssertEqual(justCompleted, true, "Showcase III auto-completes immediately after mandatory target")
+        AssertEqual(failed, false, "Showcase III does not fail")
+        AssertEqual(updated.completed, true, "Showcase III marked completed")
+    end)
 end

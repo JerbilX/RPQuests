@@ -7,6 +7,7 @@
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
+-- Ref: docs/adr/0025-regla-unificada-completado-obligatorio-y-fallo.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -27,74 +28,50 @@ local VALID_RESOLUTION = {
     failed = true,
 }
 
-local function AreAllTargetsCompleted(targets)
-    if type(targets) ~= "table" or #targets == 0 then
-        return false
-    end
-    for _, t in ipairs(targets) do
-        if (t.currentCount or 0) < (t.requiredCount or 1) then
-            return false
-        end
-    end
-    return true
-end
-
-local function HasOptionalTargets(targets)
-    if type(targets) ~= "table" then
-        return false
-    end
-    for _, t in ipairs(targets) do
-        if t.optional == true then
-            return true
-        end
-    end
-    return false
-end
-
-local function AreMandatoryTargetsCompleted(targets)
-    if type(targets) ~= "table" then
-        return true, false, false
+local function EvaluateAxis(items, isCompletedFn, isMandatoryFn)
+    if type(items) ~= "table" or #items == 0 then
+        return false, false, true, true
     end
     local hasMandatory = false
-    local anyOptionalDone = false
-    for _, t in ipairs(targets) do
-        local done = (t.currentCount or 0) >= (t.requiredCount or 1)
-        if t.optional == true then
-            if done then
-                anyOptionalDone = true
-            end
-        else
+    local allMandatoryDone = true
+    local allPresentDone = true
+    for _, item in ipairs(items) do
+        local done = isCompletedFn(item)
+        if not done then
+            allPresentDone = false
+        end
+        if isMandatoryFn(item) then
             hasMandatory = true
             if not done then
-                return false, true, anyOptionalDone
+                allMandatoryDone = false
             end
         end
     end
-    return true, hasMandatory, anyOptionalDone
+    return true, hasMandatory, allMandatoryDone, allPresentDone
 end
 
-local function AreAllDiscoveriesCompleted(discoveries)
-    if type(discoveries) ~= "table" or #discoveries == 0 then
-        return false
-    end
-    for _, d in ipairs(discoveries) do
-        if not d.discovered then
-            return false
-        end
-    end
-    return true
+local function IsTargetCompleted(t)
+    return (t.currentCount or 0) >= (t.requiredCount or 1)
 end
 
-local function AreAllDialoguesExecuted(dialogues)
-    if type(dialogues) ~= "table" or #dialogues == 0 then
-        return false
-    end
-    for _, dlg in ipairs(dialogues) do
-        if not dlg.executed then
-            return false
-        end
-    end
-    return true
+local function IsTargetMandatory(t)
+    return t.optional ~= true
+end
+
+local function IsDiscoveryCompleted(d)
+    return d.discovered == true
+end
+
+local function IsDiscoveryMandatory(d)
+    return d.required == true
+end
+
+local function IsDialogueCompleted(dlg)
+    return dlg.executed == true
+end
+
+local function IsDialogueMandatory(dlg)
+    return dlg.required == true
 end
 
 local function CheckQuestTable(arg)
@@ -107,10 +84,7 @@ local function CheckQuestTable(arg)
     )
 end
 
--- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
--- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
--- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
--- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
+-- Ref: docs/adr/0025-regla-unificada-completado-obligatorio-y-fallo.md
 function QuestLifecycle:AreAllObjectivesCompleted(_repo, questOrTargets, discoveriesArg, dialoguesArg)
     local targets, discoveries, dialogues
     if discoveriesArg == nil and dialoguesArg == nil and CheckQuestTable(questOrTargets) then
@@ -123,29 +97,21 @@ function QuestLifecycle:AreAllObjectivesCompleted(_repo, questOrTargets, discove
         dialogues = dialoguesArg
     end
 
-    local hasTargets = type(targets) == "table" and #targets > 0
-    local hasDiscoveries = type(discoveries) == "table" and #discoveries > 0
-    local hasDialogues = type(dialogues) == "table" and #dialogues > 0
+    local hasTargets, tMand, tMandDone, tAllDone = EvaluateAxis(targets, IsTargetCompleted, IsTargetMandatory)
+    local hasDiscoveries, dMand, dMandDone, dAllDone = EvaluateAxis(discoveries, IsDiscoveryCompleted, IsDiscoveryMandatory)
+    local hasDialogues, gMand, gMandDone, gAllDone = EvaluateAxis(dialogues, IsDialogueCompleted, IsDialogueMandatory)
 
-    if not hasTargets and not hasDiscoveries then
-        if hasDialogues then
-            return AreAllDialoguesExecuted(dialogues)
-        end
+    if not hasTargets and not hasDiscoveries and not hasDialogues then
         return false
     end
-    if hasTargets and not AreAllTargetsCompleted(targets) then
-        return false
+    if tMand or dMand or gMand then
+        return tMandDone and dMandDone and gMandDone
     end
-    if hasDiscoveries and not AreAllDiscoveriesCompleted(discoveries) then
-        return false
-    end
-    return true
+    return tAllDone and dAllDone and gAllDone
 end
 
 -- Ref: docs/adr/0018-ejes-de-victoria-modo-freeform-y-objetivos-requeridos.md
--- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
--- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
--- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
+-- Ref: docs/adr/0025-regla-unificada-completado-obligatorio-y-fallo.md
 function QuestLifecycle:CanManuallyCompleteQuest(repo, quest)
     if not quest or quest.completed or quest.failed or repo:IsOfferedQuest(quest) then
         return false
@@ -153,24 +119,7 @@ function QuestLifecycle:CanManuallyCompleteQuest(repo, quest)
     local hasTargets = type(quest.targets) == "table" and #quest.targets > 0
     local hasDiscoveries = type(quest.discoveries) == "table" and #quest.discoveries > 0
     local hasDialogues = type(quest.dialogues) == "table" and #quest.dialogues > 0
-    if not hasTargets and not hasDiscoveries and not hasDialogues then
-        return true
-    end
-    if not HasOptionalTargets(quest.targets) then
-        return false
-    end
-    if repo:AreAllObjectivesCompleted(quest) then
-        return false
-    end
-    local mandatoryDone, hasMandatory, anyOptionalDone = AreMandatoryTargetsCompleted(quest.targets)
-    if not mandatoryDone then
-        return false
-    end
-    local allDiscoveriesDone = hasDiscoveries and AreAllDiscoveriesCompleted(quest.discoveries)
-    if not hasMandatory and not allDiscoveriesDone and not anyOptionalDone then
-        return false
-    end
-    return true
+    return not hasTargets and not hasDiscoveries and not hasDialogues
 end
 
 function QuestLifecycle:FinalizeCompletedQuest(repo, quest)
@@ -196,36 +145,10 @@ function QuestLifecycle:FinalizeFailedQuest(repo, quest)
     repo:NotifyListeners("QUEST_FAILED", quest)
 end
 
-local function FindMissedRequiredObjective(quest)
-    if type(quest) ~= "table" then
-        return nil, nil
-    end
-    if type(quest.discoveries) == "table" then
-        for _, d in ipairs(quest.discoveries) do
-            if type(d) == "table" and d.required == true and not d.discovered then
-                return "discovery", Addon.Locale:Get("ALERT_QUEST_FAILED_REQUIRED_DISCOVERY")
-            end
-        end
-    end
-    if type(quest.dialogues) == "table" then
-        for _, dlg in ipairs(quest.dialogues) do
-            if type(dlg) == "table" and dlg.required == true and not dlg.executed then
-                local npcLabel = (type(dlg.npcName) == "string" and dlg.npcName ~= "") and dlg.npcName or "NPC"
-                return "dialogue", Addon.Locale:Get("ALERT_QUEST_FAILED_REQUIRED_DIALOGUE", npcLabel)
-            end
-        end
-    end
-    return nil, nil
-end
-
+-- Ref: docs/adr/0025-regla-unificada-completado-obligatorio-y-fallo.md
 function QuestLifecycle:ResolveQuestCompletion(repo, quest, preNotifyEvent)
     if preNotifyEvent then
         repo:NotifyListeners(preNotifyEvent, quest)
-    end
-    local missedKind, failReason = FindMissedRequiredObjective(quest)
-    if missedKind then
-        self:FinalizeFailedQuest(repo, quest)
-        return false, true, failReason
     end
     self:FinalizeCompletedQuest(repo, quest)
     repo:NotifyListeners("QUEST_COMPLETED", quest)

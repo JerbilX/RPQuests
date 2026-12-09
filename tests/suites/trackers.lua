@@ -486,6 +486,7 @@ return function(T)
         mockState.worldZ = 30000
         RPQuest.TargetCapture:CaptureFromReticle()
         RPQuest.TargetCapture:CaptureDiscoveryPoint("Encuentras el campamento oculto", 1200)
+        RPQuest.QuestRepository:UpdateDraftDiscoveryPoint(1, { required = true })
         local mixedPrepared = RPQuest.QuestRepository:SaveDraft("Misión Mixta", "Investiga y elimina")
         local mixedCode = RPQuest.QuestRepository:ExportQuestToCode(mixedPrepared.id)
         local mixed = RPQuest.QuestRepository:ImportQuestFromCode(mixedCode)
