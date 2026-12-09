@@ -208,6 +208,45 @@ function JournalActions:ClearEditorInputs(tab)
     tab.selectedDiscoveryIndex = nil
 end
 
+function JournalActions:CommitSaveDraft(tab, titleText, descText, compMsgText, recipientText, recipientCharText)
+    local savedQuest, err = Addon.QuestRepository:SaveDraft(titleText, descText, nil, compMsgText, nil, recipientText, recipientCharText)
+    if not savedQuest then
+        if err then
+            Addon.Announcements:ShowAlert(err, true)
+        end
+        return nil
+    end
+
+    tab:ClearEditorInputs()
+    Addon.Announcements:ShowAlert(Addon.Locale:Get("ALERT_QUEST_SAVED", savedQuest.title), false)
+    return savedQuest
+end
+
+function JournalActions:SaveShowcaseDraftAsCopy(data)
+    if not data or not data.tab or not data.questId then
+        return nil
+    end
+    local newQuest, err = Addon.QuestRepository:DuplicateQuest(data.questId)
+    if not newQuest then
+        if err then
+            Addon.Announcements:ShowAlert(err, true)
+        end
+        return nil
+    end
+    local draft = Addon.QuestRepository:GetDraft()
+    if draft then
+        draft.editingQuestId = newQuest.id
+    end
+    return self:CommitSaveDraft(
+        data.tab,
+        data.titleText,
+        data.descText,
+        data.compMsgText,
+        data.recipientText,
+        data.recipientCharText
+    )
+end
+
 function JournalActions:OnSaveDraftClicked(tab)
     local titleText = tab.titleEdit:GetText()
     local descText = tab.descEdit:GetText()
@@ -233,16 +272,21 @@ function JournalActions:OnSaveDraftClicked(tab)
         Addon.QuestRepository:UpdateDraftDiscoveryPoint(discIdx, { message = tab.discoveryMsgEdit:GetText() }, true)
     end
 
-    local savedQuest, err = Addon.QuestRepository:SaveDraft(titleText, descText, nil, compMsgText, nil, recipientText, recipientCharText)
-    if not savedQuest then
-        if err then
-            Addon.Announcements:ShowAlert(err, true)
-        end
+    local editingQuest = draft.editingQuestId and Addon.QuestRepository:GetQuestById(draft.editingQuestId) or nil
+    if editingQuest and editingQuest.isTutorial == true then
+        ZO_Dialogs_ShowDialog("RPQUEST_SAVE_SHOWCASE_WARNING", {
+            tab = tab,
+            questId = editingQuest.id,
+            titleText = titleText,
+            descText = descText,
+            compMsgText = compMsgText,
+            recipientText = recipientText,
+            recipientCharText = recipientCharText,
+        })
         return
     end
 
-    tab:ClearEditorInputs()
-    Addon.Announcements:ShowAlert(Addon.Locale:Get("ALERT_QUEST_SAVED", savedQuest.title), false)
+    self:CommitSaveDraft(tab, titleText, descText, compMsgText, recipientText, recipientCharText)
 end
 
 function JournalActions:AcceptSelectedOfferedQuest(tab)

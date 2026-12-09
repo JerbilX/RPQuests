@@ -139,12 +139,14 @@ return function(h)
         end
     end)
 
-    RunTest("Showcase: Edit persists locally across reloads, Reset preserves local edits, and version update overwrites", function()
-        local origVersion = Addon.Constants.METADATA.VERSION
+    RunTest("Showcase: Edit persists locally across reloads, Reset preserves local edits, METADATA.VERSION bump preserves edits, and SHOWCASE_VERSION bump overwrites", function()
+        local origMetaVersion = Addon.Constants.METADATA.VERSION
+        local origShowcaseVersion = Addon.TutorialQuest.SHOWCASE_VERSION
         Addon.Constants.METADATA.VERSION = "1.15.0"
+        Addon.TutorialQuest.SHOWCASE_VERSION = "1.0.0"
 
         local sv = ResetForShowcaseTest("en")
-        AssertEqual(sv.tutorialState.lastShowcaseVersion, "1.15.0", "Initial version persisted")
+        AssertEqual(sv.tutorialState.lastShowcaseVersion, "1.0.0", "Initial showcase version persisted")
 
         local q1 = sv.quests[1]
         local copied = Addon.QuestRepository:DuplicateQuest(q1.id)
@@ -182,10 +184,18 @@ return function(h)
         AssertEqual(reloaded.title, "Custom Showcase Title", "Reset preserves local title edit")
         AssertEqual(reloaded.description, "Custom edited description", "Reset preserves local description edit")
 
-        -- Version bump overwrites showcase quests with official definitions while preserving copied/user quests
+        -- Addon METADATA.VERSION bump must NOT overwrite edited showcase quests
         Addon.Constants.METADATA.VERSION = "1.15.1"
         Addon.QuestRepository:Initialize(sv)
-        AssertEqual(sv.tutorialState.lastShowcaseVersion, "1.15.1", "Updated version persisted")
+        AssertEqual(sv.tutorialState.lastShowcaseVersion, "1.0.0", "lastShowcaseVersion stays decoupled from METADATA.VERSION")
+        local afterMetaBump = Addon.QuestRepository:GetQuestById(q1.id)
+        AssertEqual(afterMetaBump.title, "Custom Showcase Title", "METADATA.VERSION bump preserves local showcase title edit")
+        AssertEqual(afterMetaBump.description, "Custom edited description", "METADATA.VERSION bump preserves local showcase description edit")
+
+        -- SHOWCASE_VERSION bump overwrites showcase quests with official definitions while preserving copied/user quests
+        Addon.TutorialQuest.SHOWCASE_VERSION = "1.0.1"
+        Addon.QuestRepository:Initialize(sv)
+        AssertEqual(sv.tutorialState.lastShowcaseVersion, "1.0.1", "Updated showcase version persisted")
         AssertEqual(#sv.quests, 4, "1 copied quest + 3 fresh official showcase quests")
 
         local foundCopied, freshShowcaseCount = false, 0
@@ -203,7 +213,8 @@ return function(h)
         AssertTrue(foundCopied, "Copied quest preserved across version bump")
         AssertEqual(freshShowcaseCount, 3, "All 3 official showcase quests re-seeded on version bump")
 
-        Addon.Constants.METADATA.VERSION = origVersion
+        Addon.Constants.METADATA.VERSION = origMetaVersion
+        Addon.TutorialQuest.SHOWCASE_VERSION = origShowcaseVersion
     end)
 
     RunTest("Showcase: Copy-to-Preparing allowed on showcase quests, rejected on normal received quests", function()
@@ -423,5 +434,82 @@ return function(h)
         AssertEqual(justCompleted, true, "Showcase III auto-completes immediately after mandatory target")
         AssertEqual(failed, false, "Showcase III does not fail")
         AssertEqual(updated.completed, true, "Showcase III marked completed")
+    end)
+
+    RunTest("Showcase: OnSaveDraftClicked shows warning dialog for showcase quest, saves as copy or overwrites, and skips dialog for normal quests", function()
+        local sv = ResetForShowcaseTest("en")
+        Addon.JournalTab:Initialize()
+        local tab = Addon.JournalTab
+        local q1 = sv.quests[1]
+
+        local shownDialogs = {}
+        local origShowDialog = _G.ZO_Dialogs_ShowDialog
+        _G.ZO_Dialogs_ShowDialog = function(name, data)
+            table.insert(shownDialogs, { name = name, data = data })
+        end
+
+        -- 1. Editing a showcase quest triggers RPQUEST_SAVE_SHOWCASE_WARNING
+        tab:OpenEditEditor(q1.id)
+        tab.titleEdit:SetText("Edited Showcase Copy")
+        tab.descEdit:SetText("Edited Showcase Copy Desc")
+        tab:OnSaveDraftClicked()
+
+        AssertEqual(#shownDialogs, 1, "Saving showcase draft triggers warning dialog")
+        AssertEqual(shownDialogs[1].name, "RPQUEST_SAVE_SHOWCASE_WARNING", "Dialog name matches RPQUEST_SAVE_SHOWCASE_WARNING")
+        AssertEqual(q1.title, Addon.Locale:Get("TUTORIAL_1_TITLE"), "Showcase quest not overwritten before dialog choice")
+
+        local dlgDef = _G.ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"]
+        AssertTrue(dlgDef ~= nil, "RPQUEST_SAVE_SHOWCASE_WARNING dialog registered")
+        AssertEqual(#dlgDef.buttons, 2, "Warning dialog has Save as Copy and Save Over Showcase buttons")
+
+        -- 2. Button 1 ("Save as Copy") creates a PREPARED copy with edits and leaves showcase untouched
+        dlgDef.buttons[1].callback({ data = shownDialogs[1].data })
+        AssertEqual(q1.title, Addon.Locale:Get("TUTORIAL_1_TITLE"), "Original showcase quest remains untouched after Save as Copy")
+        AssertEqual(#sv.quests, 4, "Save as Copy creates a new quest record")
+        local copyQuest = sv.quests[4]
+        AssertEqual(copyQuest.isTutorial, nil, "Copied quest has isTutorial == nil")
+        AssertEqual(copyQuest.role, Addon.Constants.QUEST_ROLE.PREPARED, "Copied quest is PREPARED")
+        AssertEqual(copyQuest.title, "Edited Showcase Copy", "Copied quest preserves edited title")
+        AssertEqual(copyQuest.description, "Edited Showcase Copy Desc", "Copied quest preserves edited description")
+
+        -- 3. Button 2 ("Save Over Showcase") overwrites the showcase quest directly
+        shownDialogs = {}
+        tab:OpenEditEditor(q1.id)
+        tab.titleEdit:SetText("Direct Showcase Edit")
+        tab.descEdit:SetText("Direct Showcase Edit Desc")
+        tab:OnSaveDraftClicked()
+        AssertEqual(#shownDialogs, 1, "Second showcase edit also triggers warning dialog")
+        dlgDef.buttons[2].callback({ data = shownDialogs[1].data })
+        AssertEqual(q1.title, "Direct Showcase Edit", "Save Over Showcase updates showcase title")
+        AssertEqual(q1.description, "Direct Showcase Edit Desc", "Save Over Showcase updates showcase description")
+        AssertEqual(q1.isTutorial, true, "Showcase quest retains isTutorial == true")
+
+        -- 4. Normal prepared quest does NOT trigger warning dialog
+        shownDialogs = {}
+        tab:OpenEditEditor(copyQuest.id)
+        tab.titleEdit:SetText("Normal Prepared Edit")
+        tab:OnSaveDraftClicked()
+        AssertEqual(#shownDialogs, 0, "Saving normal prepared quest must not show showcase warning dialog")
+        AssertEqual(copyQuest.title, "Normal Prepared Edit", "Normal prepared quest saved immediately")
+
+        _G.ZO_Dialogs_ShowDialog = origShowDialog
+    end)
+
+    RunTest("Showcase: save warning dialog keys localized in all 7 languages", function()
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        local keys = {
+            "DLG_SHOWCASE_SAVE_TITLE",
+            "DLG_SHOWCASE_SAVE_TEXT",
+            "BTN_SHOWCASE_SAVE_COPY",
+            "BTN_SHOWCASE_SAVE_OVERWRITE",
+        }
+        for _, lang in ipairs(allLangs) do
+            Addon.Locale:Initialize(lang)
+            for _, key in ipairs(keys) do
+                local val = Addon.Locale:Get(key)
+                AssertTrue(type(val) == "string" and val ~= "" and val ~= key, "Missing/empty " .. key .. " in " .. lang)
+            end
+        end
+        Addon.Locale:Initialize("en")
     end)
 end

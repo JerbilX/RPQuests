@@ -10,6 +10,7 @@ Addon.TutorialQuest = {}
 local TutorialQuest = Addon.TutorialQuest
 
 TutorialQuest.TOTAL_STEPS = 3
+TutorialQuest.SHOWCASE_VERSION = "1.0.0"
 
 local STEP_DEFINITIONS = {
     [1] = {
@@ -327,7 +328,7 @@ function TutorialQuest:InitializeForRepository(repo)
         return
     end
     local state = EnsureTutorialState(repo.savedVars)
-    local currentVersion = Addon.Constants and Addon.Constants.METADATA and Addon.Constants.METADATA.VERSION
+    local currentVersion = self.SHOWCASE_VERSION
     local needsReseed = (currentVersion and state.lastShowcaseVersion ~= currentVersion)
         or (not state.lastShowcaseVersion and not state.seeded)
     if needsReseed then
