@@ -367,6 +367,7 @@ function QuestExchange:RecordCoopPartners(repo, questId, partners)
     end
     for _, d in ipairs(quest.discoveries or {}) do
         d.discovered = false
+        d.parchmentUnlocked = false
     end
     for _, dlg in ipairs(quest.dialogues or {}) do
         dlg.executed = false

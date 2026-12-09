@@ -223,18 +223,26 @@ local function BuildDetailMapControls(tab, contentParent, panelName)
 
     tab.detailDlgParchmentButtons = {}
     local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
-    for i = 1, maxNpcs do
+    local maxDiscoveries = (Addon.Constants and Addon.Constants.DISCOVERY and Addon.Constants.DISCOVERY.MAX_POINTS) or 10
+    for i = 1, maxNpcs + maxDiscoveries do
         local btn
         btn = Addon.JournalWidgets.CreateStyledButton(panelName .. "_BtnDlgParchment" .. i, contentParent, 280, 28, "", function()
             if not tab.selectedQuestId then return end
             local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
-            local dlgIdx = btn._rpqDialogueIndex
-            local dlg = q and q.dialogues and dlgIdx and q.dialogues[dlgIdx]
-            if not q or not dlg or not Addon.Announcements then
+            if not q or not Addon.Announcements then
                 return
             end
-            if dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true and Addon.Announcements.ShowDialogueParchment then
-                Addon.Announcements:ShowDialogueParchment(q, dlg, { autoOpen = false })
+            if btn._rpqParchmentKind == "discovery" then
+                local point = q.discoveries and btn._rpqParchmentIndex and q.discoveries[btn._rpqParchmentIndex]
+                if point and point.parchmentEnabled == true and point.parchmentUnlocked == true and Addon.Announcements.ShowDiscoveryParchment then
+                    Addon.Announcements:ShowDiscoveryParchment(q, point, { autoOpen = false })
+                end
+            else
+                local dlgIdx = btn._rpqDialogueIndex
+                local dlg = q.dialogues and dlgIdx and q.dialogues[dlgIdx]
+                if dlg and dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true and Addon.Announcements.ShowDialogueParchment then
+                    Addon.Announcements:ShowDialogueParchment(q, dlg, { autoOpen = false })
+                end
             end
         end)
         btn:SetHidden(true)
@@ -876,15 +884,21 @@ local function UpdateUnlockedParchmentsSection(tab, selectedQuest, isMasterSumma
 
     local unlocked = {}
     if not isMasterSummary then
+        for idx, point in ipairs(selectedQuest.discoveries or {}) do
+            if point.parchmentEnabled == true and point.parchmentUnlocked == true then
+                table.insert(unlocked, { kind = "discovery", index = idx, entity = point })
+            end
+        end
         for idx, dlg in ipairs(selectedQuest.dialogues or {}) do
             if dlg.parchmentEnabled == true and dlg.parchmentUnlocked == true then
-                table.insert(unlocked, { index = idx, dialogue = dlg })
+                table.insert(unlocked, { kind = "dialogue", index = idx, entity = dlg })
             end
         end
     end
 
     for _, btn in ipairs(tab.detailDlgParchmentButtons) do
         btn._rpqDialogueIndex = nil
+        btn._rpqParchmentIndex = nil
         btn._rpqParchmentKind = nil
         btn:SetHidden(true)
     end
@@ -902,11 +916,14 @@ local function UpdateUnlockedParchmentsSection(tab, selectedQuest, isMasterSumma
     for i, entry in ipairs(unlocked) do
         local btn = tab.detailDlgParchmentButtons[i]
         if not btn then break end
-        local dlg = entry.dialogue
-        local label = (type(dlg.parchmentTitle) == "string" and dlg.parchmentTitle ~= "")
-            and dlg.parchmentTitle
-            or (dlg.npcName or Addon.Locale:Get("BTN_READ_PARCHMENT"))
-        btn._rpqDialogueIndex = entry.index
+        local entity = entry.entity
+        local fallbackName = (entry.kind == "discovery") and entity.message or entity.npcName
+        local label = (type(entity.parchmentTitle) == "string" and entity.parchmentTitle ~= "")
+            and entity.parchmentTitle
+            or ((type(fallbackName) == "string" and fallbackName ~= "") and fallbackName or Addon.Locale:Get("BTN_READ_PARCHMENT"))
+        btn._rpqParchmentKind = entry.kind
+        btn._rpqParchmentIndex = entry.index
+        btn._rpqDialogueIndex = (entry.kind == "dialogue") and entry.index or nil
         btn:SetText(label)
         btn:ClearAnchors()
         if i == 1 then

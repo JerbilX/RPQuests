@@ -128,7 +128,7 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildTargetAreaControls(tab, targetSec.body, panelName)
     EditorSections.BuildTargetConfigControls(tab, targetSec.body, panelName)
 
-    local discoverySec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.discovery, 184)
+    local discoverySec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.discovery, 216)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
@@ -152,6 +152,8 @@ function EditorPane.Build(tab, parent)
         tab.recipientCharEdit,
         tab.targetCustomEdit,
         tab.discoveryMsgEdit,
+        tab.discParchmentTitleEdit,
+        tab.discParchmentBodyEdit,
         tab.clueEdit,
         tab.dlgResponseEdit,
         tab.dlgVampireAltTextEdit,
@@ -537,6 +539,36 @@ local function RefreshEditorDiscoveries(tab, draft)
     SetButtonEnabled(tab.btnMoveDiscoveryDown, hasDiscoveries and tab.selectedDiscoveryIndex and tab.selectedDiscoveryIndex < totalDisc)
     SetButtonEnabled(tab.btnRemoveDiscovery, hasDiscoveries)
     SetButtonEnabled(tab.btnClearDiscoveries, hasDiscoveries)
+
+    local discParchEnabled = (selectedPoint ~= nil and selectedPoint.parchmentEnabled == true)
+    if tab.chkDiscParchmentEnabled then
+        ZO_CheckButton_SetCheckState(tab.chkDiscParchmentEnabled, discParchEnabled)
+        ZO_CheckButton_SetEnableState(tab.chkDiscParchmentEnabled, hasDiscoveries)
+    end
+    if tab.discParchmentTitleBg and tab.discParchmentTitleEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.discParchmentTitleBg, tab.discParchmentTitleEdit, discParchEnabled)
+    end
+    SyncUnfocusedEdit(tab.discParchmentTitleEdit, selectedPoint and (selectedPoint.parchmentTitle or "") or "")
+    if tab.discParchmentBodyBg and tab.discParchmentBodyEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.discParchmentBodyBg, tab.discParchmentBodyEdit, discParchEnabled)
+    end
+    SyncUnfocusedEdit(tab.discParchmentBodyEdit, selectedPoint and (selectedPoint.parchmentBody or "") or "")
+    if tab.discParchmentMediumComboBox then
+        local targetDiscMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(selectedPoint and selectedPoint.parchmentMedium)
+        local selectedItem = tab.discParchmentMediumComboBox:GetSelectedItemData()
+        if not selectedItem or selectedItem.parchmentMedium ~= targetDiscMedium then
+            tab.discParchmentMediumComboBox:SetSelectedItemByEval(function(item)
+                return item.parchmentMedium == targetDiscMedium
+            end, true)
+        end
+    end
+    Addon.JournalWidgets.SetComboBoxEnabled(
+        tab.discParchmentMediumDropdown,
+        tab.discParchmentMediumComboBox,
+        tab.lblDiscParchmentMedium,
+        discParchEnabled
+    )
+    EditorPane.RefreshDiscoveryAccordions(tab)
 end
 
 local function FormatDialogueDropdownEntry(index, dlg)
@@ -572,6 +604,22 @@ function EditorPane.RefreshDialogueDropdown(tab, draft)
         combo:SetSelectedItemText(Addon.Locale:Get("DIALOGUE_NOT_CAPTURED"))
     end
 end
+
+local DISCOVERY_BASE_COLLAPSED_HEIGHT = 216
+
+local DISCOVERY_ACCORDIONS = {
+    parchment = {
+        fullHeight = 322,
+        pctKey = "discParchmentOpenPercentage",
+        openKey = "discParchmentIsOpen",
+        containerKey = "discParchmentBodyContainer",
+        timelineKey = "discParchmentTimeline",
+        btnKey = "btnDiscParchmentAccordion",
+        localeKey = "LABEL_DISCOVERY_ACCORDION_PARCHMENT",
+        followScroll = false,
+        defaultOpen = false,
+    },
+}
 
 local DIALOGUE_BASE_COLLAPSED_HEIGHT = 180
 
@@ -620,25 +668,25 @@ local function RefreshDialogueAccordionHeader(tab, cfg)
     btn:SetText(string.format("|t24:24:%s|t %s%s|r", arrowTex, headerColor, Addon.Locale:Get(cfg.localeKey)))
 end
 
-local function UpdateDialogueSectionHeight(tab)
+local function UpdateAccordionSectionHeight(tab, sectionKey, baseHeight, accordions)
     local openHeight = 0
-    for _, cfg in pairs(DIALOGUE_ACCORDIONS) do
+    for _, cfg in pairs(accordions) do
         openHeight = openHeight + math.floor(cfg.fullHeight * (tab[cfg.pctKey] or 0) + 0.5)
     end
-    local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
-    if dialogueSec then
-        local targetHeight = DIALOGUE_BASE_COLLAPSED_HEIGHT + openHeight
-        if dialogueSec.bodyHeight ~= targetHeight then
-            dialogueSec.bodyHeight = targetHeight
-            if dialogueSec.body and dialogueSec.body.SetDimensions then
-                dialogueSec.body:SetDimensions(510, targetHeight)
+    local sec = tab.editorSectionsByKey and tab.editorSectionsByKey[sectionKey]
+    if sec then
+        local targetHeight = baseHeight + openHeight
+        if sec.bodyHeight ~= targetHeight then
+            sec.bodyHeight = targetHeight
+            if sec.body and sec.body.SetDimensions then
+                sec.body:SetDimensions(510, targetHeight)
             end
             EditorPane.LayoutSections(tab)
         end
     end
 end
 
-local function ApplyDialogueAccordionProgress(tab, cfg, progress, followScroll)
+local function ApplySubAccordionProgress(tab, cfg, progress, followScroll, sectionKey, baseHeight, accordions)
     tab[cfg.pctKey] = progress
     local currentHeight = math.floor(cfg.fullHeight * progress + 0.5)
     local container = tab[cfg.containerKey]
@@ -646,7 +694,7 @@ local function ApplyDialogueAccordionProgress(tab, cfg, progress, followScroll)
         container:SetDimensions(510, currentHeight)
         container:SetHidden(currentHeight <= 0)
     end
-    UpdateDialogueSectionHeight(tab)
+    UpdateAccordionSectionHeight(tab, sectionKey, baseHeight, accordions)
     if followScroll and tab.editorScroll and tab.editorScroll.scroll then
         local scroll = tab.editorScroll.scroll
         if scroll.GetScrollExtents and scroll.SetVerticalScroll then
@@ -658,14 +706,14 @@ local function ApplyDialogueAccordionProgress(tab, cfg, progress, followScroll)
     end
 end
 
-local function SetDialogueAccordionState(tab, cfg, targetOpen, immediate)
+local function SetSubAccordionState(tab, cfg, targetOpen, immediate, sectionKey, baseHeight, accordions)
     local timeline = tab[cfg.timelineKey]
     local container = tab[cfg.containerKey]
     local canAnimate = not immediate
         and timeline ~= nil
         and tab.panel and not tab.panel:IsHidden()
         and tab.editorPane and not tab.editorPane:IsHidden()
-        and tab.activeEditorTab == "dialogue"
+        and tab.activeEditorTab == sectionKey
 
     if not canAnimate then
         if timeline and timeline:IsPlaying() then
@@ -676,7 +724,7 @@ local function SetDialogueAccordionState(tab, cfg, targetOpen, immediate)
         if container then
             container:SetAlpha(targetOpen and 1 or 0)
         end
-        ApplyDialogueAccordionProgress(tab, cfg, targetOpen and 1 or 0, false)
+        ApplySubAccordionProgress(tab, cfg, targetOpen and 1 or 0, false, sectionKey, baseHeight, accordions)
         return
     end
 
@@ -693,7 +741,7 @@ local function SetDialogueAccordionState(tab, cfg, targetOpen, immediate)
     else
         local customAnim = timeline:GetFirstAnimation()
         customAnim:SetUpdateFunction(function(_, progress)
-            ApplyDialogueAccordionProgress(tab, cfg, progress, cfg.followScroll and tab[cfg.openKey])
+            ApplySubAccordionProgress(tab, cfg, progress, cfg.followScroll and tab[cfg.openKey], sectionKey, baseHeight, accordions)
         end)
         local numAnimations = timeline:GetNumAnimations()
         for i = 2, numAnimations do
@@ -707,6 +755,34 @@ local function SetDialogueAccordionState(tab, cfg, targetOpen, immediate)
             timeline:PlayFromEnd()
         end
     end
+end
+
+local function ApplyDialogueAccordionProgress(tab, cfg, progress, followScroll)
+    ApplySubAccordionProgress(tab, cfg, progress, followScroll, "dialogue", DIALOGUE_BASE_COLLAPSED_HEIGHT, DIALOGUE_ACCORDIONS)
+end
+
+local function SetDialogueAccordionState(tab, cfg, targetOpen, immediate)
+    SetSubAccordionState(tab, cfg, targetOpen, immediate, "dialogue", DIALOGUE_BASE_COLLAPSED_HEIGHT, DIALOGUE_ACCORDIONS)
+end
+
+function EditorPane.RefreshDiscoveryAccordions(tab)
+    for _, cfg in pairs(DISCOVERY_ACCORDIONS) do
+        if tab[cfg.openKey] == nil then
+            SetSubAccordionState(tab, cfg, cfg.defaultOpen, true, "discovery", DISCOVERY_BASE_COLLAPSED_HEIGHT, DISCOVERY_ACCORDIONS)
+        else
+            RefreshDialogueAccordionHeader(tab, cfg)
+            ApplySubAccordionProgress(
+                tab, cfg, tab[cfg.pctKey] or (tab[cfg.openKey] and 1 or 0), false,
+                "discovery", DISCOVERY_BASE_COLLAPSED_HEIGHT, DISCOVERY_ACCORDIONS
+            )
+        end
+    end
+end
+
+function EditorPane.ToggleDiscoveryAccordion(tab, key)
+    local cfg = DISCOVERY_ACCORDIONS[key]
+    if not cfg then return end
+    SetSubAccordionState(tab, cfg, tab[cfg.openKey] ~= true, false, "discovery", DISCOVERY_BASE_COLLAPSED_HEIGHT, DISCOVERY_ACCORDIONS)
 end
 
 function EditorPane.ToggleDialogueAccordion(tab, key)

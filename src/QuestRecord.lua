@@ -158,6 +158,11 @@ function QuestRecord:BuildQuestRecord(repo, id, title, description, targets, dat
         if type(d) == "table" then
             d.required = (d.required == true)
             d.discovered = (d.discovered == true)
+            d.parchmentEnabled = (d.parchmentEnabled == true)
+            d.parchmentTitle = type(d.parchmentTitle) == "string" and d.parchmentTitle or ""
+            d.parchmentBody = type(d.parchmentBody) == "string" and d.parchmentBody or ""
+            d.parchmentMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(d.parchmentMedium)
+            d.parchmentUnlocked = (d.parchmentUnlocked == true)
         end
     end
 

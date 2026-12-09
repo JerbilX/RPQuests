@@ -1068,4 +1068,56 @@ return function(T)
         AssertEqual(decoded.description, formattedDesc, "RPQ3 round-trip preserves leading indentation and blank lines")
     end)
 
+    RunTest("Issue #484: RPQ3 encodes and decodes discovery parchments and resets parchmentUnlocked", function()
+        local quest = {
+            title = "Discovery Parchments",
+            description = "Find the hidden notes.",
+            mapId = 63,
+            zoneId = 3,
+            mapName = "Daggerfall",
+            discoveries = {
+                {
+                    zoneId = 3,
+                    worldX = 1000,
+                    worldY = 0,
+                    worldZ = 2000,
+                    mapId = 63,
+                    x = 0.5,
+                    y = 0.5,
+                    radius = 800,
+                    message = "Point 1",
+                    parchmentEnabled = false,
+                },
+                {
+                    zoneId = 3,
+                    worldX = 3000,
+                    worldY = 0,
+                    worldZ = 4000,
+                    mapId = 63,
+                    x = 0.6,
+                    y = 0.6,
+                    radius = 800,
+                    message = "Point 2",
+                    parchmentEnabled = true,
+                    parchmentMedium = "bloody_yellowed_paper",
+                    parchmentTitle = "Bloodied Scrap",
+                    parchmentBody = "Beware the crypt.",
+                    parchmentUnlocked = true,
+                },
+            },
+        }
+
+        local code, err = RPQuest.ShareCodec:EncodeQuest(quest)
+        AssertTrue(code ~= nil, "Discovery parchment quest encodes cleanly: " .. tostring(err))
+
+        local decoded, decErr = RPQuest.ShareCodec:DecodeQuest(code)
+        AssertTrue(decoded ~= nil, "Discovery parchment quest decodes cleanly: " .. tostring(decErr))
+        AssertEqual(decoded.discoveries[1].parchmentEnabled, false, "Discovery 1 parchmentEnabled=false preserved")
+        AssertEqual(decoded.discoveries[2].parchmentEnabled, true, "Discovery 2 parchmentEnabled=true preserved")
+        AssertEqual(decoded.discoveries[2].parchmentMedium, "bloody_yellowed_paper", "Discovery 2 parchmentMedium preserved")
+        AssertEqual(decoded.discoveries[2].parchmentTitle, "Bloodied Scrap", "Discovery 2 parchmentTitle preserved")
+        AssertEqual(decoded.discoveries[2].parchmentBody, "Beware the crypt.", "Discovery 2 parchmentBody preserved")
+        AssertEqual(decoded.discoveries[2].parchmentUnlocked, false, "Discovery 2 parchmentUnlocked resets to false on decode")
+    end)
+
 end

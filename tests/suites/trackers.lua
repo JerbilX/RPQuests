@@ -2132,4 +2132,63 @@ return function(T)
         _G.GetUnitWorldPosition = origGetUnitWorldPosition
     end)
 
+    RunTest("Issue #484: DiscoveryTracker unlocks discovery parchment and auto-opens LORE_READER once", function()
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        local resolutions = RPQuest.Constants.QUEST_RESOLUTION
+        RPQuest.QuestRepository:Initialize({
+            nextId = 10,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Lost Journal",
+                    description = "Find the camp.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    resolution = resolutions.ACCEPTED,
+                    completed = false,
+                    zoneId = 381,
+                    targets = { { name = "Guard", requiredCount = 1, currentCount = 0 } },
+                    discoveries = {
+                        {
+                            zoneId = 381,
+                            worldX = 10000,
+                            worldY = 0,
+                            worldZ = 20000,
+                            mapId = 32,
+                            x = 0.5,
+                            y = 0.5,
+                            radius = 800,
+                            message = "Found the camp.",
+                            discovered = false,
+                            parchmentEnabled = true,
+                            parchmentMedium = "note",
+                            parchmentTitle = "Camp Note",
+                            parchmentBody = "Moved north.",
+                            parchmentUnlocked = false,
+                        },
+                    },
+                },
+            },
+        })
+        RPQuest.QuestRepository:SetActiveQuest(1)
+        mockState.loreReaderCalls = {}
+
+        local triggered = RPQuest.DiscoveryTracker:EvaluatePlayerPosition(381, 10050, 0, 20050)
+        AssertEqual(triggered, true, "DiscoveryTracker triggers point")
+        local q = RPQuest.QuestRepository:GetQuestById(1)
+        AssertEqual(q.discoveries[1].discovered, true, "Discovery marked discovered")
+        AssertEqual(q.discoveries[1].parchmentUnlocked, true, "Discovery parchmentUnlocked set to true")
+        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER opened automatically on first discovery")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Camp Note", "LORE_READER title matches discovery parchmentTitle")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Moved north.", "LORE_READER body matches discovery parchmentBody")
+        AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_NOTE, "LORE_READER medium matches discovery parchmentMedium")
+
+        -- Second evaluation at same coordinates must not reopen LORE_READER
+        local triggeredAgain = RPQuest.DiscoveryTracker:EvaluatePlayerPosition(381, 10050, 0, 20050)
+        AssertEqual(triggeredAgain, false, "Second visit does not re-trigger discovery")
+        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER not reopened on subsequent visit")
+    end)
+
 end
