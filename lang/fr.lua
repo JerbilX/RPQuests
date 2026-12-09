@@ -311,6 +311,7 @@ RPQuest.Locales["fr"] = {
     DISCOVERY_SEQUENTIAL_SUFFIX = " (Séquentiel)",
     LABEL_SPOKEN_DIALOGUES_HEADER = "INFORMATIONS RECUEILLIES (%d)",
     DIALOGUE_SPOKEN_FORMAT = "• Parlé avec %s",
+    OBJECTIVE_DIALOGUE_FORMAT = "Parler avec %s",
     CSA_DIALOGUE_PROGRESS = "Dialogue (%s)",
     OBJECTIVE_FREEFORM = "• Quête de jeu de rôle libre (à terminer manuellement une fois achevée)",
     ALERT_QUEST_FAILED_REQUIRED_DISCOVERY = "Un point de découverte requis a été manqué.",

@@ -423,7 +423,7 @@ return function(T)
         AssertTrue(statusUndetected:find("1/1", 1, true) ~= nil, "Detail status shows optional 1/1 result")
         local objUndetected = RPQuest.JournalTab.detailObjText:GetText()
         AssertTrue(objUndetected:find("Undetected", 1, true) ~= nil, "Objective lines reflect Undetected completion result")
-        AssertTrue(objUndetected:find("(Completed)", 1, true) ~= nil, "Objective lines reflect completed targets")
+        AssertTrue(objUndetected:find("[X] ", 1, true) ~= nil, "Objective lines reflect completed targets with [X]")
 
         -- 7. Completed detected with optional missed
         RPQuest.QuestRepository:RecordMailDelivery(sentQuest.id, "@PlayerB", {

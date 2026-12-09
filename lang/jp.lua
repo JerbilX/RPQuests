@@ -311,6 +311,7 @@ RPQuest.Locales["jp"] = {
     DISCOVERY_SEQUENTIAL_SUFFIX = " (順番)",
     LABEL_SPOKEN_DIALOGUES_HEADER = "収集した情報 (%d)",
     DIALOGUE_SPOKEN_FORMAT = "• %s と会話済み",
+    OBJECTIVE_DIALOGUE_FORMAT = "%s と話す",
     CSA_DIALOGUE_PROGRESS = "会話 (%s)",
     OBJECTIVE_FREEFORM = "• フリーフォームのロールプレイクエスト（完了時に手動で完了）",
     ALERT_QUEST_FAILED_REQUIRED_DISCOVERY = "必須の発見ポイントを見逃しました。",

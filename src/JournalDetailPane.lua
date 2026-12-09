@@ -642,7 +642,7 @@ local function ApplyDetailStatusAndActivateLabel(tab, selectedQuest, isOffered, 
     end
 end
 
-local function AppendTargetObjectiveLines(objLines, selectedQuest, isMasterSummary, pInfo, isSentCompleted, bullet)
+local function AppendTargetObjectiveLines(objLines, selectedQuest, isMasterSummary, pInfo, isSentCompleted)
     local targets = selectedQuest.targets or {}
     local maxVisibleObjLines = 4
     local totalTargets = #targets
@@ -669,19 +669,18 @@ local function AppendTargetObjectiveLines(objLines, selectedQuest, isMasterSumma
             currentCount = requiredCount
         end
 
+        local prefix = isTargetCompleted and "[X] " or "[ ] "
         local formatKey = (t.isPlayer == true) and "OBJECTIVE_DUEL_FORMAT" or "OBJECTIVE_KILL_FORMAT"
         local line = Addon.Locale:Get(
             formatKey,
             t.name or "",
             currentCount,
             requiredCount
-        ):gsub("^•%s*", bullet)
+        ):gsub("^•%s*", prefix)
         if t.optional == true then
             line = line .. Addon.Locale:Get("OBJECTIVE_OPTIONAL_SUFFIX")
         end
-        if isTargetCompleted then
-            line = line .. Addon.Locale:Get("OBJECTIVE_COMPLETED_SUFFIX")
-        elseif isMasterSummary and Addon.QuestRepository:HasTargetLocation(t) then
+        if (not isTargetCompleted) and isMasterSummary and Addon.QuestRepository:HasTargetLocation(t) then
             local locKey = t.locationRequired and "TARGET_DETAIL_LOC_REQUIRED" or "TARGET_DETAIL_LOC_OPTIONAL"
             line = line .. Addon.Locale:Get(locKey)
         end
@@ -769,16 +768,28 @@ local function AppendExtraObjectiveLines(objLines, selectedQuest, isMasterSummar
             end
             table.insert(objLines, sumLine)
         else
-            for _, d in ipairs(discoveries) do
+            for i, d in ipairs(discoveries) do
                 if d.discovered then
-                    local clueLine = Addon.Locale:Get("DISCOVERY_CLUE_FORMAT", d.message or ""):gsub("^•%s*", bullet)
+                    local clueLine = Addon.Locale:Get("DISCOVERY_CLUE_FORMAT", d.message or ""):gsub("^•%s*", "[X] ")
                     table.insert(objLines, clueLine)
+                elseif d.required == true then
+                    table.insert(objLines, "[ ] " .. Addon.Locale:Get("MAP_TOOLTIP_DISCOVERY_PLAYER", i))
                 end
             end
         end
     end
 
     local dialogues = selectedQuest.dialogues or {}
+    if not isMasterSummary then
+        for _, dlg in ipairs(dialogues) do
+            if type(dlg) == "table" and dlg.required == true then
+                local isSpoken = (dlg.executed == true or dlg.spoken == true)
+                local prefix = isSpoken and "[X] " or "[ ] "
+                local npcName = type(dlg.npcName) == "string" and dlg.npcName or ""
+                table.insert(objLines, prefix .. Addon.Locale:Get("OBJECTIVE_DIALOGUE_FORMAT", npcName))
+            end
+        end
+    end
     if isMasterSummary then
         local modes = Addon.Constants.STEALTH_MODE
         local stealthMode = Addon.QuestDraftStore:NormalizeStealthMode(selectedQuest.stealthMode, selectedQuest.requireUndetected)
@@ -825,7 +836,7 @@ local function BuildObjectiveLines(selectedQuest, isPrepared, isCurrentActive)
     local isSentCompleted = isPrepared and lifecycle == Addon.Constants.QUEST_LIFECYCLE.SENT and resolution == "completed" and type(pInfo) == "table"
     local isSentFailed = isPrepared and lifecycle == Addon.Constants.QUEST_LIFECYCLE.SENT and resolution == "failed" and type(pInfo) == "table"
 
-    AppendTargetObjectiveLines(objLines, selectedQuest, isMasterSummary, pInfo, isSentCompleted, bullet)
+    AppendTargetObjectiveLines(objLines, selectedQuest, isMasterSummary, pInfo, isSentCompleted)
     AppendExtraObjectiveLines(objLines, selectedQuest, isMasterSummary, pInfo, isSentCompleted, isSentFailed, bullet)
 
     local hasTargets = type(selectedQuest.targets) == "table" and #selectedQuest.targets > 0

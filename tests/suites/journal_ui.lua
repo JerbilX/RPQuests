@@ -3537,12 +3537,13 @@ return function(T)
         AssertEqual(ok1, true, "ShowQuestParchment returns true for enabled quest")
         AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER called once")
         local body1 = mockState.loreReaderCalls[1].body
-        AssertTrue(body1:find("Hunt the bandits in the canyon.\n\n---\n\nTASKS\n", 1, true) == 1, "Appends separator and TASKS header after description")
-        AssertTrue(body1:find("Eliminate Bandit: 2 / 5", 1, true) ~= nil, "Includes active target X / Y progress")
-        AssertTrue(body1:find("Eliminate Captain: 1 / 1 (Completed)", 1, true) ~= nil, "Includes completed target without ESO color tags")
-        AssertTrue(body1:find("Duel Rival: 0 / 1 (Optional)", 1, true) ~= nil, "Includes optional duel target without ESO color tags")
-        AssertTrue(body1:find("Clue: Hidden cache near the bridge.", 1, true) ~= nil, "Includes discovered clue")
-        AssertTrue(body1:find("Undiscovered clue.", 1, true) == nil, "Excludes undiscovered clue")
+        AssertTrue(body1:find("Hunt the bandits in the canyon.\n\n---\n\n[ ] Eliminate Bandit: 2 / 5", 1, true) == 1, "Appends separator and objectives without TASKS header after description")
+        AssertTrue(body1:find("TASKS", 1, true) == nil, "Omits TASKS header in parchment")
+        AssertTrue(body1:find("[X] Eliminate Captain: 1 / 1", 1, true) ~= nil, "Includes completed target with [X] checkbox without ESO color tags")
+        AssertTrue(body1:find("(Completed)", 1, true) == nil, "Omits OBJECTIVE_COMPLETED_SUFFIX on completed target")
+        AssertTrue(body1:find("[ ] Duel Rival: 0 / 1 (Optional)", 1, true) ~= nil, "Includes optional duel target with [ ] checkbox without ESO color tags")
+        AssertTrue(body1:find("[X] Clue: Hidden cache near the bridge.", 1, true) ~= nil, "Includes discovered clue with [X] checkbox")
+        AssertTrue(body1:find("Undiscovered clue.", 1, true) == nil, "Excludes undiscovered optional clue")
 
         -- 2. Quest with no objectives keeps description clean without separator
         mockState.loreReaderCalls = {}
@@ -3565,9 +3566,8 @@ return function(T)
         }, { autoOpen = false })
         AssertEqual(ok3, true, "ShowQuestParchment succeeds with empty description")
         local body3 = mockState.loreReaderCalls[1].body
-        AssertTrue(body3:find("TASKS\n", 1, true) == 1, "Starts directly with TASKS when description is empty")
+        AssertTrue(body3:find("[ ] Eliminate Scout: 0 / 3", 1, true) == 1, "Starts directly with objective checkbox when description is empty")
         AssertTrue(body3:find("---", 1, true) == nil, "No separator when description is empty")
-        AssertTrue(body3:find("Eliminate Scout: 0 / 3", 1, true) ~= nil, "Includes target progress when description is empty")
 
         -- 4. Dialogue-only quest with no spoken dialogues omits INFORMATION GATHERED header
         mockState.loreReaderCalls = {}
@@ -3582,7 +3582,7 @@ return function(T)
         AssertEqual(ok4, true, "ShowQuestParchment succeeds with unexecuted dialogues")
         AssertEqual(mockState.loreReaderCalls[1].body, "Ask around Daggerfall.", "No separator or empty INFORMATION GATHERED when no dialogues are spoken")
 
-        -- 5. Dialogue-only quest with spoken dialogues includes INFORMATION GATHERED section
+        -- 5. Dialogue-only quest with spoken dialogues includes INFORMATION GATHERED section with blank line
         mockState.loreReaderCalls = {}
         local ok5 = RPQuest.Announcements:ShowQuestParchment({
             title = "Whispered Rumors",
@@ -3596,12 +3596,11 @@ return function(T)
         }, { autoOpen = false })
         AssertEqual(ok5, true, "ShowQuestParchment succeeds with spoken dialogues")
         local body5 = mockState.loreReaderCalls[1].body
-        AssertTrue(body5:find("Ask around Daggerfall.\n\n---\n\nINFORMATION GATHERED (2)\n", 1, true) == 1, "Appends separator and INFORMATION GATHERED (2) header")
-        AssertTrue(body5:find("Rodolphe: I saw them head north.", 1, true) ~= nil, "Includes executed dialogue npcName and text")
+        AssertTrue(body5:find("Ask around Daggerfall.\n\n---\n\nINFORMATION GATHERED (2)\n\nRodolphe: I saw them head north.", 1, true) == 1, "Appends separator and INFORMATION GATHERED (2) with blank line before entries")
         AssertTrue(body5:find("Innkeeper: They left at midnight.", 1, true) ~= nil, "Includes spoken dialogue npcName and text")
         AssertTrue(body5:find("Fabio", 1, true) == nil, "Excludes unspoken dialogue")
 
-        -- 6. Quest with both targets and spoken dialogues includes TASKS and INFORMATION GATHERED
+        -- 6. Quest with both targets and spoken dialogues omits TASKS and includes INFORMATION GATHERED
         mockState.loreReaderCalls = {}
         local ok6 = RPQuest.Announcements:ShowQuestParchment({
             title = "Mixed Quest",
@@ -3612,9 +3611,88 @@ return function(T)
         }, { autoOpen = false })
         AssertEqual(ok6, true, "ShowQuestParchment succeeds with targets and spoken dialogues")
         local body6 = mockState.loreReaderCalls[1].body
-        AssertTrue(body6:find("TASKS\n", 1, true) ~= nil, "Includes TASKS section")
-        AssertTrue(body6:find("INFORMATION GATHERED (1)\n", 1, true) ~= nil, "Includes INFORMATION GATHERED section")
-        AssertTrue(body6:find("Scout: Two bandits remain.", 1, true) ~= nil, "Includes spoken dialogue entry alongside tasks")
+        AssertTrue(body6:find("TASKS", 1, true) == nil, "Omits TASKS header in mixed quest parchment")
+        AssertTrue(body6:find("[ ] Eliminate Bandit: 1 / 2", 1, true) ~= nil, "Includes target checkbox")
+        AssertTrue(body6:find("INFORMATION GATHERED (1)\n\nScout: Two bandits remain.", 1, true) ~= nil, "Includes INFORMATION GATHERED section with blank line")
+    end)
+
+    RunTest("Issue #488: Parchment and JournalDetailPane show [ ]/[X] checkboxes for required objectives and completionMessage", function()
+        mockState.language = "en"
+        mockState.loreReaderCalls = {}
+        RPQuest.Locale:Initialize()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local lifecycles = RPQuest.Constants.QUEST_LIFECYCLE
+
+        local quest = {
+            id = 48801,
+            title = "Investigate the Ruins",
+            description = "Find the hidden trail.",
+            parchmentEnabled = true,
+            parchmentMedium = "scroll",
+            role = roles.RECEIVED,
+            lifecycle = lifecycles.RECEIVED,
+            resolution = "accepted",
+            completed = false,
+            senderCharacterName = "Lady Laurent",
+            mapName = "Glenumbra",
+            completionMessage = "  The ruins are safe once more.  ",
+            targets = {
+                { name = "Cultist", currentCount = 0, requiredCount = 2 },
+            },
+            discoveries = {
+                { message = "Bloodstains on the altar.", required = true, discovered = false },
+            },
+            dialogues = {
+                { npcName = "Captain Velez", response = "Proceed with caution.", required = true, executed = false },
+            },
+        }
+
+        -- 1. Pending required objectives in parchment (completionMessage hidden while incomplete)
+        RPQuest.Announcements:ShowQuestParchment(quest, { autoOpen = false })
+        local pendingBody = mockState.loreReaderCalls[1].body
+        AssertTrue(pendingBody:find("Find the hidden trail.\n\n---\n\nFrom: Lady Laurent\nLocation: Glenumbra", 1, true) == 1, "Parchment places From and Location first in the quest info block")
+        AssertTrue(pendingBody:find("[ ] Eliminate Cultist: 0 / 2", 1, true) ~= nil, "Parchment shows [ ] for pending target")
+        AssertTrue(pendingBody:find("From: Lady Laurent\nLocation: Glenumbra", 1, true) < pendingBody:find("[ ] Eliminate Cultist: 0 / 2", 1, true), "Sender and location appear before objectives")
+        AssertTrue(pendingBody:find("[ ] Discovery #1", 1, true) ~= nil, "Parchment shows [ ] for pending required discovery")
+        AssertTrue(pendingBody:find("[ ] Speak with Captain Velez", 1, true) ~= nil, "Parchment shows [ ] for pending required dialogue")
+        AssertTrue(pendingBody:find("The ruins are safe once more.", 1, true) == nil, "Parchment hides completionMessage while quest is incomplete")
+
+        -- 2. Pending required objectives in JournalDetailPane
+        repo:Initialize({ nextId = 48802, quests = { quest } })
+        RPQuest.JournalTab:Initialize()
+        local tab = RPQuest.JournalTab
+        tab.selectedQuestId = quest.id
+        tab:Refresh()
+        local pendingObjText = tab.detailObjText:GetText()
+        AssertTrue(pendingObjText:find("[ ] Eliminate Cultist: 0 / 2", 1, true) ~= nil, "JournalDetailPane shows [ ] for pending target")
+        AssertTrue(pendingObjText:find("[ ] Discovery #1", 1, true) ~= nil, "JournalDetailPane shows [ ] for pending required discovery")
+        AssertTrue(pendingObjText:find("[ ] Speak with Captain Velez", 1, true) ~= nil, "JournalDetailPane shows [ ] for pending required dialogue")
+        AssertTrue(pendingObjText:find("bullet.dds", 1, true) == nil, "JournalDetailPane replaces bullet icon with checkboxes")
+
+        -- 3. Complete all objectives + quest -> [X] checkboxes and completionMessage in parchment
+        local stored = repo:GetQuestById(quest.id)
+        stored.targets[1].currentCount = 2
+        stored.discoveries[1].discovered = true
+        stored.dialogues[1].executed = true
+        stored.completed = true
+        stored.resolution = "completed"
+
+        tab:Refresh()
+        local doneObjText = tab.detailObjText:GetText()
+        AssertTrue(doneObjText:find("[X] Eliminate Cultist: 2 / 2", 1, true) ~= nil, "JournalDetailPane updates target to [X]")
+        AssertTrue(doneObjText:find("(Completed)", 1, true) == nil, "JournalDetailPane omits (Completed) suffix")
+        AssertTrue(doneObjText:find("[X] Clue: Bloodstains on the altar.", 1, true) ~= nil, "JournalDetailPane updates discovery to [X] Clue")
+        AssertTrue(doneObjText:find("[X] Speak with Captain Velez", 1, true) ~= nil, "JournalDetailPane updates dialogue to [X]")
+
+        mockState.loreReaderCalls = {}
+        RPQuest.Announcements:ShowQuestParchment(stored, { autoOpen = false })
+        local doneBody = mockState.loreReaderCalls[1].body
+        AssertTrue(doneBody:find("[X] Eliminate Cultist: 2 / 2", 1, true) ~= nil, "Parchment updates target to [X]")
+        AssertTrue(doneBody:find("[X] Clue: Bloodstains on the altar.", 1, true) ~= nil, "Parchment updates discovery to [X] Clue")
+        AssertTrue(doneBody:find("[X] Speak with Captain Velez", 1, true) ~= nil, "Parchment updates dialogue to [X]")
+        AssertTrue(doneBody:find("COMPLETION MESSAGE\n\nThe ruins are safe once more.", 1, true) ~= nil, "Parchment shows completionMessage when quest is completed")
+        AssertTrue(doneBody:find("From: Lady Laurent\nLocation: Glenumbra", 1, true) < doneBody:find("COMPLETION MESSAGE\n\nThe ruins are safe once more.", 1, true), "Sender and location appear before completionMessage")
     end)
 
     RunTest("Issue #402: Editor dialogue parchment controls and JournalDetailPane unlocked parchment re-read buttons", function()
@@ -4173,7 +4251,7 @@ return function(T)
         mockState.loreReaderCalls = {}
         local shown = RPQuest.Announcements:ShowQuestParchment(repo:GetQuestById(q.id))
         AssertEqual(shown, true, "ShowQuestParchment opens LORE_READER")
-        AssertEqual(mockState.loreReaderCalls[1].body, multiParaDesc, "LORE_READER receives exact description line breaks and indentation")
+        AssertTrue(mockState.loreReaderCalls[1].body:find(multiParaDesc, 1, true) ~= nil, "LORE_READER receives exact description line breaks and indentation")
     end)
 
     RunTest("Issue #469: JournalDetailPane wraps long titles and anchors detailStatus dynamically", function()
