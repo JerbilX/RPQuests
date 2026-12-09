@@ -580,7 +580,7 @@ local function ApplyDetailStatusAndActivateLabel(tab, selectedQuest, isOffered, 
         end
     end
 
-    if not isPrepared and Addon.WorldProfile and Addon.WorldProfile.ValidateQuestForLocalPlayer then
+    if not isPrepared and not isShowcase and Addon.WorldProfile and Addon.WorldProfile.ValidateQuestForLocalPlayer then
         local resolution = Addon.QuestRepository:GetQuestResolution(selectedQuest)
         local isPendingOrActive = isOffered or isCurrentActive or (not selectedQuest.completed and not selectedQuest.failed and resolution ~= "completed" and resolution ~= "failed")
         if isPendingOrActive then
@@ -1034,7 +1034,7 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
     local canCopy = (isPrepared and not needsMigration) or isTutorial
     local canReadParchment = (not isOffered) and (not needsMigration) and (selectedQuest.parchmentEnabled == true)
     if tab.btnAcceptOffered then tab.btnAcceptOffered:SetHidden(not isOffered) end
-    if tab.btnRejectOffered then tab.btnRejectOffered:SetHidden((not isOffered) or isTutorial) end
+    if tab.btnRejectOffered then tab.btnRejectOffered:SetHidden(not isOffered) end
     if tab.btnSendDirect then tab.btnSendDirect:SetHidden((not isPrepared) or isTutorial or needsMigration) end
     if tab.btnCopy then tab.btnCopy:SetHidden(not canCopy) end
     if tab.btnMigrate then tab.btnMigrate:SetHidden(not needsMigration) end
@@ -1083,9 +1083,10 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
         local showReset = showFailed or isTutorial
         local canManualComplete = Addon.QuestRepository:CanManuallyCompleteQuest(selectedQuest)
         local canShareCoop = Addon.QuestRepository:CanShareQuestCoop(selectedQuest)
+        local showEdit = isTutorial and not canManualComplete and not showCompletion and not showFailed
         tab.btnActivate:SetHidden(showCompletion or showFailed)
         if tab.btnComplete then tab.btnComplete:SetHidden(not canManualComplete) end
-        tab.btnEdit:SetHidden(true)
+        tab.btnEdit:SetHidden(not showEdit)
         tab.btnReset:SetHidden(not showReset)
         if tab.btnShareCoop and canShareCoop then
             tab.btnShareCoop:ClearAnchors()

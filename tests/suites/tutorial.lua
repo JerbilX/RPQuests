@@ -20,9 +20,10 @@ return function(h)
         for idx, q in ipairs({ q1, q2, q3 }) do
             AssertEqual(q.isTutorial, true, "Showcase " .. idx .. " must be flagged isTutorial")
             AssertEqual(q.tutorialStep, idx, "Showcase " .. idx .. " must have tutorialStep = " .. idx)
-            AssertEqual(q.role, Addon.Constants.QUEST_ROLE.PREPARED, "Showcase " .. idx .. " uses PREPARED role")
-            AssertEqual(q.lifecycle, Addon.Constants.QUEST_LIFECYCLE.DRAFT, "Showcase " .. idx .. " uses DRAFT lifecycle")
-            AssertEqual(Addon.QuestRepository:IsOfferedQuest(q), false, "Showcase " .. idx .. " is not offered/pending")
+            AssertEqual(q.role, Addon.Constants.QUEST_ROLE.RECEIVED, "Showcase " .. idx .. " uses RECEIVED role")
+            AssertEqual(q.lifecycle, Addon.Constants.QUEST_LIFECYCLE.RECEIVED, "Showcase " .. idx .. " uses RECEIVED lifecycle")
+            AssertEqual(q.resolution, nil, "Showcase " .. idx .. " starts with nil resolution")
+            AssertEqual(Addon.QuestRepository:IsOfferedQuest(q), true, "Showcase " .. idx .. " starts offered/pending")
             AssertEqual(Addon.JournalQuestList:GetQuestSectionKey(q), "showcase", "Showcase " .. idx .. " maps to showcase section")
         end
 
@@ -66,7 +67,8 @@ return function(h)
     RunTest("Showcase: quests stay in SHOWCASE on activate and complete, and deleted ones stay deleted until version bump", function()
         local sv = ResetForShowcaseTest("en")
         local q1 = sv.quests[1]
-        AssertTrue(Addon.QuestRepository:SetActiveQuest(q1.id), "Activate Showcase 1")
+        AssertEqual(Addon.QuestRepository:SetActiveQuest(q1.id), false, "Unaccepted showcase quest cannot be activated before accepting")
+        AssertTrue(Addon.QuestRepository:AcceptOfferedQuest(q1.id), "Accept Showcase 1")
         AssertEqual(Addon.JournalQuestList:GetQuestSectionKey(q1), "showcase", "Active showcase quest stays in showcase")
 
         Addon.QuestRepository:MarkDialogueTriggered(q1.id, 1)
@@ -94,7 +96,7 @@ return function(h)
         local sv = ResetForShowcaseTest("en")
         local q1 = sv.quests[1]
         q1.senderDisplayName = "@SomeMaster"
-        Addon.QuestRepository:SetActiveQuest(q1.id)
+        Addon.QuestRepository:AcceptOfferedQuest(q1.id)
         Addon.QuestRepository:MarkDialogueTriggered(q1.id, 1)
         Addon.QuestRepository:MarkDialogueTriggered(q1.id, 2)
 
@@ -157,7 +159,7 @@ return function(h)
         AssertEqual(edited.isTutorial, true, "Edited showcase quest retains isTutorial flag")
         AssertEqual(Addon.JournalQuestList:GetQuestSectionKey(edited), "showcase", "Edited showcase quest remains in SHOWCASE")
 
-        Addon.QuestRepository:SetActiveQuest(q1.id)
+        Addon.QuestRepository:AcceptOfferedQuest(q1.id)
         Addon.QuestRepository:MarkDialogueTriggered(q1.id, 1)
         Addon.QuestRepository:MarkDialogueTriggered(q1.id, 2)
         AssertEqual(q1.completed, true, "Edited showcase quest completed")
@@ -169,11 +171,14 @@ return function(h)
         AssertEqual(reloaded.description, "Custom edited description", "Same-version reload preserves edited description")
         AssertEqual(reloaded.completed, true, "Same-version reload preserves completion progress")
 
-        -- Reset clears only progress, preserving local edits
+        -- Reset clears progress, deactivates, and returns showcase quest to unaccepted state while preserving local edits
         local resetOk = Addon.QuestRepository:ResetQuest(q1.id)
         AssertEqual(resetOk, true, "ResetQuest succeeds on showcase quest")
         AssertEqual(reloaded.completed, false, "Reset clears completed flag")
         AssertEqual(reloaded.dialogues[1].executed, false, "Reset clears dialogue 1 executed flag")
+        AssertEqual(reloaded.resolution, nil, "Reset returns showcase quest resolution to nil")
+        AssertEqual(Addon.QuestRepository:IsOfferedQuest(reloaded), true, "Reset returns showcase quest to unaccepted/offered state")
+        AssertEqual(Addon.QuestRepository:GetActiveQuest(), nil, "Reset deactivates showcase quest")
         AssertEqual(reloaded.title, "Custom Showcase Title", "Reset preserves local title edit")
         AssertEqual(reloaded.description, "Custom edited description", "Reset preserves local description edit")
 
@@ -226,7 +231,7 @@ return function(h)
     RunTest("Showcase: EN/ES target names and Daggerfall dialogue matching", function()
         local sv = ResetForShowcaseTest("es")
         local q1 = sv.quests[1]
-        Addon.QuestRepository:SetActiveQuest(q1.id)
+        Addon.QuestRepository:AcceptOfferedQuest(q1.id)
         local match1 = Addon.QuestRepository:FindDialogueForActiveQuest("Rodolphe^m", 3)
         AssertTrue(match1 ~= nil, "Showcase 1 dialogue matches Rodolphe in zone 3")
         local match2 = Addon.QuestRepository:FindDialogueForActiveQuest("Fabio Previa^m", 3)
@@ -242,7 +247,7 @@ return function(h)
         AssertEqual(q3en.targets[2].name, "Sheep", "EN target 2 is Sheep")
     end)
 
-    RunTest("Showcase: JournalDetailPane exposes Activate, Edit, Reset, Copy, Read Parchment and removes Reset Tutorial button", function()
+    RunTest("Showcase: Pending state, Accept auto-opens parchment, Reset returns to unaccepted", function()
         local sv = ResetForShowcaseTest("en")
         Addon.JournalTab:Initialize()
         local tab = Addon.JournalTab
@@ -251,25 +256,63 @@ return function(h)
 
         local q1 = sv.quests[1]
         tab:SelectQuest(q1.id)
-        AssertEqual(tab.btnActivate:IsHidden(), false, "Activate visible on showcase quest")
-        AssertEqual(tab.btnEdit:IsHidden(), false, "Edit visible on showcase quest")
-        AssertEqual(tab.btnReset:IsHidden(), false, "Reset visible on showcase quest")
+        AssertEqual(tab.detailStatus:GetText(), Addon.Locale:Get("STATUS_PENDING"), "Showcase 1 starts Pending")
+        AssertEqual(tab.btnAcceptOffered:IsHidden(), false, "Accept Offered visible on unaccepted showcase quest")
+        AssertEqual(tab.btnRejectOffered:IsHidden(), false, "Reject Offered visible on unaccepted showcase quest")
+        AssertEqual(tab.btnReadParchment:IsHidden(), true, "Read Parchment hidden before accepting Showcase 1")
+        AssertEqual(tab.btnActivate:IsHidden(), true, "Activate hidden before accepting showcase quest")
+        AssertEqual(tab.btnEdit:IsHidden(), true, "Edit hidden before accepting showcase quest")
+        AssertEqual(tab.btnReset:IsHidden(), true, "Reset hidden before accepting showcase quest")
         AssertEqual(tab.btnCopy:IsHidden(), false, "Copy visible on showcase quest")
-        AssertEqual(tab.btnReadParchment:IsHidden(), false, "Read Parchment visible on Showcase 1")
         AssertEqual(tab.btnSendDirect:IsHidden(), true, "Send Direct hidden on showcase quest")
-        AssertEqual(tab.btnAcceptOffered:IsHidden(), true, "Accept Offered hidden on showcase quest")
-        AssertEqual(tab.btnRejectOffered:IsHidden(), true, "Reject Offered hidden on showcase quest")
 
-        -- Completed showcase quest remains in SHOWCASE and still exposes Activate, Edit, Reset, Copy
-        Addon.QuestRepository:SetActiveQuest(q1.id)
+        -- Accepting Showcase 1 auto-opens parchment and reveals Read Parchment / Activate / Edit / Reset
+        h.mockState.loreReaderCalls = {}
+        local accepted = tab:AcceptSelectedOfferedQuest()
+        AssertEqual(accepted, true, "AcceptSelectedOfferedQuest succeeds on Showcase 1")
+        AssertEqual(#h.mockState.loreReaderCalls, 1, "Accepting Showcase 1 auto-opens LORE_READER parchment")
+        AssertEqual(tab.btnAcceptOffered:IsHidden(), true, "Accept Offered hidden after accepting Showcase 1")
+        AssertEqual(tab.btnRejectOffered:IsHidden(), true, "Reject Offered hidden after accepting Showcase 1")
+        AssertEqual(tab.btnReadParchment:IsHidden(), false, "Read Parchment visible after accepting Showcase 1")
+        AssertEqual(tab.btnActivate:IsHidden(), false, "Activate visible after accepting Showcase 1")
+        AssertEqual(tab.btnEdit:IsHidden(), false, "Edit visible after accepting Showcase 1")
+        AssertEqual(tab.btnReset:IsHidden(), false, "Reset visible after accepting Showcase 1")
+        AssertEqual(tab.btnCopy:IsHidden(), false, "Copy visible after accepting Showcase 1")
+
+        -- Clicking Reset returns Showcase 1 to unaccepted/pending and hides Read Parchment again
+        tab.btnReset:GetHandler("OnClicked")()
+        AssertEqual(Addon.QuestRepository:IsOfferedQuest(q1), true, "Reset returns Showcase 1 to offered/unaccepted")
+        AssertEqual(Addon.QuestRepository:GetActiveQuest(), nil, "Reset deactivates Showcase 1")
+        AssertEqual(tab.btnAcceptOffered:IsHidden(), false, "Accept Offered visible again after Reset")
+        AssertEqual(tab.btnReadParchment:IsHidden(), true, "Read Parchment hidden again after Reset")
+
+        -- Accept again and complete Showcase 1: stays in SHOWCASE, Reset and Copy remain visible
+        tab:AcceptSelectedOfferedQuest()
         Addon.QuestRepository:MarkDialogueTriggered(q1.id, 1)
         Addon.QuestRepository:MarkDialogueTriggered(q1.id, 2)
         tab:SelectQuest(q1.id)
         AssertEqual(Addon.JournalQuestList:GetQuestSectionKey(q1), "showcase", "Completed showcase quest stays in showcase")
-        AssertEqual(tab.btnActivate:IsHidden(), false, "Activate visible on completed showcase quest")
-        AssertEqual(tab.btnEdit:IsHidden(), false, "Edit visible on completed showcase quest")
+        AssertEqual(tab.btnActivate:IsHidden(), true, "Activate hidden on completed showcase quest")
         AssertEqual(tab.btnReset:IsHidden(), false, "Reset visible on completed showcase quest")
         AssertEqual(tab.btnCopy:IsHidden(), false, "Copy visible on completed showcase quest")
+        AssertEqual(tab.btnReadParchment:IsHidden(), false, "Read Parchment visible on completed Showcase 1")
+
+        -- Normal received quest keeps Accepted state on ResetQuest
+        local receivedQ = Addon.QuestRepository:BuildQuestRecord(950, "Normal Received", "Desc", {
+            { type = "npc", name = "Bandit", requiredCount = 1, currentCount = 0 },
+        }, {
+            senderDisplayName = "@GM",
+            status = Addon.Constants.QUEST_STATUS.OFFERED,
+        }, Addon.Constants.QUEST_ROLE.RECEIVED)
+        table.insert(sv.quests, receivedQ)
+        Addon.QuestRepository._questById[receivedQ.id] = receivedQ
+        Addon.QuestRepository:AcceptOfferedQuest(receivedQ.id)
+        receivedQ.targets[1].currentCount = 1
+        receivedQ.completed = true
+        Addon.QuestRepository:ResetQuest(receivedQ.id)
+        AssertEqual(Addon.QuestRepository:IsOfferedQuest(receivedQ), false, "Normal received quest stays accepted after ResetQuest")
+        AssertEqual(receivedQ.resolution, Addon.Constants.QUEST_RESOLUTION.ACCEPTED, "Normal received quest resolution remains ACCEPTED")
+        AssertEqual(receivedQ.completed, false, "Normal received quest progress reset")
     end)
 
     RunTest("Showcase: Accordion initial expansion honors empty vs populated other categories", function()

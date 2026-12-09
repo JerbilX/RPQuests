@@ -408,6 +408,9 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
     if not q then return false end
 
     local shouldActivate = not (type(options) == "table" and options.activate == false)
+    if q.isTutorial == true then
+        shouldActivate = false
+    end
     if shouldActivate and not repo:HasPlayableObjectives(q) then
         return false, "ERR_MISSING_TARGET"
     end
@@ -434,7 +437,10 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
     q.coopPartners = nil
     q.coopDetached = false
     q.coopEncountered = false
-    if repo:GetQuestLifecycle(q) == Addon.Constants.QUEST_LIFECYCLE.RECEIVED and not repo:IsOfferedQuest(q) then
+    if q.isTutorial == true then
+        q.status = Addon.Constants.QUEST_STATUS.OFFERED
+        q.resolution = nil
+    elseif repo:GetQuestLifecycle(q) == Addon.Constants.QUEST_LIFECYCLE.RECEIVED and not repo:IsOfferedQuest(q) then
         q.resolution = Addon.Constants.QUEST_RESOLUTION.ACCEPTED
     end
     if repo._completionCodeCache then
