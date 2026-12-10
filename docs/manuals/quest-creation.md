@@ -25,6 +25,7 @@
 - **Trigger Radius:** Configure as `Tiny` / `Small` / `Medium` / `Large` / `Huge` (`8m`, `23m`, `39m`, `54m`, or `70m`).
 - **Required & Ordering:** Mark individual points as **Required** (`[Req]`), reorder them with the up/down arrow buttons, and toggle **Sequential order (unlock points one by one)** so locked points stay hidden and inactive until the previous point is discovered.
 - **Discovery Message:** You must write a **Discovery Point Message** before saving, testing, or sending.
+- **Hidden Parchment (Optional):** Expand the **Hidden Parchment** sub-accordion on a discovery point, check **Unlock parchment note on discovery**, pick a parchment style, and enter a **Parchment Title** and **Parchment Text**. Reaching the point for the first time automatically opens `LORE_READER` and adds the note to **UNLOCKED PARCHMENTS** for re-reading.
 - **Spoiler-Free Visibility:** Discovery points remain hidden on the map and compass by default for players to avoid spoilers (creators see purple discovery areas automatically, and players can toggle **Discovery** in **MAP MARKERS**).
 
 ---
