@@ -5,13 +5,16 @@ A native, zero-dependency add-on for The Elder Scrolls Online that lets you
 create, play, complete, and share custom Roleplay quests inside ESO's native UI.
 
 Overview & Manuals:
-- Journal & Roles: Native RPQuests tab in Quest Journal (J), Quest Master / Player
-  workflows, and 3-part tutorial:
+- Journal & Roles: Native RPQuests tab in Quest Journal (J) with 6 sections
+  (Showcase, Quests, Pending, Preparing, Sent, Completed), Quest Master / Player
+  workflows, and 3-part Daggerfall Showcase (individual accept, reset, auto-open
+  parchment, and edit-copy warning):
   https://github.com/JerbilX/RPQuests/blob/main/docs/manuals/journal-and-roles.md
-- Quest Creation: Reticle NPC/duel capture, location radii, and hidden discoveries:
+- Quest Creation: Reticle NPC/duel capture, location radii, and hidden
+  discovery points (with optional unlockable parchments):
   https://github.com/JerbilX/RPQuests/blob/main/docs/manuals/quest-creation.md
-- Dialogues & Parchments: Native NPC dialogue injection, Vampire Feed, and
-  11-style LORE_READER parchment viewer:
+- Dialogues & Parchments: Native NPC dialogue injection, Vampire Feed,
+  unlockable parchments, and 11-style LORE_READER parchment viewer:
   https://github.com/JerbilX/RPQuests/blob/main/docs/manuals/dialogues-and-parchments.md
 - Mail & Co-op: Automatic in-game mail, world profile sync, and 2-4 player co-op
   (group or @Account sharing with first-encounter 60m tether & 15s timer):

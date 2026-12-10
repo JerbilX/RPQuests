@@ -1,7 +1,7 @@
 # RPQuest
 
 [![Build](https://github.com/JerbilX/RPQuests/actions/workflows/ci.yml/badge.svg)](https://github.com/JerbilX/RPQuests/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.14.34-blue)
+![Version](https://img.shields.io/badge/version-1.14.35-blue)
 ![ESO API](https://img.shields.io/badge/ESO%20API-101051%20%7C%20101052-orange)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![Languages](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20ES%20%7C%20FR%20%7C%20JP%20%7C%20RU%20%7C%20ZH-informational)
@@ -16,9 +16,9 @@ Addon nativo y **sin dependencias externas** (`Zero-Dependency`) para **The Elde
 
 ## Resumen y Manuales
 
-- **Diario y Roles:** Pestaña nativa **RPQuests** en el Diario (`J`) con secciones `Misiones`, `Pendientes`, `Preparando`, `Enviadas` y `Completadas`, flujos de Quest Master / Jugador y tutorial de 3 partes — [Manual de Diario y Roles](docs/manuals/journal-and-roles.es.md)
-- **Creación de Misiones:** Captura objetivos NPC o duelos bajo tu retícula, configura radios de ubicación y coloca puntos de descubrimiento ocultos secuenciales — [Manual de Creación de Misiones](docs/manuals/quest-creation.es.md)
-- **Diálogos y Pergaminos:** Inyecta líneas personalizadas, pistas desbloqueables y alternativas de `Feed` para Vampiro Etapa 4 en hasta 4 NPCs nativos, y muestra briefings en 11 estilos de `LORE_READER` — [Manual de Diálogos y Pergaminos](docs/manuals/dialogues-and-parchments.es.md)
+- **Diario y Roles:** Pestaña nativa **RPQuests** en el Diario (`J`) con 6 secciones (`Showcase`, `Misiones`, `Pendientes`, `Preparando`, `Enviadas`, `Completadas`), flujos de Quest Master / Jugador y un **Showcase** interactivo de 3 partes en Daggerfall (aceptación individual, apertura automática de pergamino, reinicio y aviso al editar) — [Manual de Diario y Roles](docs/manuals/journal-and-roles.es.md)
+- **Creación de Misiones:** Captura objetivos NPC o duelos bajo tu retícula, configura radios de ubicación y coloca puntos de descubrimiento ocultos secuenciales (con pergaminos desbloqueables opcionales) — [Manual de Creación de Misiones](docs/manuals/quest-creation.es.md)
+- **Diálogos y Pergaminos:** Inyecta líneas personalizadas, pergaminos desbloqueables y alternativas de `Feed` para Vampiro Etapa 4 en hasta 4 NPCs nativos, y muestra briefings con casillas de objetivos y sección `MISIÓN COMPLETADA` en 11 estilos de `LORE_READER` — [Manual de Diálogos y Pergaminos](docs/manuals/dialogues-and-parchments.es.md)
 - **Correo y Co-op:** Envío automático 1-a-1 por correo in-game (`RPQP`, `RPQC1`), sincronización de perfil de mundo (`RPQW1`) y compartición cooperativa de 2–4 jugadores (por grupo o `@Cuenta`, con tether de 60m al primer encuentro y timer de 15s) — [Manual de Correo y Co-op](docs/manuals/mail-and-coop.es.md)
 - **Mapa, Sigilo y Controles:** Capas de mapa sin spoilers, brillo ámbar en brújula, reglas de sigilo (`No detectado`), atajos, instalación y desarrollo — [Manual de Mapa, Sigilo y Controles](docs/manuals/map-stealth-and-controls.es.md)
 
