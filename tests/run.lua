@@ -40,6 +40,7 @@ UNIT_REACTION_NEUTRAL = 2
 UNIT_REACTION_FRIENDLY = 3
 UNIT_REACTION_NPC_ALLY = 4
 UNIT_REACTION_PLAYER_ALLY = 5
+UNIT_REACTION_COMPANION = 6
 
 COMBAT_UNIT_TYPE_NONE = 0
 COMBAT_UNIT_TYPE_PLAYER = 1
@@ -53,6 +54,7 @@ REGISTER_FILTER_COMBAT_RESULT = 2
 REGISTER_FILTER_IS_ERROR = 5
 EVENT_COMBAT_EVENT = 131103
 EVENT_DUEL_FINISHED = 131104
+EVENT_SYNERGY_ABILITY_CHANGED = 131105
 DUEL_RESULT_FORFEIT = 0
 DUEL_RESULT_WON = 1
 EVENT_ZONE_CHANGED = 131072
@@ -76,6 +78,7 @@ EVENT_CLIENT_INTERACT_RESULT = 131401
 CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE = 1
 CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE = 2
 CLIENT_INTERACT_RESULT_GENERIC_ERROR = 3
+STATUS_EFFECT_TYPE_MESMERIZE = 12
 EVENT_GROUP_UPDATE = 131500
 EVENT_GROUP_MEMBER_LEFT = 131501
 EVENT_GROUP_MEMBER_CONNECTED_STATUS = 131502
@@ -143,6 +146,9 @@ BOOK_MEDIUM_RUBBING_PAPER = BOOK_MEDIUM_RUBBING_PAPER or 8
 BOOK_MEDIUM_SCROLL = BOOK_MEDIUM_SCROLL or 9
 BOOK_MEDIUM_STONE_TABLET = BOOK_MEDIUM_STONE_TABLET or 10
 BOOK_MEDIUM_YELLOWED_PAPER = BOOK_MEDIUM_YELLOWED_PAPER or 11
+GetBookMediumInfo = GetBookMediumInfo or function(_medium)
+    return "", 1, 400, 600, 0, 0, 0, "", "", ""
+end
 LORE_READER = LORE_READER or {
     Show = function(_self, title, body, medium, showTitle)
         mockState.loreReaderCalls = mockState.loreReaderCalls or {}
@@ -216,10 +222,27 @@ end
 
 GetUnitName = function(tag)
     if tag == "reticleover" then return mockState.reticleName end
+    if tag == "interact" and mockState.interactName ~= nil then return mockState.interactName end
     if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
         return mockState.groupUnits[tag].characterName or tag
     end
     return mockState.playerName or "Jugador"
+end
+
+GetNumBuffs = function(tag)
+    local buffs = type(mockState.unitBuffs) == "table" and mockState.unitBuffs[tag] or nil
+    return type(buffs) == "table" and #buffs or 0
+end
+
+GetUnitBuffInfo = function(tag, buffIndex)
+    local buffs = type(mockState.unitBuffs) == "table" and mockState.unitBuffs[tag] or nil
+    local b = type(buffs) == "table" and buffs[buffIndex] or nil
+    if type(b) ~= "table" then
+        return "", 0, 0, 0, 0, "", "", 0, 0, 0, 0, false, false
+    end
+    return b.buffName or "", b.timeStarted or 0, b.timeEnding or 0, b.buffSlot or 0, b.stackCount or 0,
+        b.iconFilename or "", b.deprecatedBuffType or "", b.effectType or 0, b.abilityType or 0,
+        b.statusEffectType or 0, b.abilityId or 0, b.canClickOff == true, b.castByPlayer == true
 end
 
 GetUnitDisplayName = function(tag)
@@ -372,6 +395,49 @@ end
 GetUnitReaction = function(tag)
     if tag == "reticleover" then return mockState.reticleReaction end
     return UNIT_REACTION_HOSTILE
+end
+
+GetUnitCaption = function(tag)
+    if tag == "reticleover" then return mockState.reticleCaption or "" end
+    return ""
+end
+
+IsUnitInvulnerableGuard = function(tag)
+    if tag == "reticleover" then return mockState.reticleIsInvulnerableGuard == true end
+    return false
+end
+
+IsUnitJusticeGuard = function(tag)
+    if tag == "reticleover" then return mockState.reticleIsJusticeGuard == true end
+    return false
+end
+
+IsUnitLivestock = function(tag)
+    if tag == "reticleover" then return mockState.reticleIsLivestock == true end
+    return false
+end
+
+GetAbilityIcon = function(abilityId)
+    if type(mockState.abilityIcons) == "table" and mockState.abilityIcons[abilityId] then
+        return mockState.abilityIcons[abilityId]
+    end
+    return ""
+end
+
+GetCurrentSynergyInfo = function()
+    local syn = mockState.currentSynergy
+    if type(syn) == "table" and syn.hasSynergy == true then
+        return true, syn.name or "", syn.icon or "", syn.prompt or "", syn.priority or 0
+    end
+    return false, "", "", "", 0
+end
+
+GetSynergyInfoAtIndex = function(index)
+    local syn = (index == 1) and mockState.currentSynergy or nil
+    if type(syn) == "table" and syn.hasSynergy == true then
+        return syn.name or "", syn.icon or "", syn.prompt or "", syn.priority or 0, syn.abilityId or 0, syn.canBeUsed ~= false
+    end
+    return "", "", "", 0, 0, false
 end
 
 IsUnitGrouped = function(unitTag)

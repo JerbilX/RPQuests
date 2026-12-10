@@ -21,7 +21,7 @@ fi
 
 RANGE="${ORIG_SHA}..${HEAD_SHA}"
 
-# Version bumps (./scripts/bump-version.sh --dev) run on feat/fix PR branches
+# Version bumps (./scripts/bump-version.sh --only-if-packaged) run on feat/fix PR branches
 # before opening the PR; post-merge only rebuilds the package zip to keep dev
 # clean and synced with origin/dev.
 if ! ./scripts/bump-version.sh --has-package-changes "$RANGE"; then

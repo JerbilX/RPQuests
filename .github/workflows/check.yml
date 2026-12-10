@@ -10,10 +10,10 @@ on:
       - synchronize
       - reopened
       - edited
-  pull_request_review:
-    types:
-      - submitted
-      - dismissed
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -21,24 +21,38 @@ permissions:
 
 jobs:
   pr-policy:
-    if: >-
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'pull_request_review' &&
-       (github.event.pull_request.base.ref == 'dev' || github.event.pull_request.base.ref == 'main'))
     uses: JerbilX/Dotfiles-v3/.github/workflows/pr-policy.yml@dev
 
   check:
     needs: [pr-policy]
-    if: >-
-      always() &&
-      (github.event_name == 'pull_request' ||
-       (github.event_name == 'pull_request_review' &&
-        (github.event.pull_request.base.ref == 'dev' || github.event.pull_request.base.ref == 'main')))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.sha || '' }}
+          fetch-depth: 0
+      - name: Verify patch version bump on dev PRs
+        if: github.event.pull_request.base.ref == 'dev'
+        run: |
+          git fetch --no-tags origin dev
+          BASE_SHA="$(git merge-base origin/dev HEAD)"
+          if ! ./scripts/bump-version.sh --has-package-changes "${BASE_SHA}..HEAD"; then
+            echo "No packaged addon files changed since origin/dev; version bump not required."
+            exit 0
+          fi
+          BASE_VER="$(git show "${BASE_SHA}:RPQuest.txt" | awk -F': *' '/^## Version:/{print $2; exit}' | tr -d '\r')"
+          HEAD_VER="$(awk -F': *' '/^## Version:/{print $2; exit}' RPQuest.txt | tr -d '\r')"
+          if [[ ! "$HEAD_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Error: RPQuest.txt version '$HEAD_VER' must be X.Y.Z without prerelease suffix." >&2
+            exit 1
+          fi
+          IFS='.' read -r b_maj b_min b_pat <<< "${BASE_VER%%-*}"
+          IFS='.' read -r h_maj h_min h_pat <<< "$HEAD_VER"
+          if (( h_maj < b_maj )) || (( h_maj == b_maj && h_min < b_min )) || (( h_maj == b_maj && h_min == b_min && h_pat <= b_pat )); then
+            echo "Error: packaged addon files changed in ${BASE_SHA}..HEAD, but RPQuest.txt version ($HEAD_VER) did not bump above origin/dev ($BASE_VER)." >&2
+            echo "Run './scripts/bump-version.sh --only-if-packaged' before committing." >&2
+            exit 1
+          fi
+          echo "OK: RPQuest.txt version bumped from $BASE_VER to $HEAD_VER."
       - name: Install LuaJIT, Luacheck, and zip
         run: |
           sudo apt-get update
@@ -46,8 +60,3 @@ jobs:
           sudo luarocks install luacheck
       - name: Run repository checks
         run: ./scripts/check.sh
-      - name: Enforce PR policy gate
-        if: needs.pr-policy.result != 'success' && needs.pr-policy.result != 'skipped'
-        run: |
-          echo "PR policy check failed (result: ${{ needs.pr-policy.result }})." >&2
-          exit 1

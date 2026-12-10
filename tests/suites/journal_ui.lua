@@ -190,7 +190,7 @@ return function(T)
         AssertTrue(RPQuest.JournalTab.listScroll ~= nil, "listScroll ZO_ScrollContainer created")
         AssertEqual(RPQuest.JournalTab.listScroll._template, "ZO_ScrollContainer", "listScroll uses ZO_ScrollContainer")
         AssertEqual(RPQuest.JournalTab.listScroll:IsHidden(), false, "listScroll is visible after Refresh")
-        AssertEqual(#RPQuest.JournalTab.rowBindings, 18, "All 16 quests plus section headers are bound without 15-row cap")
+        AssertEqual(#RPQuest.JournalTab.rowBindings, 19, "All 16 quests plus section headers are bound without 15-row cap")
         local _, childHeight = RPQuest.JournalTab.listScrollChild:GetDimensions()
         AssertTrue(childHeight >= 16 * 30 + 30, "listScrollChild height expands to fit all rows")
     end)
@@ -841,14 +841,10 @@ return function(T)
 
         RPQuest.QuestRepository:RecordTargetEliminated("MainTarget")
         RPQuest.JournalTab:Refresh()
-        AssertEqual(RPQuest.JournalTab.btnComplete:IsHidden(), false, "btnComplete visible once mandatory target is done")
-
-        RPQuest.JournalTab:OnCompleteQuestClicked()
-        AssertEqual(imported.completed, true, "OnCompleteQuestClicked completes the quest")
-        AssertEqual(RPQuest.JournalTab.btnComplete:IsHidden(), true, "btnComplete hidden after quest is completed")
+        AssertEqual(imported.completed, true, "Quest auto-completes once mandatory target is done, ignoring optional target")
+        AssertEqual(RPQuest.JournalTab.btnComplete:IsHidden(), true, "btnComplete remains hidden for non-free-form quest")
 
         -- Master report shows optional target completion status
-        imported.completed = true
         local compCode = RPQuest.QuestRepository:ExportCompletionCode(imported.id)
         local okVal, valRes = RPQuest.QuestRepository:ValidateResultCode(prepared.id, compCode)
         AssertEqual(okVal, true, "Prepared quest validates completion code")
@@ -1000,8 +996,8 @@ return function(T)
 
         -- Check dynamic Y-anchor of Sent header shifts smoothly during animation
         local _, _, _, _, _, sentYMid = secSent.headerBtn:GetAnchor(1)
-        -- missions header (30) + missions children (15) + preparing header (30) + preparing children (23) = 98
-        AssertEqual(sentYMid, 98, "Sent header Y-anchor tracks animated heights of sections above")
+        -- showcase header (30) + missions header (30) + missions children (15) + preparing header (30) + preparing children (23) = 128
+        AssertEqual(sentYMid, 128, "Sent header Y-anchor tracks animated heights of sections above")
 
         -- Finish animations
         secMissions.timeline:StepTo(0)
@@ -1126,7 +1122,7 @@ return function(T)
             completionMessage = "¡Prueba completada con éxito!",
             senderDisplayName = "@AuthorGM",
             discoveries = {
-                { zoneId = 41, worldX = 1500, worldZ = 2500, radius = 1500, message = "Pista descubierta", discovered = false },
+                { zoneId = 41, worldX = 1500, worldZ = 2500, radius = 1500, message = "Pista descubierta", required = true, discovered = false },
             },
             dialogues = {
                 { npcName = "Informante", zoneId = 41, clue = "Pregunta por el campamento", response = "Están al norte." },
@@ -1737,16 +1733,36 @@ return function(T)
         tab:OpenCreateEditor()
 
         local lastW = tab.lblLastNpc:GetWidth()
-        local selW = tab.lblSelectedNpc:GetWidth()
         AssertTrue(lastW >= 500 and lastW <= 510, "lblLastNpc has full available width")
-        AssertTrue(selW >= 500 and selW <= 510, "lblSelectedNpc has full available width")
 
-        local _, _, _, _, _, lastY = tab.lblLastNpc:GetAnchor(1)
-        local _, _, _, _, _, selY = tab.lblSelectedNpc:GetAnchor(1)
-        AssertTrue(selY >= lastY + 22, "lblSelectedNpc is placed on a separate row below lblLastNpc")
+        AssertEqual(tab.btnDlgPrev, nil, "Legacy btnDlgPrev removed")
+        AssertEqual(tab.btnDlgNext, nil, "Legacy btnDlgNext removed")
+        AssertEqual(tab.lblDlgIndex, nil, "Legacy lblDlgIndex removed")
+        AssertEqual(tab.btnDlgRemove, nil, "Legacy btnDlgRemove removed")
+        AssertEqual(tab.lblSelectedNpc, nil, "Legacy lblSelectedNpc removed")
+        AssertEqual(tab.lblCapturedDialogues, nil, "Legacy lblCapturedDialogues removed")
+
+        AssertEqual(tab.btnAddLastNpc:GetWidth(), 115, "btnAddLastNpc is compact 115px button")
+        AssertTrue(tab.dialogueDropdown:GetWidth() >= 315, "dialogueDropdown is ~320px wide")
+        AssertEqual(tab.btnRemoveDialogue:GetWidth(), 28, "btnRemoveDialogue is 28x28 icon")
+        AssertEqual(tab.btnClearDialogues:GetWidth(), 28, "btnClearDialogues is 28x28 icon")
+
+        local dlgRow = {
+            tab.btnAddLastNpc,
+            tab.dialogueDropdown,
+            tab.btnRemoveDialogue,
+            tab.btnClearDialogues,
+        }
+        local dlgPrevRight = -1
+        for i, ctrl in ipairs(dlgRow) do
+            local _, _, _, _, x = ctrl:GetAnchor(1)
+            AssertTrue(x >= dlgPrevRight + 1, "Dialogue row control " .. i .. " does not overlap previous")
+            dlgPrevRight = x + ctrl:GetWidth()
+        end
+        AssertTrue(dlgPrevRight <= 510, "Dialogue row fits within 510px container")
 
         local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
-        AssertTrue(dialogueSec ~= nil and dialogueSec.bodyHeight >= 264, "dialogue section bodyHeight accommodates separate NPC rows")
+        AssertTrue(dialogueSec ~= nil and dialogueSec.bodyHeight >= 264, "dialogue section bodyHeight accommodates dialogue controls")
 
         AssertEqual(tab.stealthDropdown:GetWidth(), 510, "stealthDropdown widened to 510px")
         AssertEqual(tab.mapMarkerSearchRow:GetWidth(), 495, "mapMarkerSearchRow has 495px width")
@@ -2918,6 +2934,7 @@ return function(T)
         AssertEqual(tab.detailCompletionText:IsHidden(), false, "Completion text visible on completed local test quest")
 
         -- 7. Empty detail pane hides completion section
+        RPQuest.QuestRepository:Initialize({ nextId = 1, quests = {} })
         RPQuest.QuestRepository:SetActiveQuest(nil)
         tab.selectedQuestId = nil
         tab:Refresh()
@@ -3000,8 +3017,8 @@ return function(T)
         AssertEqual(tab.chkDialogueRequired:IsEnabled(), true, "chkDialogueRequired enabled when dialogue selected")
         ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
         AssertEqual(draft.dialogues[1].required, true, "chkDialogueRequired sets dialogue[1].required=true")
-        AssertTrue(tab.lblSelectedNpc:GetText():find("[Req]", 1, true) ~= nil, "lblSelectedNpc shows [Req] for required dialogue")
-        AssertTrue(tab.lblCapturedDialogues:GetText():find("NPC Alpha [Req]", 1, true) ~= nil, "lblCapturedDialogues shows [Req] tag")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("NPC Alpha", 1, true) ~= nil, "dialogueComboBox shows NPC Alpha")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("[Req]", 1, true) ~= nil, "dialogueComboBox shows [Req] for required dialogue")
 
         -- Save draft and reopen in editor to verify persistence
         local saved = repo:SaveDraft("Seq & Req Quest", "Test persistence")
@@ -3040,29 +3057,29 @@ return function(T)
         AssertEqual(text1:find("NPC Dialogues", 1, true), nil, "Detail pane still hides X / Y dialogue progress counter")
         AssertEqual(text1:find("Secret Witness", 1, true), nil, "Spoken NPC is not duplicated in detailObjText")
         AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Spoken dialogues header visible after 1 dialogue executed")
-        AssertTrue(tab.detailDialoguesHeader:GetText():find("SPOKEN DIALOGUES (1)", 1, true) ~= nil, "Header shows spoken count without total")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED", 1, true) ~= nil, "Header shows INFORMATION GATHERED without counter")
+        AssertEqual(tab.detailDialoguesHeader:GetText():find("(", 1, true), nil, "Header does not include count parentheses")
         AssertEqual(tab.detailDialoguesHeader:GetText():find("/ 2", 1, true), nil, "Header does not reveal total dialogue count")
-        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Spoken dialogues section collapsed by default")
+        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Information Gathered section expanded by default")
 
-        -- Expand collapsible section
+        -- Collapse collapsible section
         local onClicked = tab.detailDialoguesHeader:GetHandler("OnClicked")
-        AssertTrue(type(onClicked) == "function", "Spoken dialogues header has OnClicked handler")
-        onClicked()
-        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Spoken dialogues body visible when expanded")
+        AssertTrue(type(onClicked) == "function", "Information Gathered header has OnClicked handler")
         local spokenBody1 = tab.detailDialoguesText:GetText()
         AssertTrue(spokenBody1:find("Secret Witness", 1, true) ~= nil, "Expanded section shows executed NPC name")
         AssertTrue(spokenBody1:find("Secret reply", 1, true) ~= nil, "Expanded section shows executed NPC response")
         AssertEqual(spokenBody1:find("Hidden Courier", 1, true), nil, "Unexecuted NPC #2 remains hidden")
         AssertEqual(spokenBody1:find("Another reply", 1, true), nil, "Unexecuted NPC #2 response remains hidden")
 
-        -- Collapse again
+        -- Collapse on click
         onClicked()
-        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Spoken dialogues body collapses on second click")
+        AssertEqual(tab.detailDialoguesText:IsHidden(), true, "Information Gathered body collapses on first click")
 
         repo:MarkDialogueTriggered(rxDlg.id, 2)
         tab:Refresh()
-        AssertTrue(tab.detailDialoguesHeader:GetText():find("SPOKEN DIALOGUES (2)", 1, true) ~= nil, "Header updates spoken count to 2")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED", 1, true) ~= nil, "Header keeps INFORMATION GATHERED without counter")
         onClicked()
+        AssertEqual(tab.detailDialoguesText:IsHidden(), false, "Information Gathered body expands on second click")
         local spokenBody2 = tab.detailDialoguesText:GetText()
         AssertTrue(spokenBody2:find("Hidden Courier", 1, true) ~= nil, "Second executed NPC appears when expanded")
         AssertTrue(spokenBody2:find("Another reply", 1, true) ~= nil, "Second executed NPC response appears when expanded")
@@ -3154,7 +3171,7 @@ return function(T)
         AssertEqual(ffRx.failed, false, "Pure free-form completion does not fail")
         AssertEqual(tab.btnComplete:IsHidden(), true, "btnComplete hidden after free-form quest completes")
 
-        -- 3. OnCompleteQuestClicked announces failure when required discovery is missed
+        -- 3. Non-free-form quest with required discovery hides btnComplete and auto-completes when mandatory + required objectives are met
         repo:ResetDraft()
         repo:SetDraftCapturedTarget({ targetName = "Guard", mapId = 1, zoneId = 381, mapName = "Auridon", targetX = 0.5, targetY = 0.5 })
         repo:SetDraftCapturedTarget({ targetName = "OptionalGuard", mapId = 1, zoneId = 381, mapName = "Auridon", targetX = 0.5, targetY = 0.5 })
@@ -3166,20 +3183,15 @@ return function(T)
         repo:RecordTargetEliminated("Guard")
         tab:SelectQuest(reqRx.id)
         tab:Refresh()
-        AssertEqual(tab.btnComplete:IsHidden(), false, "btnComplete visible once mandatory target is done")
+        AssertEqual(reqRx.completed, false, "Quest waits for required discovery after mandatory target")
+        AssertEqual(reqRx.failed, false, "Quest does not fail while required discovery is pending")
+        AssertEqual(tab.btnComplete:IsHidden(), true, "btnComplete hidden for non-free-form quest")
 
-        local origAnnounceFail = RPQuest.Announcements.AnnounceQuestFailed
-        local uiFailReason = nil
-        RPQuest.Announcements.AnnounceQuestFailed = function(_, _, _, reasonText)
-            uiFailReason = reasonText
-        end
-        tab:OnCompleteQuestClicked()
-        AssertEqual(reqRx.failed, true, "OnCompleteQuestClicked fails quest when required discovery is missed")
-        AssertEqual(reqRx.completed, false, "Quest not marked completed on missed required discovery")
-        AssertEqual(uiFailReason, RPQuest.Locale:Get("ALERT_QUEST_FAILED_REQUIRED_DISCOVERY"), "AnnounceQuestFailed invoked with required discovery reason")
-        AssertEqual(tab.btnComplete:IsHidden(), true, "btnComplete hidden after quest fails")
-        AssertEqual(tab.btnReset:IsHidden(), false, "btnReset shown after quest fails")
-        RPQuest.Announcements.AnnounceQuestFailed = origAnnounceFail
+        repo:MarkDiscoveryTriggered(reqRx.id, 1)
+        tab:Refresh()
+        AssertEqual(reqRx.completed, true, "Quest auto-completes once required discovery is triggered, ignoring optional target")
+        AssertEqual(reqRx.failed, false, "Quest completes without failure")
+        AssertEqual(tab.btnComplete:IsHidden(), true, "btnComplete remains hidden after auto-completion")
     end)
 
     RunTest("Issue #366: JournalTab facade parity, submodule delegation, and receiver semantics", function()
@@ -3313,37 +3325,38 @@ return function(T)
         tab.RefreshEditorPane = origRefreshEditor
     end)
 
-    RunTest("Issue #378: Journal accordion order (missions -> pending -> preparing -> sent -> completed) and always-visible Quests empty state", function()
+    RunTest("Issue #378: Journal accordion order (showcase -> missions -> pending -> preparing -> sent -> completed) and always-visible Quests empty state", function()
         local roles = RPQuest.Constants.QUEST_ROLE
         local repo = RPQuest.QuestRepository
-        local expectedOrder = { "missions", "pending", "preparing", "sent", "completed" }
+        local expectedOrder = { "showcase", "missions", "pending", "preparing", "sent", "completed" }
 
         -- 1. Canonical section order in JournalAccordion
-        AssertEqual(#RPQuest.JournalAccordion.QUEST_SECTIONS, 5, "Five canonical accordion sections")
+        AssertEqual(#RPQuest.JournalAccordion.QUEST_SECTIONS, 6, "Six canonical accordion sections")
         for i, key in ipairs(expectedOrder) do
             AssertEqual(RPQuest.JournalAccordion.QUEST_SECTIONS[i], key, "QUEST_SECTIONS[" .. i .. "] == " .. key)
             AssertEqual(RPQuest.JournalAccordion.SECTION_DEFINITIONS[i].key, key, "SECTION_DEFINITIONS[" .. i .. "] == " .. key)
         end
 
-        -- 2. Empty quest list (#allQuests == 0): Quests (0) header and empty-state message remain visible
+        -- 2. Empty quest list (#allQuests == 0): Showcase (0) and Quests (0) headers remain visible; Showcase expands
         repo:Initialize({ quests = {} })
         local tab = RPQuest.JournalTab
         tab:Initialize()
-        tab.collapsedSections = { missions = false, pending = true, preparing = true, sent = true, completed = true }
+        tab.collapsedSections = { showcase = true, missions = false, pending = true, preparing = true, sent = true, completed = true }
         tab.panel:SetHidden(false)
         tab:Refresh()
 
+        local secShowcase = tab.accordionSections.showcase
         local secMissions = tab.accordionSections.missions
         AssertEqual(tab.listScroll:IsHidden(), false, "listScroll stays visible when #allQuests == 0")
+        AssertEqual(secShowcase.isVisible, true, "Showcase section is always visible when #allQuests == 0")
         AssertEqual(secMissions.isVisible, true, "Quests section is always visible when #allQuests == 0")
         AssertEqual(secMissions.headerBtn:IsHidden(), false, "QUESTS (0) header is visible when #allQuests == 0")
         AssertTrue(secMissions.headerBtn:GetText():find("QUESTS %(0%)", 1, false) ~= nil, "Header displays QUESTS (0)")
-        AssertEqual(tab.collapsedSections.missions, false, "Quests section stays expanded when #allQuests == 0")
-        AssertEqual(secMissions.emptyLabel ~= nil and secMissions.emptyLabel:IsHidden(), false, "Quests emptyLabel is visible when expanded with 0 quests")
-        AssertEqual(secMissions.emptyLabel:GetText(), RPQuest.Locale:Get("EMPTY_ACTIVE_QUESTS"), "Quests emptyLabel shows localized empty-state message")
-        AssertEqual(tab.rowBindings[1].sectionKey, "missions", "First rowBinding is Quests header")
-        AssertEqual(tab.rowBindings[2].isEmptyMessage, true, "Second rowBinding is Quests empty-state message")
-        AssertEqual(tab.rowBindings[2].text, RPQuest.Locale:Get("EMPTY_ACTIVE_QUESTS"), "Second rowBinding text matches localized message")
+        AssertEqual(tab.collapsedSections.showcase, false, "Showcase section expands when #allQuests == 0")
+        AssertEqual(secShowcase.emptyLabel ~= nil and secShowcase.emptyLabel:IsHidden(), false, "Showcase emptyLabel is visible when expanded with 0 quests")
+        AssertEqual(tab.rowBindings[1].sectionKey, "showcase", "First rowBinding is Showcase header")
+        AssertEqual(tab.rowBindings[2].isEmptyMessage, true, "Second rowBinding is Showcase empty-state message")
+        AssertEqual(tab.rowBindings[3].sectionKey, "missions", "Third rowBinding is Quests header")
         for _, key in ipairs({ "pending", "preparing", "sent", "completed" }) do
             AssertEqual(tab.accordionSections[key].isVisible, false, key .. " section is hidden when empty")
             AssertEqual(tab.accordionSections[key].headerBtn:IsHidden(), true, key .. " headerBtn is hidden when empty")
@@ -3400,7 +3413,7 @@ return function(T)
         local roles = RPQuest.Constants.QUEST_ROLE
         local statuses = RPQuest.Constants.QUEST_STATUS
         repo:Initialize({
-            nextId = 3,
+            nextId = 4,
             quests = {
                 {
                     id = 1,
@@ -3424,6 +3437,17 @@ return function(T)
                     parchmentMedium = "scroll",
                     targets = { { name = "Guard", requiredCount = 1, currentCount = 0 } },
                 },
+                {
+                    id = 3,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Prepared Scroll",
+                    description = "Prepared parchment preview.",
+                    role = roles.PREPARED,
+                    status = statuses.ACTIVE,
+                    parchmentEnabled = true,
+                    parchmentMedium = "scroll",
+                    targets = { { name = "Scout", requiredCount = 1, currentCount = 0 } },
+                },
             },
         })
 
@@ -3443,12 +3467,21 @@ return function(T)
         tab:SelectQuest(2)
         AssertEqual(tab.btnReadParchment:IsHidden(), true, "btnReadParchment hidden when parchmentEnabled=false")
 
+        tab:SelectQuest(3)
+        AssertEqual(tab.btnReadParchment:IsHidden(), false, "btnReadParchment visible on PREPARING quest when parchmentEnabled=true")
+
         tab:SelectQuest(1)
-        AssertEqual(tab.btnReadParchment:IsHidden(), false, "btnReadParchment visible when parchmentEnabled=true")
+        AssertEqual(tab.btnReadParchment:IsHidden(), true, "btnReadParchment hidden on PENDING/OFFERED quest even when parchmentEnabled=true")
+
+        repo:AcceptOfferedQuest(1)
+        mockState.loreReaderCalls = {}
+        tab:SelectQuest(1)
+        AssertEqual(tab.btnReadParchment:IsHidden(), false, "btnReadParchment visible after accepting quest when parchmentEnabled=true")
         tab.btnReadParchment:GetHandler("OnClicked")()
         AssertEqual(#mockState.loreReaderCalls, 1, "Manual click opens LORE_READER")
         AssertEqual(mockState.loreReaderCalls[1].title, "Sealed Contract", "LORE_READER receives quest title")
-        AssertEqual(mockState.loreReaderCalls[1].body, "Eliminate the target silently.", "LORE_READER receives quest description")
+        AssertTrue(mockState.loreReaderCalls[1].body:find("Eliminate the target silently.", 1, true) ~= nil, "LORE_READER receives quest description")
+        AssertTrue(mockState.loreReaderCalls[1].body:find("0 / 1", 1, true) ~= nil, "LORE_READER receives target progress")
         AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_LETTER, "LORE_READER receives mapped BOOK_MEDIUM_LETTER")
         AssertEqual(mockState.loreReaderCalls[1].showTitle, true, "LORE_READER showTitle=true")
 
@@ -3480,6 +3513,191 @@ return function(T)
         mockState.playerInCombat = false
         mockState.isInteracting = false
         mockState.showingDialog = false
+    end)
+
+    RunTest("Issue #458: ShowQuestParchment appends objectives and progress on final page", function()
+        mockState.language = "en"
+        mockState.loreReaderCalls = {}
+        RPQuest.Locale:Initialize()
+
+        -- 1. Quest with description, targets (active, completed, optional duel), and discovered clue
+        local ok1 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Bounty Notice",
+            description = "Hunt the bandits in the canyon.",
+            parchmentEnabled = true,
+            parchmentMedium = "scroll",
+            targets = {
+                { name = "Bandit", currentCount = 2, requiredCount = 5 },
+                { name = "Captain", currentCount = 1, requiredCount = 1 },
+                { name = "Rival", currentCount = 0, requiredCount = 1, isPlayer = true, optional = true },
+            },
+            discoveries = {
+                { message = "Hidden cache near the bridge.", discovered = true },
+                { message = "Undiscovered clue.", discovered = false },
+            },
+        }, { autoOpen = false })
+        AssertEqual(ok1, true, "ShowQuestParchment returns true for enabled quest")
+        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER called once")
+        local body1 = mockState.loreReaderCalls[1].body
+        local expectedSep = string.format("|t400:4:%s|t", RPQuest.Constants.UI.DIVIDER_TEXTURE)
+        AssertTrue(body1:find("Hunt the bandits in the canyon.\n\n" .. expectedSep .. "\n\n[ ] Eliminate Bandit: 2 / 5", 1, true) == 1, "Appends separator and objectives without TASKS header after description")
+        AssertTrue(body1:find("TASKS", 1, true) == nil, "Omits TASKS header in parchment")
+        AssertTrue(body1:find("[X] Eliminate Captain: 1 / 1", 1, true) ~= nil, "Includes completed target with [X] checkbox without ESO color tags")
+        AssertTrue(body1:find("(Completed)", 1, true) == nil, "Omits OBJECTIVE_COMPLETED_SUFFIX on completed target")
+        AssertTrue(body1:find("[ ] Duel Rival: 0 / 1 (Optional)", 1, true) ~= nil, "Includes optional duel target with [ ] checkbox without ESO color tags")
+        AssertTrue(body1:find("[X] Clue: Hidden cache near the bridge.", 1, true) ~= nil, "Includes discovered clue with [X] checkbox")
+        AssertTrue(body1:find("Undiscovered clue.", 1, true) == nil, "Excludes undiscovered optional clue")
+
+        -- 2. Quest with no objectives keeps description clean without separator
+        mockState.loreReaderCalls = {}
+        local ok2 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Lore Letter",
+            description = "Meet me at dawn.",
+            parchmentEnabled = true,
+            targets = {},
+        }, { autoOpen = false })
+        AssertEqual(ok2, true, "ShowQuestParchment succeeds with no objectives")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Meet me at dawn.", "No separator appended when quest has no objectives")
+
+        -- 3. Quest with empty description and objectives omits leading separator
+        mockState.loreReaderCalls = {}
+        local ok3 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Direct Orders",
+            description = "",
+            parchmentEnabled = true,
+            targets = { { name = "Scout", currentCount = 0, requiredCount = 3 } },
+        }, { autoOpen = false })
+        AssertEqual(ok3, true, "ShowQuestParchment succeeds with empty description")
+        local body3 = mockState.loreReaderCalls[1].body
+        AssertTrue(body3:find("[ ] Eliminate Scout: 0 / 3", 1, true) == 1, "Starts directly with objective checkbox when description is empty")
+        AssertTrue(body3:find("---", 1, true) == nil, "No separator when description is empty")
+
+        -- 4. Dialogue-only quest with no spoken dialogues omits INFORMATION GATHERED header
+        mockState.loreReaderCalls = {}
+        local ok4 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Whispered Rumors",
+            description = "Ask around Daggerfall.",
+            parchmentEnabled = true,
+            dialogues = {
+                { npcName = "Rodolphe", response = "I saw them head north.", executed = false },
+            },
+        }, { autoOpen = false })
+        AssertEqual(ok4, true, "ShowQuestParchment succeeds with unexecuted dialogues")
+        AssertEqual(mockState.loreReaderCalls[1].body, "Ask around Daggerfall.", "No separator or empty INFORMATION GATHERED when no dialogues are spoken")
+
+        -- 5. Dialogue-only quest with spoken dialogues includes INFORMATION GATHERED section with blank line
+        mockState.loreReaderCalls = {}
+        local ok5 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Whispered Rumors",
+            description = "Ask around Daggerfall.",
+            parchmentEnabled = true,
+            dialogues = {
+                { npcName = "Rodolphe", response = "I saw them head north.", executed = true },
+                { npcName = "Fabio", response = "Check the docks.", executed = false },
+                { npcName = "Innkeeper", response = "They left at midnight.", spoken = true },
+            },
+        }, { autoOpen = false })
+        AssertEqual(ok5, true, "ShowQuestParchment succeeds with spoken dialogues")
+        local body5 = mockState.loreReaderCalls[1].body
+        local expectedSep5 = string.format("|t400:4:%s|t", RPQuest.Constants.UI.DIVIDER_TEXTURE)
+        AssertTrue(body5:find("Ask around Daggerfall.\n\n" .. expectedSep5 .. "\n\nINFORMATION GATHERED\n\n[Dialogue] Rodolphe: I saw them head north.\n\n[Dialogue] Innkeeper: They left at midnight.", 1, true) == 1, "Appends separator and INFORMATION GATHERED with blank line between entries and source tag")
+        AssertTrue(body5:find("Innkeeper: They left at midnight.", 1, true) ~= nil, "Includes spoken dialogue npcName and text")
+        AssertTrue(body5:find("Fabio", 1, true) == nil, "Excludes unspoken dialogue")
+
+        -- 6. Quest with both targets and spoken dialogues omits TASKS and includes INFORMATION GATHERED
+        mockState.loreReaderCalls = {}
+        local ok6 = RPQuest.Announcements:ShowQuestParchment({
+            title = "Mixed Quest",
+            description = "Investigate and clear the camp.",
+            parchmentEnabled = true,
+            targets = { { name = "Bandit", currentCount = 1, requiredCount = 2 } },
+            dialogues = { { npcName = "Scout", response = "Two bandits remain.", executed = true } },
+        }, { autoOpen = false })
+        AssertEqual(ok6, true, "ShowQuestParchment succeeds with targets and spoken dialogues")
+        local body6 = mockState.loreReaderCalls[1].body
+        AssertTrue(body6:find("TASKS", 1, true) == nil, "Omits TASKS header in mixed quest parchment")
+        AssertTrue(body6:find("[ ] Eliminate Bandit: 1 / 2", 1, true) ~= nil, "Includes target checkbox")
+        AssertTrue(body6:find("INFORMATION GATHERED\n\n[Dialogue] Scout: Two bandits remain.", 1, true) ~= nil, "Includes INFORMATION GATHERED section with blank line and source tag")
+    end)
+
+    RunTest("Issue #488: Parchment and JournalDetailPane show [ ]/[X] checkboxes for required objectives and completionMessage", function()
+        mockState.language = "en"
+        mockState.loreReaderCalls = {}
+        RPQuest.Locale:Initialize()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local lifecycles = RPQuest.Constants.QUEST_LIFECYCLE
+
+        local quest = {
+            id = 48801,
+            title = "Investigate the Ruins",
+            description = "Find the hidden trail.",
+            parchmentEnabled = true,
+            parchmentMedium = "scroll",
+            role = roles.RECEIVED,
+            lifecycle = lifecycles.RECEIVED,
+            resolution = "accepted",
+            completed = false,
+            senderCharacterName = "Lady Laurent",
+            mapName = "Glenumbra",
+            completionMessage = "  The ruins are safe once more.  ",
+            targets = {
+                { name = "Cultist", currentCount = 0, requiredCount = 2 },
+            },
+            discoveries = {
+                { message = "Bloodstains on the altar.", required = true, discovered = false },
+            },
+            dialogues = {
+                { npcName = "Captain Velez", response = "Proceed with caution.", required = true, executed = false },
+            },
+        }
+
+        -- 1. Pending required objectives in parchment (completionMessage hidden while incomplete)
+        RPQuest.Announcements:ShowQuestParchment(quest, { autoOpen = false })
+        local pendingBody = mockState.loreReaderCalls[1].body
+        local expectedSep = string.format("|t400:4:%s|t", RPQuest.Constants.UI.DIVIDER_TEXTURE)
+        AssertTrue(pendingBody:find("Find the hidden trail.\n\n" .. expectedSep .. "\n\nFrom: Lady Laurent\nLocation: Glenumbra", 1, true) == 1, "Parchment places From and Location first in the quest info block")
+        AssertTrue(pendingBody:find("[ ] Eliminate Cultist: 0 / 2", 1, true) ~= nil, "Parchment shows [ ] for pending target")
+        AssertTrue(pendingBody:find("From: Lady Laurent\nLocation: Glenumbra", 1, true) < pendingBody:find("[ ] Eliminate Cultist: 0 / 2", 1, true), "Sender and location appear before objectives")
+        AssertTrue(pendingBody:find("[ ] Discovery #1", 1, true) ~= nil, "Parchment shows [ ] for pending required discovery")
+        AssertTrue(pendingBody:find("[ ] Speak with Captain Velez", 1, true) ~= nil, "Parchment shows [ ] for pending required dialogue")
+        AssertTrue(pendingBody:find("The ruins are safe once more.", 1, true) == nil, "Parchment hides completionMessage while quest is incomplete")
+
+        -- 2. Pending required objectives in JournalDetailPane
+        repo:Initialize({ nextId = 48802, quests = { quest } })
+        RPQuest.JournalTab:Initialize()
+        local tab = RPQuest.JournalTab
+        tab.selectedQuestId = quest.id
+        tab:Refresh()
+        local pendingObjText = tab.detailObjText:GetText()
+        AssertTrue(pendingObjText:find("[ ] Eliminate Cultist: 0 / 2", 1, true) ~= nil, "JournalDetailPane shows [ ] for pending target")
+        AssertTrue(pendingObjText:find("[ ] Discovery #1", 1, true) ~= nil, "JournalDetailPane shows [ ] for pending required discovery")
+        AssertTrue(pendingObjText:find("[ ] Speak with Captain Velez", 1, true) ~= nil, "JournalDetailPane shows [ ] for pending required dialogue")
+        AssertTrue(pendingObjText:find("bullet.dds", 1, true) == nil, "JournalDetailPane replaces bullet icon with checkboxes")
+
+        -- 3. Complete all objectives + quest -> [X] checkboxes and completionMessage in parchment
+        local stored = repo:GetQuestById(quest.id)
+        stored.targets[1].currentCount = 2
+        stored.discoveries[1].discovered = true
+        stored.dialogues[1].executed = true
+        stored.completed = true
+        stored.resolution = "completed"
+
+        tab:Refresh()
+        local doneObjText = tab.detailObjText:GetText()
+        AssertTrue(doneObjText:find("[X] Eliminate Cultist: 2 / 2", 1, true) ~= nil, "JournalDetailPane updates target to [X]")
+        AssertTrue(doneObjText:find("(Completed)", 1, true) == nil, "JournalDetailPane omits (Completed) suffix")
+        AssertTrue(doneObjText:find("[X] Clue: Bloodstains on the altar.", 1, true) ~= nil, "JournalDetailPane updates discovery to [X] Clue")
+        AssertTrue(doneObjText:find("[X] Speak with Captain Velez", 1, true) ~= nil, "JournalDetailPane updates dialogue to [X]")
+
+        mockState.loreReaderCalls = {}
+        RPQuest.Announcements:ShowQuestParchment(stored, { autoOpen = false })
+        local doneBody = mockState.loreReaderCalls[1].body
+        AssertTrue(doneBody:find("[X] Eliminate Cultist: 2 / 2", 1, true) ~= nil, "Parchment updates target to [X]")
+        AssertTrue(doneBody:find("[X] Clue: Bloodstains on the altar.", 1, true) ~= nil, "Parchment updates discovery to [X] Clue")
+        AssertTrue(doneBody:find("[X] Speak with Captain Velez", 1, true) ~= nil, "Parchment updates dialogue to [X]")
+        AssertTrue(doneBody:find("MISSION COMPLETE\n\nThe ruins are safe once more.", 1, true) ~= nil, "Parchment shows completionMessage when quest is completed")
+        AssertTrue(doneBody:find("From: Lady Laurent\nLocation: Glenumbra", 1, true) < doneBody:find("MISSION COMPLETE\n\nThe ruins are safe once more.", 1, true), "Sender and location appear before completionMessage")
     end)
 
     RunTest("Issue #402: Editor dialogue parchment controls and JournalDetailPane unlocked parchment re-read buttons", function()
@@ -3630,6 +3848,121 @@ return function(T)
         ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
         AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), true, "dlgParchmentMediumComboBox re-enabled")
         AssertEqual(tab.dlgParchmentMediumComboBox:GetSelectedItemData().parchmentMedium, "stone_tablet", "Dialogue parchmentMedium preserved")
+    end)
+
+    RunTest("Issue #431: Dialogue dropdown syncs on add/remove/clear/required and collapses parchment fields", function()
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+
+        local dialogueSec = tab.editorSectionsByKey["dialogue"]
+        AssertEqual(tab.dialogueComboBox:IsEnabled(), false, "dialogueComboBox disabled when empty")
+        AssertEqual(tab.dialogueComboBox:GetSelectedItem(), RPQuest.Locale:Get("DIALOGUE_NOT_CAPTURED"), "dialogueComboBox shows empty placeholder")
+        AssertEqual(tab.btnRemoveDialogue:IsEnabled(), false, "btnRemoveDialogue disabled when empty")
+        AssertEqual(tab.btnClearDialogues:IsEnabled(), false, "btnClearDialogues disabled when empty")
+
+        -- Issue #481: Last NPC indicator sits above the + Last NPC row
+        local _, _, _, _, _, lastNpcY = tab.lblLastNpc:GetAnchor(1)
+        local _, _, _, _, _, addBtnY = tab.btnAddLastNpc:GetAnchor(1)
+        AssertTrue(lastNpcY < addBtnY, "Last NPC label placed above + Last NPC row")
+
+        -- Issue #481: Three independent accordions (Dialogue open, Vampire Feed & Deliver Parchment collapsed)
+        AssertTrue(tab.btnDlgMainAccordion ~= nil, "btnDlgMainAccordion exists")
+        AssertTrue(tab.btnDlgVampireAccordion ~= nil, "btnDlgVampireAccordion exists")
+        AssertTrue(tab.btnDlgParchmentAccordion ~= nil, "btnDlgParchmentAccordion exists")
+        AssertEqual(tab.dlgMainIsOpen, true, "Dialogue accordion open by default")
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), false, "Dialogue accordion container visible initially")
+        AssertTrue(tab.btnDlgMainAccordion:GetText():find("tree_open_up.dds", 1, true) ~= nil, "Dialogue header uses open arrow")
+        AssertEqual(tab.dlgVampireIsOpen, false, "Vampire Feed accordion collapsed by default")
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire Feed accordion container collapsed initially")
+        AssertTrue(tab.btnDlgVampireAccordion:GetText():find("tree_closed_up.dds", 1, true) ~= nil, "Vampire Feed header uses closed arrow")
+        AssertEqual(tab.dlgParchmentIsOpen, false, "Deliver Parchment accordion collapsed by default")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion container collapsed initially")
+        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("tree_closed_up.dds", 1, true) ~= nil, "Deliver Parchment header uses closed arrow")
+        local initialHeight = dialogueSec.bodyHeight
+
+        repo:SetLastInteractedNpc("Guard Lyra", 381)
+        tab.btnAddLastNpc:GetHandler("OnClicked")()
+        AssertEqual(tab.selectedDialogueIndex, 1, "Adding first NPC selects index 1")
+        AssertEqual(tab.dialogueComboBox:IsEnabled(), true, "dialogueComboBox enabled after add")
+        AssertEqual(tab.btnRemoveDialogue:IsEnabled(), true, "btnRemoveDialogue enabled after add")
+        AssertEqual(tab.btnClearDialogues:IsEnabled(), true, "btnClearDialogues enabled after add")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("Guard Lyra", 1, true) ~= nil, "Dropdown shows Guard Lyra")
+
+        repo:SetLastInteractedNpc("Scholar Vane", 381)
+        tab.btnAddLastNpc:GetHandler("OnClicked")()
+        AssertEqual(tab.selectedDialogueIndex, 2, "Adding second NPC selects latest index 2")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("Scholar Vane", 1, true) ~= nil, "Dropdown shows Scholar Vane")
+
+        -- Verify Parchment accordion header and field order (Style -> Title -> Text)
+        AssertTrue(tab.dlgParchmentHeaderBg ~= nil, "dlgParchmentHeaderBg created")
+        local _, _, _, _, _, medY = tab.lblDlgParchmentMedium:GetAnchor(1)
+        local _, _, _, _, _, titleY = tab.lblDlgParchmentTitle:GetAnchor(1)
+        local _, _, _, _, _, bodyY = tab.lblDlgParchmentBody:GetAnchor(1)
+        AssertTrue(medY < titleY and titleY < bodyY, "Parchment order is Style -> Title -> Text")
+
+        -- Issue #481: Clicking Parchment header expands/collapses accordion independently of checkbox
+        tab.btnDlgParchmentAccordion:GetHandler("OnClicked")()
+        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Clicking Parchment header starts open animation")
+        tab.dlgParchmentTimeline:StepTo(1)
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Parchment accordion container visible when expanded via header")
+        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("tree_open_up.dds", 1, true) ~= nil, "Parchment header switches to open arrow")
+        AssertTrue(dialogueSec.bodyHeight > initialHeight, "dialogueSec.bodyHeight expands when Parchment accordion opened")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.chkDlgParchmentEnabled), false, "Opening Parchment accordion does not auto-check checkbox")
+
+        -- Toggling checkbox enables/disables internal inputs without collapsing accordion
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Checking Parchment checkbox keeps accordion open")
+        AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), true, "Parchment medium enabled when checkbox checked")
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Unchecking Parchment checkbox does not collapse accordion")
+        AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), false, "Parchment medium disabled when checkbox unchecked")
+
+        -- Clicking Parchment header again collapses accordion
+        tab.btnDlgParchmentAccordion:GetHandler("OnClicked")()
+        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Clicking Parchment header again starts close animation")
+        tab.dlgParchmentTimeline:StepTo(0)
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion container hidden when collapsed via header")
+        AssertEqual(dialogueSec.bodyHeight, initialHeight, "dialogueSec.bodyHeight returns to initial height")
+
+        -- Clicking Dialogue header collapses and re-expands main Dialogue accordion
+        tab.btnDlgMainAccordion:GetHandler("OnClicked")()
+        tab.dlgMainTimeline:StepTo(0)
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), true, "Dialogue accordion collapses via header")
+        AssertTrue(dialogueSec.bodyHeight < initialHeight, "dialogueSec.bodyHeight shrinks when Dialogue accordion collapsed")
+        tab.btnDlgMainAccordion:GetHandler("OnClicked")()
+        tab.dlgMainTimeline:StepTo(1)
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), false, "Dialogue accordion expands via header")
+        AssertEqual(dialogueSec.bodyHeight, initialHeight, "dialogueSec.bodyHeight restored when Dialogue accordion re-expanded")
+
+        -- Switching between NPCs preserves accordion open/collapsed state
+        tab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 1 end)
+        AssertEqual(tab.selectedDialogueIndex, 1, "Dropdown switches selection to NPC 1")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion stays collapsed when switching NPCs")
+
+        -- Toggle Required updates dropdown entry suffix
+        ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("[Req]", 1, true) ~= nil, "Dropdown adds [Req] when required toggled on")
+        ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("[Req]", 1, true) == nil, "Dropdown removes [Req] when required toggled off")
+
+        -- Remove selected NPC 1 -> selects valid remaining index 1 (Scholar Vane)
+        tab.btnRemoveDialogue:GetHandler("OnClicked")()
+        AssertEqual(#repo:GetDraft().dialogues, 1, "btnRemoveDialogue removes selected dialogue")
+        AssertEqual(tab.selectedDialogueIndex, 1, "Valid index selected after remove")
+        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("Scholar Vane", 1, true) ~= nil, "Remaining NPC Scholar Vane selected")
+
+        -- Clear all -> resets dropdown and buttons
+        tab.btnClearDialogues:GetHandler("OnClicked")()
+        AssertEqual(#repo:GetDraft().dialogues, 0, "btnClearDialogues clears all dialogues")
+        AssertEqual(tab.selectedDialogueIndex, nil, "selectedDialogueIndex reset to nil")
+        AssertEqual(tab.dialogueComboBox:IsEnabled(), false, "dialogueComboBox disabled after clear")
+        AssertEqual(tab.btnRemoveDialogue:IsEnabled(), false, "btnRemoveDialogue disabled after clear")
+        AssertEqual(tab.btnClearDialogues:IsEnabled(), false, "btnClearDialogues disabled after clear")
     end)
 
     RunTest("Issue #407: RPQuest:OnCycleParchmentsKeybind cycles quest and unlocked dialogue parchments and resets cleanly", function()
@@ -3793,6 +4126,630 @@ return function(T)
         SCENE_MANAGER:Hide("loreReaderCustomKeyboard")
         SCENE_MANAGER:Hide("questJournal")
         tab.selectedQuestId = nil
+    end)
+
+    RunTest("Issue #418: Editor Vampire Feed controls, Information Gathered journal section, and 7-locale coverage", function()
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        local requiredKeys = {
+            "CSA_VAMPIRE_REFUSAL_MESMERIZE",
+            "CSA_VAMPIRE_REFUSAL_FEED",
+            "OPT_DIALOGUE_VAMPIRE_ALT_ENABLED",
+            "LABEL_DIALOGUE_VAMPIRE_ALT_TEXT",
+            "LABEL_SPOKEN_DIALOGUES_HEADER",
+        }
+        for _, lang in ipairs(allLangs) do
+            local tbl = RPQuest.Locales[lang]
+            AssertTrue(type(tbl) == "table", "Locale table exists for " .. lang)
+            for _, key in ipairs(requiredKeys) do
+                AssertTrue(type(tbl[key]) == "string" and tbl[key] ~= "", "Missing locale key " .. key .. " in " .. lang)
+            end
+        end
+
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        mockState.loreReaderCalls = {}
+        mockState.alerts = {}
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+        repo:SetLastInteractedNpc("Merchant Valen", 381)
+        tab.btnAddLastNpc:GetHandler("OnClicked")(tab.btnAddLastNpc)
+
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire body container hidden initially")
+        AssertEqual(tab.dlgVampireAltTextBg:GetAlpha() < 1, true, "Vampire alt text disabled initially")
+        ZO_CheckButton_SetCheckState(tab.chkDlgVampireAltEnabled, true)
+        tab.chkDlgVampireAltEnabled.toggleFunction(tab.chkDlgVampireAltEnabled, true)
+        tab:RefreshEditorPane()
+
+        local draft = repo:GetDraft()
+        AssertEqual(draft.dialogues[1].vampireAltEnabled, true, "Checkbox enables vampireAltEnabled on dialogue")
+        AssertEqual(tab.dlgVampireIsOpen, false, "Vampire accordion remains collapsed when checkbox toggled")
+        AssertEqual(tab.dlgVampireAltTextBg:GetAlpha(), 1, "Vampire alt text enabled when checkbox checked")
+
+        tab.btnDlgVampireAccordion:GetHandler("OnClicked")()
+        AssertEqual(tab.dlgVampireIsOpen, true, "Vampire accordion opens when header clicked")
+        AssertEqual(tab.dlgVampireTimeline:IsPlaying(), true, "Vampire accordion animates open via timeline")
+        tab.dlgVampireTimeline:StepTo(1)
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), false, "Vampire body container visible after header click")
+
+        tab.dlgVampireAltTextEdit:SetText("Hidden note behind the counter.")
+        tab.dlgVampireAltTextEdit:GetHandler("OnTextChanged")(tab.dlgVampireAltTextEdit)
+        AssertEqual(draft.dialogues[1].vampireAltText, "Hidden note behind the counter.", "EditBox updates vampireAltText")
+
+        local saved = repo:SaveDraft("Vampire UI Test", "Verify detail Information Gathered.")
+        local received = repo:ImportQuestFromCode(RPQuest.ShareCodec:EncodeQuest(saved), "@Master")
+        repo:SetActiveQuest(received.id)
+        repo:MarkDialogueTriggered(received.id, 1, { viaVampireAlt = true })
+
+        tab:SelectQuest(received.id)
+        AssertEqual(tab.detailDlgParchmentsHeader:IsHidden(), true, "Unlocked parchments header stays hidden for Feed clues")
+        AssertEqual(tab.detailDialoguesHeader:IsHidden(), false, "Information Gathered header visible after Feed resolution")
+        AssertTrue(string.find(tab.detailDialoguesHeader:GetText(), "INFORMATION GATHERED", 1, true) ~= nil, "Header uses Information GATHERED label without count")
+        AssertEqual(string.find(tab.detailDialoguesHeader:GetText(), "(1)", 1, true), nil, "Header omits count")
+        AssertTrue(string.find(tab.detailDialoguesText:GetText(), "Hidden note behind the counter.", 1, true) ~= nil, "Information Gathered displays Feed clue text")
+        AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER is not opened for Feed clues")
+    end)
+
+    RunTest("Editor General tab expands Description textarea to 6 lines without overlapping controls (Issue #441)", function()
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab:OpenCreateEditor()
+
+        local descH = tab.descBg:GetHeight()
+        AssertTrue(descH >= 144 and descH <= 152, "descBg height accommodates 6 visible lines")
+        AssertEqual(tab.descEdit:GetHeight(), descH - 8, "descEdit inner height matches backdrop padding")
+        AssertTrue(tab.descEdit._scrollbar ~= nil, "descEdit retains multiline scrollbar")
+
+        local _, _, _, _, _, descY = tab.descBg:GetAnchor(1)
+        local _, _, _, _, _, lblRecY = tab.lblInputRecipient:GetAnchor(1)
+        local _, _, _, _, _, recY = tab.recipientBg:GetAnchor(1)
+        local _, _, _, _, _, lblRecCharY = tab.lblInputRecipientChar:GetAnchor(1)
+        local _, _, _, _, _, recCharY = tab.recipientCharBg:GetAnchor(1)
+        local _, _, _, _, _, lblSenderY = tab.lblInputSenderChar:GetAnchor(1)
+        local _, _, _, _, _, senderY = tab.senderCharDropdown:GetAnchor(1)
+        local _, _, _, _, _, lblIconY = tab.lblQuestIcon:GetAnchor(1)
+        local _, _, _, _, _, iconY = tab.questIconDropdown:GetAnchor(1)
+
+        AssertTrue(lblRecY >= descY + descH, "lblInputRecipient sits below expanded descBg")
+        AssertEqual(lblRecCharY, lblRecY, "lblInputRecipientChar aligns with lblInputRecipient")
+        AssertTrue(recY > lblRecY, "recipientBg sits below lblInputRecipient")
+        AssertEqual(recCharY, recY, "recipientCharBg aligns with recipientBg")
+        AssertTrue(lblSenderY >= recY + tab.recipientBg:GetHeight(), "lblInputSenderChar sits below recipientBg")
+        AssertEqual(lblIconY, lblSenderY, "lblQuestIcon aligns with lblInputSenderChar")
+        AssertTrue(senderY > lblSenderY, "senderCharDropdown sits below lblInputSenderChar")
+        AssertEqual(iconY, senderY, "questIconDropdown aligns with senderCharDropdown")
+
+        local generalSec = tab.editorSectionsByKey.general
+        AssertTrue(generalSec.bodyHeight >= senderY + 28, "generalSec bodyHeight fits bottom dropdowns without clipping")
+    end)
+
+    RunTest("Issue #457: JournalDetailPane and LORE_READER display description line breaks and indentation", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        mockState.loreReaderCalls = {}
+        mockState.alerts = {}
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        local multiParaDesc = "    First paragraph.\n\n    Second paragraph.\n\n    Third paragraph.\n\n    Fourth paragraph."
+        local q = repo:SaveDraft("Formatted Journal Quest", multiParaDesc)
+        repo:LoadQuestIntoDraft(q.id)
+        repo:UpdateDraftFields({ parchmentEnabled = true, parchmentMedium = "scroll" })
+        RPQuest.QuestDraftStore:CommitDraftChanges(repo)
+
+        tab:SelectQuest(q.id)
+        tab:Refresh()
+
+        AssertEqual(tab.detailDescBody:GetText(), multiParaDesc, "JournalDetailPane displays exact line breaks and indentation")
+        AssertEqual(tab.detailDescBody:GetMaxLineCount(), nil, "JournalDetailPane description is not truncated at 5 lines")
+        AssertTrue(tab.detailDescBody:GetHeight() > 104, "JournalDetailPane description height expands for multi-paragraph text")
+
+        mockState.loreReaderCalls = {}
+        local shown = RPQuest.Announcements:ShowQuestParchment(repo:GetQuestById(q.id))
+        AssertEqual(shown, true, "ShowQuestParchment opens LORE_READER")
+        AssertTrue(mockState.loreReaderCalls[1].body:find(multiParaDesc, 1, true) ~= nil, "LORE_READER receives exact description line breaks and indentation")
+    end)
+
+    RunTest("Issue #469: JournalDetailPane wraps long titles and anchors detailStatus dynamically", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        AssertEqual(tab.detailTitle:GetMaxLineCount(), 2, "detailTitle allows 2 lines")
+
+        local prevGetTextHeight = tab.detailTitle.GetTextHeight
+        tab.detailTitle.GetTextHeight = function(self)
+            return (#(self:GetText() or "") > 35) and 62 or 30
+        end
+
+        local longTitle = "A Very Long Showcase Quest Title That Wraps Across Two Lines"
+        local qNoIcon = repo:BuildQuestRecord(910, longTitle, "Desc", {
+            { name = "Target", currentCount = 0, requiredCount = 1 },
+        }, { mapId = 1, zoneId = 2 }, RPQuest.Constants.QUEST_ROLE.PREPARED)
+        table.insert(repo.savedVars.quests, qNoIcon)
+        repo._questById[910] = qNoIcon
+        tab:SelectQuest(910)
+
+        AssertEqual(tab.detailTitle:GetWidth(), 500, "detailTitle uses 500px width without icon")
+        AssertEqual(tab.detailTitle:GetHeight(), 62, "detailTitle expands height for wrapped 2-line title")
+        local ok, pt, relTo, relPt, sx, sy = tab.detailStatus:GetAnchor(1)
+        AssertTrue(ok, "detailStatus has anchor")
+        AssertEqual(pt, TOPLEFT, "detailStatus anchored at TOPLEFT")
+        AssertEqual(relTo, tab.detailTitle, "detailStatus anchored to detailTitle")
+        AssertEqual(relPt, BOTTOMLEFT, "detailStatus anchored to detailTitle BOTTOMLEFT")
+        AssertEqual(sx, 0, "detailStatus X offset is 0 without icon")
+        AssertEqual(sy, 8, "detailStatus Y offset is 8 below detailTitle")
+
+        local qWithIcon = repo:BuildQuestRecord(911, longTitle, "Desc", {
+            { name = "Target", currentCount = 0, requiredCount = 1 },
+        }, { mapId = 1, zoneId = 2, icon = "search" }, RPQuest.Constants.QUEST_ROLE.PREPARED)
+        table.insert(repo.savedVars.quests, qWithIcon)
+        repo._questById[911] = qWithIcon
+        tab:SelectQuest(911)
+
+        AssertEqual(tab.detailTitle:GetWidth(), 464, "detailTitle uses 464px width with icon")
+        AssertEqual(tab.detailTitle:GetHeight(), 62, "detailTitle expands height for wrapped 2-line title with icon")
+        local _, _, iconRelTo, iconRelPt, iconSx, iconSy = tab.detailStatus:GetAnchor(1)
+        AssertEqual(iconRelTo, tab.detailTitle, "detailStatus stays anchored to detailTitle with icon")
+        AssertEqual(iconRelPt, BOTTOMLEFT, "detailStatus anchored to detailTitle BOTTOMLEFT with icon")
+        AssertEqual(iconSx, -36, "detailStatus compensates -36px X offset to stay aligned with detailIcon")
+        AssertEqual(iconSy, 8, "detailStatus Y offset is 8 below detailTitle with icon")
+
+        tab.detailTitle.GetTextHeight = prevGetTextHeight
+    end)
+
+    RunTest("Issue #475: Accordion section syncs with selected quest on SelectQuest and RestoreUiState while respecting manual ToggleSection", function()
+        local repo = RPQuest.QuestRepository
+        local tab = RPQuest.JournalTab
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local res = RPQuest.Constants.QUEST_RESOLUTION
+
+        local savedVars = repo:GetDefaults()
+        savedVars.quests = {
+            {
+                id = 920,
+                title = "Active Mission",
+                description = "M",
+                role = roles.RECEIVED,
+                resolution = res.ACCEPTED,
+                completed = false,
+                targets = { { type = "npc", name = "Wolf", requiredCount = 1, currentCount = 0 } },
+            },
+        }
+        savedVars.nextId = 921
+        mockState.skipTutorialSeed = false
+        repo:Initialize(savedVars)
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        local showcaseQuest = nil
+        for _, q in ipairs(repo:GetAllQuests()) do
+            if q.isTutorial == true then
+                showcaseQuest = q
+                break
+            end
+        end
+        AssertTrue(showcaseQuest ~= nil, "Showcase quest seeded")
+
+        -- 1. SelectQuest switches accordion from missions to showcase
+        tab:SelectQuest(920)
+        AssertEqual(tab.collapsedSections.missions, false, "Missions expanded when mission 920 selected")
+        AssertEqual(tab.collapsedSections.showcase, true, "Showcase collapsed when mission 920 selected")
+
+        tab:SelectQuest(showcaseQuest.id)
+        AssertEqual(tab.collapsedSections.showcase, false, "Showcase expands automatically on SelectQuest")
+        AssertEqual(tab.collapsedSections.missions, true, "Missions collapses automatically when selecting Showcase quest")
+        AssertEqual(repo:GetJournalUiState().lastSectionKey, "showcase", "lastSectionKey updated to showcase")
+
+        -- 2. Manual ToggleSection is respected without changing selectedQuestId
+        tab:ToggleSection("missions")
+        AssertEqual(tab.collapsedSections.missions, false, "Manual ToggleSection opens missions")
+        AssertEqual(tab.collapsedSections.showcase, true, "Manual ToggleSection collapses showcase")
+        AssertEqual(tab.selectedQuestId, showcaseQuest.id, "Manual ToggleSection keeps selectedQuestId unchanged")
+        tab:Refresh()
+        AssertEqual(tab.collapsedSections.missions, false, "Refresh preserves manual ToggleSection expansion")
+
+        -- 3. RestoreUiState syncs accordion to lastSelectedQuestId even if lastSectionKey is stale
+        savedVars.uiState.lastSelectedQuestId = showcaseQuest.id
+        savedVars.uiState.lastSectionKey = "missions"
+        tab:RestoreUiState()
+        tab:Refresh()
+        AssertEqual(tab.selectedQuestId, showcaseQuest.id, "RestoreUiState keeps Showcase quest selected")
+        AssertEqual(tab.collapsedSections.showcase, false, "RestoreUiState expands Showcase section for selected Showcase quest")
+        AssertEqual(tab.collapsedSections.missions, true, "RestoreUiState collapses stale missions section")
+        mockState.skipTutorialSeed = true
+    end)
+
+    RunTest("Issue #484: Editor discovery parchment controls, DetailPane re-read, and CycleQuestParchments", function()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        repo:Initialize({
+            nextId = 10,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Discovery Lore",
+                    description = "Main quest.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    parchmentEnabled = false,
+                    discoveries = {
+                        {
+                            zoneId = 381,
+                            worldX = 1000,
+                            worldY = 0,
+                            worldZ = 2000,
+                            mapId = 32,
+                            x = 0.5,
+                            y = 0.5,
+                            radius = 800,
+                            message = "Locked spot",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Locked Note",
+                            parchmentBody = "Hidden",
+                            parchmentMedium = "letter",
+                            parchmentUnlocked = false,
+                        },
+                        {
+                            zoneId = 381,
+                            worldX = 3000,
+                            worldY = 0,
+                            worldZ = 4000,
+                            mapId = 32,
+                            x = 0.6,
+                            y = 0.6,
+                            radius = 800,
+                            message = "Unlocked spot",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Scout Report",
+                            parchmentBody = "All clear.",
+                            parchmentMedium = "stone_tablet",
+                            parchmentUnlocked = true,
+                        },
+                    },
+                },
+            },
+        })
+
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        -- 1. Editor controls update selected discovery parchment fields
+        tab:OpenCreateEditor()
+        repo:AddDraftDiscoveryPoint({
+            zoneId = 381,
+            worldX = 5000,
+            worldY = 0,
+            worldZ = 6000,
+            mapId = 32,
+            x = 0.4,
+            y = 0.4,
+            radius = 800,
+            message = "Old shrine",
+        })
+        tab.selectedDiscoveryIndex = 1
+        tab:RefreshEditorPane()
+
+        AssertTrue(tab.chkDiscParchmentEnabled ~= nil, "chkDiscParchmentEnabled created")
+        AssertTrue(tab.discParchmentTitleEdit ~= nil, "discParchmentTitleEdit created")
+        AssertTrue(tab.discParchmentBodyEdit ~= nil, "discParchmentBodyEdit created")
+        AssertTrue(tab.discParchmentMediumComboBox ~= nil, "discParchmentMediumComboBox created")
+
+        ZO_CheckButton_SetCheckState(tab.chkDiscParchmentEnabled, true)
+        tab.chkDiscParchmentEnabled.toggleFunction(tab.chkDiscParchmentEnabled, true)
+        tab.discParchmentTitleEdit:SetText("Shrine Inscription")
+        tab.discParchmentTitleEdit:GetHandler("OnTextChanged")(tab.discParchmentTitleEdit)
+        tab.discParchmentBodyEdit:SetText("Carved in ancient stone.")
+        tab.discParchmentBodyEdit:GetHandler("OnTextChanged")(tab.discParchmentBodyEdit)
+
+        local disc = repo:GetDraft().discoveries[1]
+        AssertEqual(disc.parchmentEnabled, true, "Editor enables discovery parchment")
+        AssertEqual(disc.parchmentTitle, "Shrine Inscription", "Editor updates discovery parchmentTitle")
+        AssertEqual(disc.parchmentBody, "Carved in ancient stone.", "Editor updates discovery parchmentBody")
+
+        -- 2. JournalDetailPane shows unlocked discovery parchment and opens LORE_READER on click
+        mockState.loreReaderCalls = {}
+        tab:SelectQuest(1)
+        AssertEqual(tab.detailDlgParchmentsHeader:IsHidden(), false, "Unlocked parchments header visible")
+        AssertEqual(tab.detailDlgParchmentButtons[1]:IsHidden(), false, "Unlocked discovery parchment button visible")
+        AssertEqual(tab.detailDlgParchmentButtons[1]:GetText(), "Scout Report", "Unlocked discovery parchment title shown")
+        AssertEqual(tab.detailDlgParchmentButtons[2]:IsHidden(), true, "Locked discovery parchment hidden")
+
+        tab.detailDlgParchmentButtons[1]:GetHandler("OnClicked")()
+        AssertEqual(#mockState.loreReaderCalls, 1, "Clicking unlocked discovery parchment opens LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Scout Report", "DetailPane opens discovery parchment title")
+        AssertEqual(mockState.loreReaderCalls[1].body, "All clear.", "DetailPane opens discovery parchment body")
+        AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_STONE_TABLET, "DetailPane opens discovery parchment medium")
+
+        -- 3. Announcements:GetAvailableParchments & CycleQuestParchments include unlocked discovery parchment
+        local q1 = repo:GetQuestById(1)
+        local avail = RPQuest.Announcements:GetAvailableParchments(q1)
+        AssertEqual(#avail, 1, "GetAvailableParchments includes only unlocked discovery parchment")
+        AssertEqual(avail[1].kind, "discovery", "Available parchment kind is discovery")
+
+        repo:SetActiveQuest(1)
+        mockState.loreReaderCalls = {}
+        RPQuest.Announcements:ResetParchmentCycle()
+        local cycled = RPQuest:OnCycleParchmentsKeybind()
+        AssertEqual(cycled, true, "CycleQuestParchments opens unlocked discovery parchment")
+        AssertEqual(#mockState.loreReaderCalls, 1, "CycleQuestParchments calls LORE_READER")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Scout Report", "CycleQuestParchments shows discovery parchment")
+    end)
+
+    RunTest("Issue #492: Parchment blank-line spacing, dialogue source tags (dialogue/feed/mesmerize), and Mission Complete header", function()
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        local requiredKeys = {
+            "LABEL_COMPLETION_MESSAGE_HEADER",
+            "LABEL_SPOKEN_DIALOGUES_HEADER",
+            "LABEL_DIALOGUE_SOURCE_DIALOGUE",
+            "LABEL_DIALOGUE_SOURCE_FEED",
+            "LABEL_DIALOGUE_SOURCE_MESMERIZE",
+        }
+        for _, lang in ipairs(allLangs) do
+            local tbl = RPQuest.Locales[lang]
+            AssertTrue(type(tbl) == "table", "Locale table exists for " .. lang)
+            for _, key in ipairs(requiredKeys) do
+                AssertTrue(type(tbl[key]) == "string" and tbl[key] ~= "", "Missing locale key " .. key .. " in " .. lang)
+            end
+            AssertEqual(tbl.LABEL_SPOKEN_DIALOGUES_HEADER:find("%d", 1, true), nil, "No %d counter in LABEL_SPOKEN_DIALOGUES_HEADER for " .. lang)
+        end
+
+        mockState.language = "en"
+        mockState.loreReaderCalls = {}
+        mockState.unitBuffs = {}
+        RPQuest.Locale:Initialize("en")
+        AssertEqual(RPQuest.Locale:Get("LABEL_COMPLETION_MESSAGE_HEADER"), "MISSION COMPLETE", "English completion header is MISSION COMPLETE")
+
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local lifecycles = RPQuest.Constants.QUEST_LIFECYCLE
+        repo:Initialize({
+            nextId = 49202,
+            activeQuestId = 49201,
+            quests = {
+                {
+                    id = 49201,
+                    title = "Night Whispers",
+                    description = "Uncover the informants.",
+                    parchmentEnabled = true,
+                    parchmentMedium = "scroll",
+                    role = roles.RECEIVED,
+                    lifecycle = lifecycles.RECEIVED,
+                    resolution = "accepted",
+                    completed = true,
+                    completionMessage = "Case closed.",
+                    targets = {
+                        { name = "Bandit", currentCount = 1, requiredCount = 2 },
+                    },
+                    discoveries = {
+                        { message = "Torn ledger.", discovered = true },
+                    },
+                    dialogues = {
+                        { npcName = "Guard", clue = "Ask", response = "Check the tavern.", executed = true },
+                        { npcName = "Merchant", clue = "Ask", response = "I saw a shadow.", executed = true, executedMethod = "mesmerize" },
+                        { npcName = "Cultist", clue = "Ask", response = "Normal reply", vampireAltEnabled = true, vampireAltText = "Secret vault.", vampireAltUnlocked = true, executed = true, executedMethod = "feed" },
+                    },
+                },
+            },
+        })
+
+        local q = repo:GetQuestById(49201)
+        RPQuest.Announcements:ShowQuestParchment(q, { autoOpen = false })
+        local body = mockState.loreReaderCalls[1].body
+        AssertTrue(body:find("[ ] Eliminate Bandit: 1 / 2\n\n[X] Clue: Torn ledger.", 1, true) ~= nil, "Parchment separates tasks/clues with blank line")
+        AssertTrue(body:find("INFORMATION GATHERED\n\n[Dialogue] Guard: Check the tavern.\n\n[Mesmerize] Merchant: I saw a shadow.\n\n[Feed] Cultist: Secret vault.", 1, true) ~= nil, "Parchment shows source tags with Dialogue fallback and blank-line spacing")
+        AssertTrue(body:find("MISSION COMPLETE\n\nCase closed.", 1, true) ~= nil, "Parchment shows MISSION COMPLETE header")
+
+        RPQuest.JournalTab:Initialize()
+        local tab = RPQuest.JournalTab
+        tab:SelectQuest(49201)
+        AssertEqual(tab.detailCompletionHeader:GetText(), "MISSION COMPLETE", "DetailPane completion header is MISSION COMPLETE")
+        AssertTrue(tab.detailDialoguesHeader:GetText():find("INFORMATION GATHERED", 1, true) ~= nil, "DetailPane header shows INFORMATION GATHERED without count")
+        local detailBody = tab.detailDialoguesText:GetText()
+        AssertTrue(detailBody:find("[Dialogue]", 1, true) ~= nil, "DetailPane shows Dialogue tag fallback")
+        AssertTrue(detailBody:find("[Mesmerize]", 1, true) ~= nil, "DetailPane shows Mesmerize tag")
+        AssertTrue(detailBody:find("[Feed]", 1, true) ~= nil, "DetailPane shows Feed tag")
+        AssertTrue(detailBody:find("\n\n", 1, true) ~= nil, "DetailPane separates Information Gathered entries with blank line")
+
+        -- DialogueInjector records mesmerize when NPC has STATUS_EFFECT_TYPE_MESMERIZE buff
+        local savedNpcQuest = {
+            id = 49203,
+            title = "Mesmerize Test",
+            role = roles.RECEIVED,
+            lifecycle = lifecycles.RECEIVED,
+            resolution = "accepted",
+            dialogues = {
+                { npcName = "Suspicious Banker", clue = "Question", response = "The key is under the rug.", zoneId = 0 },
+            },
+        }
+        repo:Initialize({ nextId = 49204, activeQuestId = 49203, quests = { savedNpcQuest } })
+        local capturedCallback = nil
+        _G.ZO_Interaction = {
+            PopulateChatterOptions = function(selfObj)
+                selfObj:FinalizeChatterOptions(0)
+                return 0, nil
+            end,
+            PopulateChatterOption = function(_, _, cb) capturedCallback = cb end,
+            FinalizeChatterOptions = function(_, count) return count end,
+        }
+        RPQuest.DialogueInjector:InstallHooks()
+        mockState.interactName = "Suspicious Banker"
+        mockState.unitBuffs = {
+            interact = {
+                { statusEffectType = STATUS_EFFECT_TYPE_MESMERIZE, iconFilename = "/esoui/art/icons/ability_vampire_mesmerize.dds" },
+            },
+        }
+        _G.ZO_Interaction:PopulateChatterOptions(0, false)
+        AssertTrue(type(capturedCallback) == "function", "DialogueInjector injects option for mesmerized NPC")
+        capturedCallback()
+        local updated = repo:GetQuestById(49203)
+        AssertEqual(updated.dialogues[1].executedMethod, "mesmerize", "DialogueInjector records mesmerize method on mesmerized NPC")
+        mockState.interactName = nil
+        mockState.unitBuffs = {}
+        _G.ZO_Interaction = nil
+    end)
+
+    RunTest("Issue #493: Refresh syncs expanded section to selected showcase quest while missions has quests", function()
+        local repo = RPQuest.QuestRepository
+        local tab = RPQuest.JournalTab
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local res = RPQuest.Constants.QUEST_RESOLUTION
+
+        local savedVars = repo:GetDefaults()
+        savedVars.quests = {
+            {
+                id = 49301,
+                title = "Active Mission",
+                description = "M",
+                role = roles.RECEIVED,
+                resolution = res.ACCEPTED,
+                completed = false,
+                targets = { { type = "npc", name = "Wolf", requiredCount = 1, currentCount = 0 } },
+            },
+        }
+        savedVars.nextId = 49302
+        mockState.skipTutorialSeed = false
+        repo:Initialize(savedVars)
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        local showcaseQuest = nil
+        for _, q in ipairs(repo:GetAllQuests()) do
+            if q.isTutorial == true then
+                showcaseQuest = q
+                break
+            end
+        end
+        AssertTrue(showcaseQuest ~= nil, "Showcase quest seeded")
+        showcaseQuest.completed = true
+
+        -- Simulate stale open missions section while selectedQuestId is the completed showcase quest
+        tab._manualSectionKey = nil
+        tab.selectedQuestId = showcaseQuest.id
+        tab.collapsedSections = {
+            showcase = true,
+            missions = false,
+            pending = true,
+            preparing = true,
+            sent = true,
+            completed = true,
+        }
+        tab:Refresh()
+        AssertEqual(tab.collapsedSections.showcase, false, "Refresh expands showcase section for selected showcase quest")
+        AssertEqual(tab.collapsedSections.missions, true, "Refresh collapses stale missions section")
+
+        -- Manual ToggleSection overrides during the same interaction
+        tab:ToggleSection("missions")
+        AssertEqual(tab.collapsedSections.missions, false, "Manual ToggleSection opens missions")
+        tab:Refresh()
+        AssertEqual(tab.collapsedSections.missions, false, "Refresh preserves manual ToggleSection during interaction")
+
+        -- Closing panel resets manual override so next Refresh re-syncs to selectedQuestId
+        tab.panel:GetHandler("OnHide")()
+        tab.panel:SetHidden(false)
+        tab:Refresh()
+        AssertEqual(tab.collapsedSections.showcase, false, "Reopening journal re-syncs expanded section to selected showcase quest")
+        AssertEqual(tab.collapsedSections.missions, true, "Reopening journal collapses missions section")
+        mockState.skipTutorialSeed = true
+    end)
+
+    RunTest("Issue #496: Parchment renders full-width texture separators between all present groups and uppercase completion headers", function()
+        local uppercaseExpectations = {
+            en = "MISSION COMPLETE",
+            es = "MISIÓN COMPLETADA",
+            de = "MISSION ABGESCHLOSSEN",
+            fr = "MISSION TERMINÉE",
+            ru = "МИССИЯ ВЫПОЛНЕНА",
+        }
+        for lang, expected in pairs(uppercaseExpectations) do
+            AssertEqual(RPQuest.Locales[lang].LABEL_COMPLETION_MESSAGE_HEADER, expected, "Uppercase completion header for " .. lang)
+        end
+
+        mockState.language = "en"
+        mockState.loreReaderCalls = {}
+        RPQuest.Locale:Initialize("en")
+
+        local expectedSep = string.format("|t400:4:%s|t", RPQuest.Constants.UI.DIVIDER_TEXTURE)
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local lifecycles = RPQuest.Constants.QUEST_LIFECYCLE
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({
+            nextId = 49603,
+            activeQuestId = 49601,
+            quests = {
+                {
+                    id = 49601,
+                    title = "Full Parchment",
+                    description = "Investigate the ruins.",
+                    senderCharacterName = "Lady Laurent",
+                    mapName = "Glenumbra",
+                    parchmentEnabled = true,
+                    parchmentMedium = "scroll",
+                    role = roles.RECEIVED,
+                    lifecycle = lifecycles.RECEIVED,
+                    resolution = "completed",
+                    completed = true,
+                    completionMessage = "Ruins cleared.",
+                    discoveries = {
+                        { message = "Hidden altar.", discovered = true },
+                    },
+                    dialogues = {
+                        { npcName = "Scout", clue = "Ask", response = "Check the crypt.", executed = true },
+                    },
+                },
+                {
+                    id = 49602,
+                    title = "Sparse Parchment",
+                    description = "Brief order.",
+                    parchmentEnabled = true,
+                    parchmentMedium = "note",
+                    role = roles.RECEIVED,
+                    lifecycle = lifecycles.RECEIVED,
+                    resolution = "completed",
+                    completed = true,
+                    completionMessage = "Done.",
+                },
+            },
+        })
+
+        RPQuest.Announcements:ShowQuestParchment(repo:GetQuestById(49601), { autoOpen = false })
+        local fullBody = mockState.loreReaderCalls[1].body
+        AssertTrue(fullBody:find("---", 1, true) == nil, "Plain ASCII --- separator is replaced by full-width texture")
+        local expectedFull = "Investigate the ruins."
+            .. "\n\n" .. expectedSep .. "\n\n"
+            .. "From: Lady Laurent\nLocation: Glenumbra"
+            .. "\n\n" .. expectedSep .. "\n\n"
+            .. "[X] Clue: Hidden altar."
+            .. "\n\n" .. expectedSep .. "\n\n"
+            .. "INFORMATION GATHERED\n\n[Dialogue] Scout: Check the crypt."
+            .. "\n\n" .. expectedSep .. "\n\n"
+            .. "MISSION COMPLETE\n\nRuins cleared."
+        AssertEqual(fullBody, expectedFull, "Full-width separator appears between description and all 4 present groups")
+
+        mockState.loreReaderCalls = {}
+        RPQuest.Announcements:ShowQuestParchment(repo:GetQuestById(49602), { autoOpen = false })
+        local sparseBody = mockState.loreReaderCalls[1].body
+        local expectedSparse = "Brief order."
+            .. "\n\n" .. expectedSep .. "\n\n"
+            .. "MISSION COMPLETE\n\nDone."
+        AssertEqual(sparseBody, expectedSparse, "Sparse parchment omits missing groups without duplicate separators")
     end)
 
 end

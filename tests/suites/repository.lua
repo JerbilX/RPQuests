@@ -572,7 +572,7 @@ return function(T)
         AssertEqual(#found.deliveries, 1, "Delivery recorded on shared quest")
     end)
 
-    RunTest("Optional objectives: manual completion when mandatory satisfied, auto-complete when all satisfied", function()
+    RunTest("Optional objectives: auto-complete when mandatory satisfied, ignoring optional", function()
         RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
         RPQuest.QuestRepository:SetDraftCapturedTarget({ targetName = "Boss", mapId = 1, zoneId = 2, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
         RPQuest.QuestRepository:SetDraftCapturedTarget({ targetName = "BonusGuard", mapId = 1, zoneId = 2, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
@@ -585,35 +585,33 @@ return function(T)
         local imported = RPQuest.QuestRepository:ImportQuestFromCode(code, "@Master")
         RPQuest.QuestRepository:SetActiveQuest(imported.id)
 
-        AssertEqual(RPQuest.QuestRepository:CanManuallyCompleteQuest(imported), false, "Cannot manually complete before mandatory target")
+        AssertEqual(RPQuest.QuestRepository:CanManuallyCompleteQuest(imported), false, "Cannot manually complete non-free-form quest")
 
-        -- Eliminate mandatory target only
-        local ok, q1, justCompleted = RPQuest.QuestRepository:RecordTargetEliminated("Boss")
-        AssertEqual(ok, true, "Mandatory target recorded")
-        AssertEqual(justCompleted, false, "Quest does not auto-complete while optional target remains")
-        AssertEqual(q1.completed, false, "Quest still incomplete")
-        AssertEqual(RPQuest.QuestRepository:CanManuallyCompleteQuest(q1), true, "Can manually complete once mandatory target is done")
-
-        -- Complete manually
         local completedEventFired = false
         RPQuest.QuestRepository:RegisterListener(function(ev)
             if ev == "QUEST_COMPLETED" then
                 completedEventFired = true
             end
         end)
-        local compOk, compQ = RPQuest.QuestRepository:CompleteQuest(q1.id)
-        AssertEqual(compOk, true, "CompleteQuest succeeds")
-        AssertEqual(compQ.completed, true, "Quest marked completed")
-        AssertEqual(completedEventFired, true, "QUEST_COMPLETED event fired on manual completion")
-        AssertEqual(RPQuest.QuestRepository:GetActiveQuest(), nil, "Active quest cleared after manual completion")
 
-        -- Reset and complete both mandatory and optional -> auto-completes seamlessly
-        RPQuest.QuestRepository:ResetQuest(compQ.id)
-        RPQuest.QuestRepository:SetActiveQuest(compQ.id)
-        RPQuest.QuestRepository:RecordTargetEliminated("Boss")
-        local ok2, q2, justCompleted2 = RPQuest.QuestRepository:RecordTargetEliminated("BonusGuard")
-        AssertEqual(ok2, true, "Optional target recorded")
-        AssertEqual(justCompleted2, true, "Quest auto-completes when all targets including optional are done")
+        -- Eliminate mandatory target -> auto-completes immediately ignoring optional target
+        local ok, q1, justCompleted = RPQuest.QuestRepository:RecordTargetEliminated("Boss")
+        AssertEqual(ok, true, "Mandatory target recorded")
+        AssertEqual(justCompleted, true, "Quest auto-completes when mandatory target is satisfied, ignoring optional target")
+        AssertEqual(q1.completed, true, "Quest marked completed")
+        AssertEqual(completedEventFired, true, "QUEST_COMPLETED event fired on auto-completion")
+        AssertEqual(RPQuest.QuestRepository:GetActiveQuest(), nil, "Active quest cleared after auto-completion")
+        AssertEqual(RPQuest.QuestRepository:CanManuallyCompleteQuest(q1), false, "Cannot manually complete completed quest")
+
+        -- Reset and eliminate optional target first -> waits for mandatory, then auto-completes
+        RPQuest.QuestRepository:ResetQuest(q1.id)
+        RPQuest.QuestRepository:SetActiveQuest(q1.id)
+        local okOpt, qOpt, justCompOpt = RPQuest.QuestRepository:RecordTargetEliminated("BonusGuard")
+        AssertEqual(okOpt, true, "Optional target recorded")
+        AssertEqual(justCompOpt, false, "Quest does not complete on optional target alone")
+        local ok2, q2, justCompleted2 = RPQuest.QuestRepository:RecordTargetEliminated("Boss")
+        AssertEqual(ok2, true, "Mandatory target recorded after optional")
+        AssertEqual(justCompleted2, true, "Quest auto-completes once mandatory target is done")
         AssertEqual(q2.completed, true, "Quest completed")
     end)
 
@@ -995,8 +993,8 @@ return function(T)
         AssertEqual(sendOk, true, "SendQuestToRecipients accepts dialogue-only quest: " .. tostring(sendErr))
         RPQuest.MailTransport:Initialize()
 
-        -- 3. Adding a discovery point (still 0 NPC targets) enables test, export, send, and completion
-        repo:LoadQuestIntoDraft(saved.id)
+        -- 3. Pure discovery-only quest (0 targets, 0 dialogues) enables test, export, send, and completion
+        repo:ResetDraft()
         repo:AddDraftDiscoveryPoint({
             zoneId = 381,
             worldX = 1200,
@@ -1005,7 +1003,7 @@ return function(T)
             radius = 1000,
             message = "Found the hidden ledger",
         })
-        local discSaved = repo:SaveDraft()
+        local discSaved = repo:SaveDraft("Discovery Only", "Locate ledger")
         AssertTrue(discSaved ~= nil and #discSaved.discoveries == 1 and #discSaved.targets == 0, "Discovery-only quest saved with 0 NPC targets")
 
         local discActOk = repo:ResetQuest(discSaved.id)
@@ -1561,7 +1559,7 @@ return function(T)
         AssertEqual(repo:GetQuestResolution(ffRes), "completed", "Pure free-form resolution is completed")
         AssertEqual(repo:CanManuallyCompleteQuest(ffRes), false, "Completed free-form quest cannot be completed again")
 
-        -- 2. Non-required discovery & dialogue do NOT block or fail manual completion
+        -- 2. Non-required discovery & dialogue do NOT block auto-completion when mandatory target is done
         repo:ResetDraft()
         repo:SetDraftCapturedTarget({ targetName = "Boss", mapId = 1, zoneId = 381, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
         repo:SetDraftCapturedTarget({ targetName = "Bonus", mapId = 1, zoneId = 381, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
@@ -1571,14 +1569,14 @@ return function(T)
         local optPrep = repo:SaveDraft("Optional Extras", "Skip optional bits")
         local optRx = repo:ImportQuestFromCode(repo:ExportQuestToCode(optPrep.id), "@Master")
         repo:SetActiveQuest(optRx.id)
-        repo:RecordTargetEliminated("Boss")
-        AssertEqual(repo:CanManuallyCompleteQuest(optRx), true, "Non-required discovery/dialogue allow manual completion")
-        local optOk, optRes, optFailed = repo:CompleteQuest(optRx.id)
-        AssertEqual(optOk, true, "Manual completion succeeds when discovery and dialogue are non-required")
-        AssertEqual(optFailed, false, "Does not fail on missed non-required discovery/dialogue")
+        AssertEqual(repo:CanManuallyCompleteQuest(optRx), false, "Non-free-form quest cannot be completed manually")
+        local optOk, optRes, optJustComp, _, optFailed = repo:RecordTargetEliminated("Boss")
+        AssertEqual(optOk, true, "Mandatory target recorded")
+        AssertEqual(optJustComp, true, "Auto-completes when mandatory target is done, ignoring optional target/discovery/dialogue")
+        AssertEqual(optFailed, false, "Does not fail on pending non-required discovery/dialogue")
         AssertEqual(optRes.completed, true, "Quest marked completed")
 
-        -- 3. Missed required discovery at manual completion -> FAILS and sends RPQC1 failure report
+        -- 3. Pending required discovery blocks auto-completion without failing until discovered
         repo:ResetDraft()
         repo:SetDraftCapturedTarget({ targetName = "Boss", mapId = 1, zoneId = 381, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
         repo:SetDraftCapturedTarget({ targetName = "Bonus", mapId = 1, zoneId = 381, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
@@ -1587,30 +1585,27 @@ return function(T)
         local reqDiscPrep = repo:SaveDraft("Required Clue Contract", "Inspect before finishing")
         local reqDiscRx = repo:ImportQuestFromCode(repo:ExportQuestToCode(reqDiscPrep.id), "@Master")
         repo:SetActiveQuest(reqDiscRx.id)
-        repo:RecordTargetEliminated("Boss")
-        AssertEqual(repo:CanManuallyCompleteQuest(reqDiscRx), true, "Manual complete button remains available to trigger resolution")
+        local rdTargetOk, rdTargetQ, rdTargetComp, _, rdTargetFail = repo:RecordTargetEliminated("Boss")
+        AssertEqual(rdTargetOk, true, "Mandatory target recorded")
+        AssertEqual(rdTargetComp, false, "Quest waits while required discovery is pending")
+        AssertEqual(rdTargetFail, false, "Pending required discovery does NOT fail quest")
+        AssertEqual(rdTargetQ.failed, false, "Quest not marked failed")
+        AssertEqual(repo:CanManuallyCompleteQuest(reqDiscRx), false, "Manual complete disabled for non-free-form quest")
 
         flushMailQueue()
         sentMails = {}
         events = {}
-        local rdOk, rdRes, rdFailed, rdReason = repo:CompleteQuest(reqDiscRx.id)
+        local rdTrigOk, rdTrigQ, rdTrigComp, _, rdTrigFail = repo:MarkDiscoveryTriggered(reqDiscRx.id, 1)
         flushMailQueue()
-        AssertEqual(rdOk, false, "CompleteQuest returns false when required discovery missed")
-        AssertEqual(rdFailed, true, "CompleteQuest signals questFailed=true")
-        AssertEqual(rdReason, RPQuest.Locale:Get("ALERT_QUEST_FAILED_REQUIRED_DISCOVERY"), "Returns localized missed discovery reason")
-        AssertEqual(rdRes.completed, false, "Quest is NOT completed")
-        AssertEqual(rdRes.failed, true, "Quest is marked failed")
-        AssertEqual(repo:GetQuestResolution(rdRes), "failed", "Resolution transitions to failed")
-        AssertEqual(repo:GetActiveQuest(), nil, "Active quest cleared after failure")
-        AssertEqual(#events, 2, "QUEST_FAILED and FAILURE_REPORTED emitted on failure + mail flush")
-        AssertEqual(events[1].evType, "QUEST_FAILED", "QUEST_FAILED event emitted")
-        AssertEqual(events[2].evType, "FAILURE_REPORTED", "FAILURE_REPORTED event emitted after RPQC1 mail sent")
-        AssertTrue(#sentMails >= 1 and sentMails[#sentMails].subject:find("[RPQuest:Failed]", 1, true) ~= nil, "MailTransport sends [RPQuest:Failed] RPQC1 mail")
-        local valFailOk, valFailRes = repo:ValidateResultCode(reqDiscPrep.id, sentMails[#sentMails].body)
-        AssertEqual(valFailOk, true, "Quest Master validates RPQC1 failure report")
-        AssertEqual(valFailRes.failed, true, "Decoded RPQC1 report has failed=true")
+        AssertEqual(rdTrigOk, true, "Required discovery triggered")
+        AssertEqual(rdTrigComp, true, "Quest auto-completes once required discovery is triggered")
+        AssertEqual(rdTrigFail, false, "Quest does not fail")
+        AssertEqual(rdTrigQ.completed, true, "Quest marked completed")
+        AssertEqual(repo:GetQuestResolution(rdTrigQ), "completed", "Resolution transitions to completed")
+        AssertEqual(repo:GetActiveQuest(), nil, "Active quest cleared after completion")
+        AssertTrue(#sentMails >= 1 and sentMails[#sentMails].subject:find("[RPQuest:Done]", 1, true) ~= nil, "MailTransport sends [RPQuest:Done] RPQC1 mail")
 
-        -- 4. Auto-resolution via target elimination with missed required dialogue -> FAILS
+        -- 4. Target elimination with pending required dialogue waits (does NOT fail) until dialogue is executed
         repo:ResetDraft()
         repo:SetDraftCapturedTarget({ targetName = "Assassin", mapId = 1, zoneId = 381, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
         repo:AddDraftDialogue("Spymaster", 381, "Confirm identity first.", "Who is the target?", true)
@@ -1618,52 +1613,54 @@ return function(T)
         local reqDlgRx = repo:ImportQuestFromCode(repo:ExportQuestToCode(reqDlgPrep.id), "@Master")
         repo:SetActiveQuest(reqDlgRx.id)
 
-        flushMailQueue()
-        sentMails = {}
-        events = {}
-        local recOk, recQ, justComp, _, recFailed, recReason = repo:RecordTargetEliminated("Assassin")
-        flushMailQueue()
+        local recOk, recQ, justComp, _, recFailed = repo:RecordTargetEliminated("Assassin")
         AssertEqual(recOk, true, "Target elimination recorded")
-        AssertEqual(justComp, false, "Quest does not complete when required dialogue missed")
-        AssertEqual(recFailed, true, "RecordTargetEliminated signals questFailed=true")
-        AssertEqual(recReason, RPQuest.Locale:Get("ALERT_QUEST_FAILED_REQUIRED_DIALOGUE", "Spymaster"), "Returns localized missed dialogue reason")
-        AssertEqual(recQ.failed, true, "Quest marked failed")
-        AssertEqual(repo:GetQuestResolution(recQ), "failed", "Resolution is failed")
-        AssertEqual(events[1].evType, "QUEST_FAILED", "QUEST_FAILED emitted on target auto-resolution failure")
-        AssertTrue(#sentMails >= 1 and sentMails[#sentMails].subject:find("[RPQuest:Failed]", 1, true) ~= nil, "RPQC1 failure mail sent")
+        AssertEqual(justComp, false, "Quest waits while required dialogue is pending")
+        AssertEqual(recFailed, false, "Pending required dialogue does NOT fail quest")
+        AssertEqual(recQ.failed, false, "Quest not marked failed")
 
-        -- Reset, execute required dialogue first, then eliminate target -> COMPLETES
-        repo:ResetQuest(reqDlgRx.id)
-        repo:SetActiveQuest(reqDlgRx.id)
-        repo:MarkDialogueTriggered(reqDlgRx.id, 1)
-        AssertEqual(reqDlgRx.completed, false, "Quest not completed on dialogue alone while target remains")
-        local ok2, q2, justComp2, _, failed2 = repo:RecordTargetEliminated("Assassin")
-        AssertEqual(ok2, true, "Target eliminated after required dialogue")
-        AssertEqual(justComp2, true, "Quest completes once required dialogue was executed")
-        AssertEqual(failed2, false, "Quest does not fail when required dialogue was executed")
-        AssertEqual(q2.completed, true, "Quest marked completed")
+        local dlgOk, dlgQ, dlgComp, _, dlgFail = repo:MarkDialogueTriggered(reqDlgRx.id, 1)
+        AssertEqual(dlgOk, true, "Required dialogue executed")
+        AssertEqual(dlgComp, true, "Quest auto-completes once required dialogue is executed")
+        AssertEqual(dlgFail, false, "Quest does not fail")
+        AssertEqual(dlgQ.completed, true, "Quest marked completed")
 
-        -- 5. Auto-resolution via discovery trigger with missed required dialogue -> FAILS via DiscoveryTracker
+        -- 5. Non-required discovery + required dialogue (via Vampire Feed) waits for dialogue without failing
         repo:ResetDraft()
         repo:AddDraftDiscoveryPoint({ zoneId = 381, worldX = 10000, worldY = 0, worldZ = 20000, mapId = 32, x = 0.5, y = 0.5, radius = 1000, message = "Found tracks", required = false })
         repo:AddDraftDialogue("Ranger", 381, "Check the east trail.", "Any tracks?", true)
-        local discDlgPrep = repo:SaveDraft("Discovery + Required Dialogue", "Talk to Ranger first")
+        local discDlgPrep = repo:SaveDraft("Discovery + Required Dialogue", "Talk to Ranger")
         local discDlgRx = repo:ImportQuestFromCode(repo:ExportQuestToCode(discDlgPrep.id), "@Master")
         repo:SetActiveQuest(discDlgRx.id)
 
-        local origAnnounceFail = RPQuest.Announcements.AnnounceQuestFailed
-        local failAnnounces = {}
-        RPQuest.Announcements.AnnounceQuestFailed = function(_, quest, target, reasonText)
-            table.insert(failAnnounces, { questId = quest and quest.id, reasonText = reasonText })
-            origAnnounceFail(RPQuest.Announcements, quest, target, reasonText)
-        end
-
         local trigOk = RPQuest.DiscoveryTracker:EvaluatePlayerPosition(381, 10000, 0, 20000)
         AssertEqual(trigOk, true, "Discovery triggered in DiscoveryTracker")
-        AssertEqual(discDlgRx.failed, true, "Quest fails when discovery finishes with missed required dialogue")
-        AssertEqual(discDlgRx.completed, false, "Quest not completed on missed required dialogue")
-        AssertEqual(#failAnnounces, 1, "AnnounceQuestFailed called once")
-        AssertEqual(failAnnounces[1].reasonText, RPQuest.Locale:Get("ALERT_QUEST_FAILED_REQUIRED_DIALOGUE", "Ranger"), "Failure announcement includes NPC name")
+        AssertEqual(discDlgRx.failed, false, "Quest does NOT fail when non-required discovery finishes with pending required dialogue")
+        AssertEqual(discDlgRx.completed, false, "Quest waits for required dialogue")
+        local feedOk, feedQ, feedComp, _, feedFail = repo:MarkDialogueTriggered(discDlgRx.id, 1, { viaVampireAlt = true })
+        AssertEqual(feedOk, true, "Required dialogue executed via Vampire Feed")
+        AssertEqual(feedComp, true, "Quest auto-completes on Vampire Feed of required dialogue")
+        AssertEqual(feedFail, false, "Quest does not fail")
+        AssertEqual(feedQ.completed, true, "Quest marked completed")
+
+        -- 5b. No mandatory objectives across all 3 axes -> requires ALL present objectives (targets + discoveries + dialogues)
+        repo:ResetDraft()
+        repo:SetDraftCapturedTarget({ targetName = "OptTarget", mapId = 1, zoneId = 381, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
+        repo:UpdateDraftTarget(1, { optional = true })
+        repo:AddDraftDiscoveryPoint({ zoneId = 381, worldX = 100, worldY = 0, worldZ = 200, mapId = 32, x = 0.5, y = 0.5, radius = 800, message = "Opt disc", required = false })
+        repo:AddDraftDialogue("OptNPC", 381, "Opt clue", "Hi", false)
+        local noMandPrep = repo:SaveDraft("All Optional Axes", "Complete all present")
+        local noMandRx = repo:ImportQuestFromCode(repo:ExportQuestToCode(noMandPrep.id), "@Master")
+        repo:SetActiveQuest(noMandRx.id)
+        AssertEqual(repo:CanManuallyCompleteQuest(noMandRx), false, "No-mandatory quest with objectives cannot be completed manually")
+        repo:RecordTargetEliminated("OptTarget")
+        AssertEqual(noMandRx.completed, false, "Waits for discovery and dialogue when no objective is mandatory")
+        repo:MarkDiscoveryTriggered(noMandRx.id, 1)
+        AssertEqual(noMandRx.completed, false, "Waits for dialogue when no objective is mandatory")
+        local nmOk, nmQ, nmComp = repo:MarkDialogueTriggered(noMandRx.id, 1)
+        AssertEqual(nmOk, true, "Final optional dialogue recorded")
+        AssertEqual(nmComp, true, "Auto-completes once ALL present targets, discoveries, and dialogues are done")
+        AssertEqual(nmQ.completed, true, "No-mandatory quest marked completed")
 
         -- 6. Non-required dialogue in mixed target quest does NOT fail
         repo:ResetDraft()
@@ -1678,7 +1675,6 @@ return function(T)
         AssertEqual(failOptDlg, false, "Optional dialogue does not fail quest")
         AssertEqual(qOptDlg.completed, true, "Quest marked completed")
 
-        RPQuest.Announcements.AnnounceQuestFailed = origAnnounceFail
         _G.SendMail = origSendMail
         _G.RequestOpenMailbox = origReqOpen
         _G.CloseMailbox = origClose
@@ -1886,6 +1882,197 @@ return function(T)
 
         repo:ResetQuest(saved.id)
         AssertEqual(saved.dialogues[1].parchmentUnlocked, false, "ResetQuest resets parchmentUnlocked to false")
+    end)
+
+    RunTest("Issue #418: schema v10 migration, vampire Feed draft/save/load/dup, and unlock/reset lifecycle", function()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local sv = {
+            nextId = 4,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = 9,
+                    title = "V9 Dialogue Quest",
+                    description = "Legacy v9 dialogue",
+                    role = roles.RECEIVED,
+                    dialogues = {
+                        { npcName = "Townsman", zoneId = 381, clue = "Ask", response = "Nothing." },
+                        {
+                            npcName = "Citizen",
+                            zoneId = 381,
+                            clue = "Inspect",
+                            response = "Go away.",
+                            vampireAltEnabled = true,
+                            vampireAltText = "Ledger entry.",
+                        },
+                    },
+                },
+            },
+        }
+        repo:Initialize(sv)
+
+        local q1 = repo:GetQuestById(1)
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v9 quest migrated to current schema")
+        AssertEqual(q1.dialogues[1].vampireAltEnabled, false, "v9 dialogue defaults vampireAltEnabled to false")
+        AssertEqual(q1.dialogues[1].vampireAltText, "", "v9 dialogue defaults vampireAltText to empty")
+        AssertEqual(q1.dialogues[1].vampireAltUnlocked, false, "v9 dialogue defaults vampireAltUnlocked to false")
+        AssertEqual(q1.dialogues[2].vampireAltEnabled, true, "v9 vampireAltEnabled preserved")
+        AssertEqual(q1.dialogues[2].vampireAltText, "Ledger entry.", "v9 vampireAltText preserved")
+
+        repo:ResetDraft()
+        repo:UpdateDraftFields({ title = "Vampire Contract", description = "Uncover the ledger." })
+        local _, idx = repo:AddDraftDialogue("Curator", 381, "Normal reply.", "Ask curator")
+        repo:UpdateDraftDialogue(idx, {
+            vampireAltEnabled = true,
+            vampireAltText = "Hidden ledger page found nearby.",
+        })
+        local saved = repo:SaveDraft()
+        AssertEqual(saved.dialogues[1].vampireAltEnabled, true, "SaveDraft persists vampireAltEnabled")
+        AssertEqual(saved.dialogues[1].vampireAltText, "Hidden ledger page found nearby.", "SaveDraft persists vampireAltText")
+
+        local loaded = repo:LoadQuestIntoDraft(saved.id)
+        AssertEqual(loaded.dialogues[1].vampireAltEnabled, true, "LoadQuestIntoDraft restores vampireAltEnabled")
+        AssertEqual(loaded.dialogues[1].vampireAltText, "Hidden ledger page found nearby.", "LoadQuestIntoDraft restores vampireAltText")
+
+        local dup = repo:DuplicateQuest(saved.id)
+        AssertEqual(dup.dialogues[1].vampireAltEnabled, true, "DuplicateQuest preserves vampireAltEnabled")
+        AssertEqual(dup.dialogues[1].vampireAltText, "Hidden ledger page found nearby.", "DuplicateQuest preserves vampireAltText")
+
+        repo:SetActiveQuest(saved.id)
+        local trigOk = repo:MarkDialogueTriggered(saved.id, 1, { viaVampireAlt = true })
+        AssertEqual(trigOk, true, "MarkDialogueTriggered viaVampireAlt succeeds")
+        AssertEqual(saved.dialogues[1].executed, true, "Dialogue marked executed")
+        AssertEqual(saved.dialogues[1].vampireAltUnlocked, true, "vampireAltUnlocked set to true")
+
+        repo:ResetQuest(saved.id)
+        AssertEqual(saved.dialogues[1].vampireAltUnlocked, false, "ResetQuest clears vampireAltUnlocked")
+    end)
+
+    RunTest("Issue #457: SaveDraft, CommitDraftChanges, DuplicateQuest, and TutorialQuest refresh preserve description line breaks and indentation", function()
+        local repo = RPQuest.QuestRepository
+        local store = RPQuest.QuestDraftStore
+        repo:Initialize({ nextId = 1, quests = {} })
+
+        local indentedDesc = "    First paragraph.\n\n    Second paragraph.\n        Sub-indented line."
+        local saved = repo:SaveDraft("Formatted Quest", indentedDesc)
+        AssertTrue(saved ~= nil, "SaveDraft succeeds with indented multi-paragraph description")
+        AssertEqual(saved.description, indentedDesc, "SaveDraft preserves leading indentation and internal line breaks")
+
+        store:LoadQuestIntoDraft(repo, saved.id)
+        local editedDesc = "  Updated lead.\r\n\r\n      Indented second."
+        repo:UpdateDraftFields({ description = editedDesc })
+        local committed = store:CommitDraftChanges(repo)
+        AssertTrue(committed ~= nil, "CommitDraftChanges succeeds")
+        AssertEqual(committed.description, "  Updated lead.\n\n      Indented second.", "CommitDraftChanges normalizes CRLF and preserves indentation")
+
+        local dup = repo:DuplicateQuest(committed.id)
+        AssertTrue(dup ~= nil, "DuplicateQuest succeeds")
+        AssertEqual(dup.description, committed.description, "DuplicateQuest preserves description line breaks and indentation")
+
+        local blankQuest = repo:SaveDraft("Whitespace Only", "   \n  \r\n\t ")
+        AssertEqual(blankQuest.description, "", "Whitespace-only description normalizes to empty string")
+
+        -- TutorialQuest canonical build preserves description formatting
+        local prevLocaleDesc = RPQuest.Locale:Get("TUTORIAL_1_DESC")
+        local activeLang = RPQuest.Locale:GetLanguage()
+        local langTable = RPQuest.Locales and RPQuest.Locales[activeLang]
+        if langTable then
+            langTable.TUTORIAL_1_DESC = indentedDesc
+            local tut = RPQuest.TutorialQuest:BuildQuestRecordForStep(repo, 1, 900)
+            langTable.TUTORIAL_1_DESC = prevLocaleDesc
+            AssertTrue(tut ~= nil, "TutorialQuest:BuildQuestRecordForStep succeeds")
+            AssertEqual(tut.description, indentedDesc, "TutorialQuest build preserves description line breaks and indentation")
+        end
+    end)
+
+    RunTest("Issue #484: schema v11 migration, discovery parchment draft/save/load/dup, and unlock/reset lifecycle", function()
+        local repo = RPQuest.QuestRepository
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local sv = {
+            nextId = 4,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = 10,
+                    title = "V10 Discovery Quest",
+                    description = "Desc",
+                    role = roles.PREPARED,
+                    discoveries = {
+                        { zoneId = 381, worldX = 1000, worldY = 0, worldZ = 2000, mapId = 32, x = 0.5, y = 0.5, radius = 800, message = "Point A" },
+                        {
+                            zoneId = 381,
+                            worldX = 1500,
+                            worldY = 0,
+                            worldZ = 2500,
+                            mapId = 32,
+                            x = 0.6,
+                            y = 0.6,
+                            radius = 800,
+                            message = "Point B",
+                            parchmentEnabled = true,
+                            parchmentTitle = "Old Note",
+                            parchmentBody = "Found under a stone.",
+                            parchmentMedium = "invalid_med",
+                        },
+                    },
+                },
+            },
+        }
+        repo:Initialize(sv)
+
+        local q1 = repo:GetQuestById(1)
+        AssertEqual(q1.schemaVersion, RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION, "v10 quest migrated to current schema")
+        AssertEqual(q1.discoveries[1].parchmentEnabled, false, "v10 discovery defaults parchmentEnabled to false")
+        AssertEqual(q1.discoveries[1].parchmentTitle, "", "v10 discovery defaults parchmentTitle to empty")
+        AssertEqual(q1.discoveries[1].parchmentBody, "", "v10 discovery defaults parchmentBody to empty")
+        AssertEqual(q1.discoveries[1].parchmentMedium, "scroll", "v10 discovery defaults parchmentMedium to scroll")
+        AssertEqual(q1.discoveries[1].parchmentUnlocked, false, "v10 discovery defaults parchmentUnlocked to false")
+        AssertEqual(q1.discoveries[2].parchmentEnabled, true, "v10 discovery parchmentEnabled preserved")
+        AssertEqual(q1.discoveries[2].parchmentMedium, "scroll", "v10 invalid discovery parchmentMedium normalized to scroll")
+
+        repo:ResetDraft()
+        repo:UpdateDraftFields({ title = "Buried Cache", description = "Search the ruins." })
+        local _, idx = repo:AddDraftDiscoveryPoint({
+            zoneId = 381,
+            worldX = 5000,
+            worldY = 0,
+            worldZ = 6000,
+            mapId = 32,
+            x = 0.4,
+            y = 0.4,
+            radius = 800,
+            message = "You found a cache.",
+        })
+        repo:UpdateDraftDiscoveryPoint(idx, {
+            parchmentEnabled = true,
+            parchmentTitle = "Smuggler's Note",
+            parchmentBody = "Meet at the dock.",
+            parchmentMedium = "note",
+        })
+        local saved = repo:SaveDraft()
+        AssertEqual(saved.discoveries[1].parchmentEnabled, true, "SaveDraft persists discovery parchmentEnabled")
+        AssertEqual(saved.discoveries[1].parchmentTitle, "Smuggler's Note", "SaveDraft persists discovery parchmentTitle")
+        AssertEqual(saved.discoveries[1].parchmentBody, "Meet at the dock.", "SaveDraft persists discovery parchmentBody")
+        AssertEqual(saved.discoveries[1].parchmentMedium, "note", "SaveDraft persists discovery parchmentMedium")
+        AssertEqual(saved.discoveries[1].parchmentUnlocked, false, "SaveDraft initializes discovery parchmentUnlocked=false")
+
+        local loaded = repo:LoadQuestIntoDraft(saved.id)
+        AssertEqual(loaded.discoveries[1].parchmentTitle, "Smuggler's Note", "LoadQuestIntoDraft restores discovery parchmentTitle")
+        AssertEqual(loaded.discoveries[1].parchmentMedium, "note", "LoadQuestIntoDraft restores discovery parchmentMedium")
+
+        local dup = repo:DuplicateQuest(saved.id)
+        AssertEqual(dup.discoveries[1].parchmentEnabled, true, "DuplicateQuest preserves discovery parchmentEnabled")
+        AssertEqual(dup.discoveries[1].parchmentBody, "Meet at the dock.", "DuplicateQuest preserves discovery parchmentBody")
+
+        repo:SetActiveQuest(saved.id)
+        local ok, unlockedQuest, _, triggeredPoint = repo:MarkDiscoveryTriggered(saved.id, 1)
+        AssertEqual(ok, true, "MarkDiscoveryTriggered succeeds")
+        AssertEqual(unlockedQuest.discoveries[1].parchmentUnlocked, true, "MarkDiscoveryTriggered unlocks discovery parchment")
+        AssertEqual(triggeredPoint.parchmentUnlocked, true, "Returned discovery has parchmentUnlocked=true")
+
+        repo:ResetQuest(saved.id)
+        AssertEqual(saved.discoveries[1].parchmentUnlocked, false, "ResetQuest resets discovery parchmentUnlocked to false")
     end)
 
 end

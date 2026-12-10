@@ -219,19 +219,19 @@ return function(T)
         AssertEqual(imported.dialogues[1].clue, "Ask about the shrine", "Imported NPC 1 clue preserved")
         AssertEqual(imported.dialogues[2].clue, "Daynill? Know him?", "Imported NPC 2 clue preserved")
 
-        -- JournalTab editor shows selected NPC name and per-NPC option/response when cycling
+        -- JournalTab editor shows selected NPC name and per-NPC option/response when switching via dropdown
         RPQuest.JournalTab:OpenEditEditor(saved.id)
         AssertEqual(RPQuest.JournalTab.selectedDialogueIndex, 1, "Editor selects first NPC on open")
-        AssertTrue(RPQuest.JournalTab.lblSelectedNpc:GetText():find("Farseer Kuamta", 1, true) ~= nil, "lblSelectedNpc shows Farseer Kuamta")
+        AssertTrue(RPQuest.JournalTab.dialogueComboBox:GetSelectedItem():find("Farseer Kuamta", 1, true) ~= nil, "dialogueComboBox shows Farseer Kuamta")
         AssertTrue(RPQuest.JournalTab.lblInputClue:GetText():find("Farseer Kuamta", 1, true) ~= nil, "lblInputClue shows Farseer Kuamta")
         AssertTrue(RPQuest.JournalTab.lblDlgResponse:GetText():find("Farseer Kuamta", 1, true) ~= nil, "lblDlgResponse shows Farseer Kuamta")
         AssertEqual(RPQuest.JournalTab.clueEdit:GetText(), "Ask about the shrine", "clueEdit shows NPC 1 option")
         AssertEqual(RPQuest.JournalTab.dlgResponseEdit:GetText(), "Look near the northern shrine.", "dlgResponseEdit shows NPC 1 response")
 
-        -- Cycle to NPC 2
-        RPQuest.JournalTab.btnDlgNext:FireHandler("OnClicked")
-        AssertEqual(RPQuest.JournalTab.selectedDialogueIndex, 2, "Editor cycles to second NPC")
-        AssertTrue(RPQuest.JournalTab.lblSelectedNpc:GetText():find("Vasamannu", 1, true) ~= nil, "lblSelectedNpc updates to Vasamannu")
+        -- Switch to NPC 2 via dropdown
+        RPQuest.JournalTab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 2 end)
+        AssertEqual(RPQuest.JournalTab.selectedDialogueIndex, 2, "Editor switches to second NPC")
+        AssertTrue(RPQuest.JournalTab.dialogueComboBox:GetSelectedItem():find("Vasamannu", 1, true) ~= nil, "dialogueComboBox updates to Vasamannu")
         AssertTrue(RPQuest.JournalTab.lblInputClue:GetText():find("Vasamannu", 1, true) ~= nil, "lblInputClue updates to Vasamannu")
         AssertTrue(RPQuest.JournalTab.lblDlgResponse:GetText():find("Vasamannu", 1, true) ~= nil, "lblDlgResponse updates to Vasamannu")
         AssertEqual(RPQuest.JournalTab.clueEdit:GetText(), "Daynill? Know him?", "clueEdit updates to NPC 2 option")
@@ -734,6 +734,145 @@ return function(T)
         AssertEqual(#mockState.csaMessages, 2, "Non-vampire interact result does not emit warning")
 
         mockState.now = nil
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+    end)
+
+    RunTest("Issue #418: Vampire interact refusal prioritizes Mesmerize > Feed > Fallback", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        local resolutions = RPQuest.Constants.QUEST_RESOLUTION
+        RPQuest.QuestRepository:Initialize({
+            nextId = 920,
+            quests = {
+                {
+                    id = 910,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Stage 4 Priorities",
+                    description = "Test Mesmerize, Feed, and default refusal variants.",
+                    role = roles.RECEIVED,
+                    status = statuses.ACTIVE,
+                    resolution = resolutions.ACCEPTED,
+                    completed = false,
+                    zoneId = 381,
+                    dialogues = {
+                        {
+                            npcName = "Service Merchant",
+                            zoneId = 381,
+                            clue = "Trade rumor",
+                            response = "Secret stock.",
+                            executed = false,
+                            vampireAltEnabled = true,
+                            vampireAltText = "Merchant ledger.",
+                            vampireAltUnlocked = false,
+                        },
+                        {
+                            npcName = "Vulnerable Citizen",
+                            zoneId = 381,
+                            clue = "Ask citizen",
+                            response = "Saw nothing.",
+                            executed = false,
+                            vampireAltEnabled = true,
+                            vampireAltText = "Blood-stained note.",
+                            vampireAltUnlocked = false,
+                        },
+                        {
+                            npcName = "Invulnerable Noble",
+                            zoneId = 381,
+                            clue = "Ask noble",
+                            response = "Leave me.",
+                            executed = false,
+                            vampireAltEnabled = true,
+                            vampireAltText = "Ignored without Feed.",
+                            vampireAltUnlocked = false,
+                        },
+                        {
+                            npcName = "Plain Citizen",
+                            zoneId = 381,
+                            clue = "Ask plain",
+                            response = "Hello.",
+                            executed = false,
+                            vampireAltEnabled = false,
+                            vampireAltUnlocked = false,
+                        },
+                    },
+                },
+            },
+        })
+        RPQuest.DialogueInjector:Initialize()
+        RPQuest.DialogueInjector:ClearSeenDialoguesForQuest(910)
+        RPQuest.QuestRepository:SetActiveQuest(910)
+
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        _G.GetUnitWorldPosition = function() return 381, 10000, 0, 20000 end
+
+        -- 1. Priority 1 (Mesmerize): Invulnerable NPC with occupation caption -> Mesmerize wins
+        mockState.now = 2000
+        mockState.reticleExists = true
+        mockState.reticleIsPlayer = false
+        mockState.reticleIsDead = false
+        mockState.reticleName = "Service Merchant^m"
+        mockState.reticleAttackable = false
+        mockState.reticleCaption = "Merchant"
+        mockState.reticleReaction = UNIT_REACTION_FRIENDLY
+        mockState.csaMessages = {}
+        mockState.chatMessages = {}
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Service Merchant^m")
+        AssertEqual(#mockState.csaMessages, 1, "Mesmerize variant emits 1 large CSA")
+        AssertEqual(mockState.csaMessages[1].category, CSA_CATEGORY_LARGE_TEXT, "Mesmerize variant uses large CSA")
+        AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_MESMERIZE"), "Mesmerize subtitle emitted")
+
+        -- 2. Priority 2 (Vampire Feed): Vulnerable citizen (attackable, no occupation) + vampireAltEnabled -> Feed message
+        mockState.now = 2010
+        mockState.reticleName = "Vulnerable Citizen"
+        mockState.reticleAttackable = true
+        mockState.reticleCaption = ""
+        mockState.reticleReaction = UNIT_REACTION_NEUTRAL
+        mockState.csaMessages = {}
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Vulnerable Citizen")
+        AssertEqual(#mockState.csaMessages, 1, "Feed variant emits 1 large CSA")
+        AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_FEED"), "Feed subtitle emitted")
+
+        -- 2b. Empty interactTargetName falls back to reticleover unit name
+        mockState.now = 2015
+        mockState.reticleName = "Vulnerable Citizen"
+        mockState.reticleAttackable = true
+        mockState.reticleCaption = ""
+        mockState.reticleReaction = UNIT_REACTION_NEUTRAL
+        mockState.csaMessages = {}
+        RPQuest.DialogueInjector:ClearSeenDialoguesForQuest(910)
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE, "")
+        AssertEqual(#mockState.csaMessages, 1, "Empty interactTargetName falls back to reticleover")
+        AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_FEED"), "Empty interactTargetName still emits Feed subtitle")
+
+        -- 3. Fallback when invulnerable without occupation (neither Mesmerize nor Feed applies)
+        mockState.now = 2020
+        mockState.reticleName = "Invulnerable Noble"
+        mockState.reticleAttackable = false
+        mockState.reticleCaption = ""
+        mockState.reticleReaction = UNIT_REACTION_FRIENDLY
+        mockState.csaMessages = {}
+        mockState.chatMessages = {}
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE, "Invulnerable Noble")
+        AssertEqual(#mockState.csaMessages, 1, "Invulnerable non-service NPC falls back to generic refusal CSA")
+        AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_SUBTITLE"), "Invulnerable non-service NPC uses generic refusal subtitle")
+
+        -- 4. Fallback: Vulnerable citizen with vampireAltEnabled == false -> generic refusal warning
+        mockState.now = 2030
+        mockState.reticleName = "Plain Citizen"
+        mockState.reticleAttackable = true
+        mockState.reticleCaption = ""
+        mockState.csaMessages = {}
+        EVENT_MANAGER:FireEvent(EVENT_CLIENT_INTERACT_RESULT, CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE, "Plain Citizen")
+        AssertEqual(#mockState.csaMessages, 1, "Fallback emits 1 large CSA")
+        AssertEqual(mockState.csaMessages[1].subText, RPQuest.Locale:Get("CSA_VAMPIRE_REFUSAL_SUBTITLE"), "Fallback uses generic refusal subtitle")
+
+        mockState.now = nil
+        mockState.reticleCaption = nil
+        mockState.reticleAttackable = true
+        mockState.reticleReaction = UNIT_REACTION_NEUTRAL
         _G.GetUnitWorldPosition = origGetUnitWorldPosition
     end)
 
