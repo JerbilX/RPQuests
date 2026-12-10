@@ -10,7 +10,7 @@ Addon.TutorialQuest = {}
 local TutorialQuest = Addon.TutorialQuest
 
 TutorialQuest.TOTAL_STEPS = 3
-TutorialQuest.SHOWCASE_VERSION = "1.0.0"
+TutorialQuest.SHOWCASE_VERSION = "2.0.0"
 
 local STEP_DEFINITIONS = {
     [1] = {
@@ -34,7 +34,43 @@ local STEP_DEFINITIONS = {
             return {}
         end,
         buildDiscoveries = function()
-            return {}
+            local L = Addon.Locale
+            return {
+                {
+                    x = 0.4883915782,
+                    y = 0.2119407207,
+                    worldX = 102622,
+                    worldY = 16795,
+                    worldZ = 296934,
+                    radius = 2350,
+                    zoneId = 3,
+                    mapId = 63,
+                    poiIndex = 35,
+                    masterPoiCompleted = true,
+                    message = L:Get("TUTORIAL_1_DISC_1_MSG"),
+                    required = false,
+                    discovered = false,
+                },
+                {
+                    x = 0.4862702489,
+                    y = 0.2325494587,
+                    worldX = 102460,
+                    worldY = 16728,
+                    worldZ = 298536,
+                    radius = 800,
+                    zoneId = 3,
+                    mapId = 63,
+                    poiIndex = 35,
+                    masterPoiCompleted = true,
+                    message = L:Get("TUTORIAL_1_DISC_2_MSG"),
+                    parchmentEnabled = true,
+                    parchmentMedium = "note",
+                    parchmentTitle = L:Get("TUTORIAL_1_DISC_2_PARCHMENT_TITLE"),
+                    parchmentBody = L:Get("TUTORIAL_1_DISC_2_PARCHMENT_BODY"),
+                    required = false,
+                    discovered = false,
+                },
+            }
         end,
         buildDialogues = function()
             local L = Addon.Locale
@@ -77,6 +113,8 @@ local STEP_DEFINITIONS = {
         descKey = "TUTORIAL_2_DESC",
         completionKey = "TUTORIAL_2_COMPLETION_MSG",
         sequentialDiscoveries = true,
+        parchmentEnabled = true,
+        parchmentMedium = "scroll",
         stealthMode = function()
             return Addon.Constants.STEALTH_MODE.OPTIONAL
         end,
@@ -145,6 +183,8 @@ local STEP_DEFINITIONS = {
         descKey = "TUTORIAL_3_DESC",
         completionKey = "TUTORIAL_3_COMPLETION_MSG",
         sequentialDiscoveries = false,
+        parchmentEnabled = true,
+        parchmentMedium = "bloody_yellowed_paper",
         stealthMode = function()
             return Addon.Constants.STEALTH_MODE.DISABLED
         end,
@@ -161,12 +201,12 @@ local STEP_DEFINITIONS = {
                     zoneId = 3,
                     targetX = 0.6294734478,
                     targetY = 0.2389173359,
-                    worldX = 113411,
-                    worldZ = 299267,
-                    areaCenterX = 0.6096014641,
-                    areaCenterY = 0.2472405289,
-                    areaRadius = 0.039,
-                    radius = 3900,
+                    worldX = 115814,
+                    worldZ = 299547,
+                    areaCenterX = 0.6272053504,
+                    areaCenterY = 0.2599106445,
+                    areaRadius = 0.0235,
+                    radius = 2350,
                     customMessage = L:Get("TUTORIAL_3_TARGET_1_MSG"),
                     customMessageInLocation = L:Get("TUTORIAL_3_TARGET_1_LOC_MSG"),
                 },
@@ -177,15 +217,12 @@ local STEP_DEFINITIONS = {
                     optional = true,
                     isPlayer = false,
                     locationRequired = false,
-                    zoneId = 3,
                     targetX = 0.6890279651,
                     targetY = 0.3536676466,
-                    worldX = 119149,
-                    worldZ = 306809,
-                    areaCenterX = 0.6716449522,
-                    areaCenterY = 0.3689295318,
-                    areaRadius = 0.039,
-                    radius = 3900,
+                    areaCenterX = 0.6975937843,
+                    areaCenterY = 0.3637615736,
+                    areaRadius = 0.0235,
+                    radius = 2350,
                     customMessage = L:Get("TUTORIAL_3_TARGET_2_MSG"),
                     customMessageInLocation = "",
                 },
