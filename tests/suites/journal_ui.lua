@@ -1821,14 +1821,14 @@ return function(T)
         end
     end)
 
-    RunTest("JournalEditorPane: 6 icon tabs order, Rules & Presentation layout, dividers, and section badges", function()
+    RunTest("JournalEditorPane: 7 icon tabs order, Rules & Presentation layout, dividers, and section badges", function()
         RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
         RPQuest.JournalTab:Initialize()
         RPQuest.JournalTab:OpenCreateEditor()
 
         local tab = RPQuest.JournalTab
-        local expectedOrder = { "general", "target", "discovery", "dialogue", "rules", "presentation" }
-        AssertEqual(#tab.editorSections, #expectedOrder, "Editor has 6 icon tabs")
+        local expectedOrder = { "general", "target", "discovery", "dialogue", "flow", "rules", "presentation" }
+        AssertEqual(#tab.editorSections, #expectedOrder, "Editor has 7 icon tabs")
         for i, expectedKey in ipairs(expectedOrder) do
             AssertEqual(tab.editorSections[i].key, expectedKey, string.format("Editor tab %d is %s", i, expectedKey))
             AssertTrue(tab.editorTabButtons[expectedKey] ~= nil, string.format("Tab icon button exists for %s", expectedKey))

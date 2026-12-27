@@ -21,7 +21,7 @@ Addon.Constants = {
     METADATA = {
         NAME = "RPQuest",
         TITLE = "RPQuest",
-        VERSION = "2.0.2",
+        VERSION = "2.0.3",
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {
@@ -195,6 +195,13 @@ Addon.Constants = {
                 normal = "/esoui/art/chatwindow/chat_cs_up.dds",
                 pressed = "/esoui/art/chatwindow/chat_cs_down.dds",
                 over = "/esoui/art/chatwindow/chat_cs_over.dds",
+            },
+            {
+                key = "flow",
+                localeKey = "LABEL_EDITOR_TAB_FLOW",
+                normal = "/esoui/art/worldmap/map_indexicon_quests_up.dds",
+                pressed = "/esoui/art/worldmap/map_indexicon_quests_down.dds",
+                over = "/esoui/art/worldmap/map_indexicon_quests_over.dds",
             },
             {
                 key = "rules",

@@ -874,6 +874,7 @@ local suitePaths = {
     "tests/suites/coop.lua",
     "tests/suites/flow_v12.lua",
     "tests/suites/flow_map_resolution.lua",
+    "tests/suites/flow_editor_tab.lua",
 }
 
 local origTutorialInit = RPQuest.TutorialQuest.InitializeForRepository
