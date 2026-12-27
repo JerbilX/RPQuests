@@ -389,105 +389,108 @@ function MapTargetResolver:BuildFlowResolution(quest, step, entry, pending, sele
     }
 end
 
-function MapTargetResolver:ResolveQuestMapTarget(quest, targetIndexOrOptions)
-    if type(quest) ~= "table" then
-        return 0, nil, nil, nil
-    end
-    local options = self:NormalizeResolutionOptions(targetIndexOrOptions)
-    local mode = options.mode or "player"
+local function ResolveEditorMapTarget(resolver, quest, steps, options, mode)
     local flowIndex = tonumber(options.flowIndex)
     local targetIndex = tonumber(options.targetIndex)
     local discoveryIndex = tonumber(options.discoveryIndex)
     local dialogueIndex = tonumber(options.dialogueIndex)
-    local steps = self:GetQuestFlowSteps(quest)
 
-    if mode == "editor" then
-        if flowIndex then
-            local step = steps[flowIndex]
-            local entry = self:GetFlowStepEntry(quest, step)
-            if entry then
-                local resolution = self:BuildFlowResolution(quest, step, entry, self:IsFlowStepPending(step.kind, entry), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
-            end
-        elseif targetIndex then
-            local target = type(quest.targets) == "table" and quest.targets[targetIndex] or nil
-            if type(target) == "table" then
-                local step = { kind = "target", index = targetIndex }
-                local resolution = self:BuildFlowResolution(quest, step, target, self:IsFlowStepPending("target", target), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
-            end
-        elseif discoveryIndex then
-            local discovery = type(quest.discoveries) == "table" and quest.discoveries[discoveryIndex] or nil
-            if type(discovery) == "table" then
-                local step = { kind = "discovery", index = discoveryIndex }
-                local resolution = self:BuildFlowResolution(quest, step, discovery, self:IsFlowStepPending("discovery", discovery), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
-            end
-        elseif dialogueIndex then
-            local dialogue = type(quest.dialogues) == "table" and quest.dialogues[dialogueIndex] or nil
-            if type(dialogue) == "table" then
-                local step = { kind = "dialogue", index = dialogueIndex }
-                local resolution = self:BuildFlowResolution(quest, step, dialogue, self:IsFlowStepPending("dialogue", dialogue), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
+    if flowIndex then
+        local step = steps[flowIndex]
+        local entry = resolver:GetFlowStepEntry(quest, step)
+        if entry then
+            local resolution = resolver:BuildFlowResolution(quest, step, entry, resolver:IsFlowStepPending(step.kind, entry), true, mode)
+            if resolution then
+                return resolution
             end
         end
-        for _, step in ipairs(steps) do
-            local entry = self:GetFlowStepEntry(quest, step)
-            if entry then
-                local resolution = self:BuildFlowResolution(quest, step, entry, self:IsFlowStepPending(step.kind, entry), false, mode)
-                if resolution then
-                    resolution.allowPing = (step.kind == "target" and resolution.allowPan)
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
+    elseif targetIndex then
+        local target = type(quest.targets) == "table" and quest.targets[targetIndex] or nil
+        if type(target) == "table" then
+            local step = { kind = "target", index = targetIndex }
+            local resolution = resolver:BuildFlowResolution(quest, step, target, resolver:IsFlowStepPending("target", target), true, mode)
+            if resolution then
+                return resolution
             end
         end
-    else
-        if targetIndex and not flowIndex then
-            local target = type(quest.targets) == "table" and quest.targets[targetIndex] or nil
-            if type(target) == "table" then
-                local step = { kind = "target", index = targetIndex }
-                local resolution = self:BuildFlowResolution(quest, step, target, self:IsFlowStepPending("target", target), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
+    elseif discoveryIndex then
+        local discovery = type(quest.discoveries) == "table" and quest.discoveries[discoveryIndex] or nil
+        if type(discovery) == "table" then
+            local step = { kind = "discovery", index = discoveryIndex }
+            local resolution = resolver:BuildFlowResolution(quest, step, discovery, resolver:IsFlowStepPending("discovery", discovery), true, mode)
+            if resolution then
+                return resolution
             end
         end
-
-        local firstPendingResolution = nil
-        local firstAnyResolution = nil
-        for _, step in ipairs(steps) do
-            local entry = self:GetFlowStepEntry(quest, step)
-            if entry then
-                local pending = self:IsFlowStepPending(step.kind, entry)
-                local resolution = self:BuildFlowResolution(quest, step, entry, pending, false, mode)
-                if resolution then
-                    if pending then
-                        firstPendingResolution = resolution
-                        break
-                    end
-                    if not firstAnyResolution then
-                        firstAnyResolution = resolution
-                    end
-                end
+    elseif dialogueIndex then
+        local dialogue = type(quest.dialogues) == "table" and quest.dialogues[dialogueIndex] or nil
+        if type(dialogue) == "table" then
+            local step = { kind = "dialogue", index = dialogueIndex }
+            local resolution = resolver:BuildFlowResolution(quest, step, dialogue, resolver:IsFlowStepPending("dialogue", dialogue), true, mode)
+            if resolution then
+                return resolution
             end
-        end
-        local chosen = firstPendingResolution or firstAnyResolution
-        if chosen then
-            chosen.allowPing = false
-            return chosen.mapId, chosen.panX, chosen.panY, chosen
         end
     end
 
+    for _, step in ipairs(steps) do
+        local entry = resolver:GetFlowStepEntry(quest, step)
+        if entry then
+            local resolution = resolver:BuildFlowResolution(quest, step, entry, resolver:IsFlowStepPending(step.kind, entry), false, mode)
+            if resolution then
+                resolution.allowPing = (step.kind == "target" and resolution.allowPan)
+                return resolution
+            end
+        end
+    end
+    return nil
+end
+
+local function ResolvePlayerMapTarget(resolver, quest, steps, options, mode)
+    local flowIndex = tonumber(options.flowIndex)
+    local targetIndex = tonumber(options.targetIndex)
+
+    if targetIndex and not flowIndex then
+        local target = type(quest.targets) == "table" and quest.targets[targetIndex] or nil
+        if type(target) == "table" then
+            local step = { kind = "target", index = targetIndex }
+            local resolution = resolver:BuildFlowResolution(quest, step, target, resolver:IsFlowStepPending("target", target), true, mode)
+            if resolution then
+                return resolution
+            end
+        end
+    end
+
+    local firstPendingResolution = nil
+    local firstAnyResolution = nil
+    for _, step in ipairs(steps) do
+        local entry = resolver:GetFlowStepEntry(quest, step)
+        if entry then
+            local pending = resolver:IsFlowStepPending(step.kind, entry)
+            local resolution = resolver:BuildFlowResolution(quest, step, entry, pending, false, mode)
+            if resolution then
+                if pending then
+                    firstPendingResolution = resolution
+                    break
+                end
+                if not firstAnyResolution then
+                    firstAnyResolution = resolution
+                end
+            end
+        end
+    end
+
+    local chosen = firstPendingResolution or firstAnyResolution
+    if chosen then
+        chosen.allowPing = false
+        return chosen
+    end
+    return nil
+end
+
+local function ResolveLegacyQuestMapFallback(resolver, quest)
     local mapId = tonumber(quest.mapId) or 0
-    local areaCX, areaCY = self:ResolveQuestSearchArea(quest)
+    local areaCX, areaCY = resolver:ResolveQuestSearchArea(quest)
     local panX = areaCX or quest.targetX
     local panY = areaCY or quest.targetY
 
@@ -521,7 +524,7 @@ function MapTargetResolver:ResolveQuestMapTarget(quest, targetIndexOrOptions)
 
     local mapName = type(quest.mapName) == "string" and quest.mapName or ""
     if mapName == "" and mapId > 0 then
-        local resolvedMapName = self:NormalizeEsoResourceName(GetMapNameById(mapId))
+        local resolvedMapName = resolver:NormalizeEsoResourceName(GetMapNameById(mapId))
         if resolvedMapName ~= "" then
             mapName = resolvedMapName
         end
@@ -531,7 +534,7 @@ function MapTargetResolver:ResolveQuestMapTarget(quest, targetIndexOrOptions)
             local resolvedMapId = tonumber(GetMapIdByZoneId(questZoneId)) or 0
             if resolvedMapId > 0 then
                 mapId = resolvedMapId
-                local resolvedMapName = self:NormalizeEsoResourceName(GetMapNameById(mapId))
+                local resolvedMapName = resolver:NormalizeEsoResourceName(GetMapNameById(mapId))
                 if resolvedMapName ~= "" then
                     mapName = resolvedMapName
                 end
@@ -541,7 +544,7 @@ function MapTargetResolver:ResolveQuestMapTarget(quest, targetIndexOrOptions)
     if mapName == "" then
         local questZoneId = tonumber(quest.zoneId) or 0
         if questZoneId > 0 then
-            local resolvedZoneName = self:NormalizeEsoResourceName(GetZoneNameById(questZoneId))
+            local resolvedZoneName = resolver:NormalizeEsoResourceName(GetZoneNameById(questZoneId))
             if resolvedZoneName ~= "" then
                 mapName = resolvedZoneName
             end
@@ -563,6 +566,27 @@ function MapTargetResolver:ResolveQuestMapTarget(quest, targetIndexOrOptions)
         allowPing = false,
         hiddenDiscovery = false,
     }
+end
+
+function MapTargetResolver:ResolveQuestMapTarget(quest, targetIndexOrOptions)
+    if type(quest) ~= "table" then
+        return 0, nil, nil, nil
+    end
+    local options = self:NormalizeResolutionOptions(targetIndexOrOptions)
+    local mode = options.mode or "player"
+    local steps = self:GetQuestFlowSteps(quest)
+
+    local resolution
+    if mode == "editor" then
+        resolution = ResolveEditorMapTarget(self, quest, steps, options, mode)
+    else
+        resolution = ResolvePlayerMapTarget(self, quest, steps, options, mode)
+    end
+    if resolution then
+        return resolution.mapId, resolution.panX, resolution.panY, resolution
+    end
+
+    return ResolveLegacyQuestMapFallback(self, quest)
 end
 
 function MapTargetResolver:ProjectWorldAreaToCurrentMap(quest, item)
