@@ -6,6 +6,7 @@
 -- Ref: docs/adr/0020-comparticion-cooperativa-grupo-tether-y-atribucion.md
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
+-- Ref: docs/adr/0026-flujo-ordenado-multi-mapa-y-resolucion-de-mapa-por-paso.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -351,17 +352,35 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
     tab.btnReadParchment:SetHidden(true)
 end
 
+local function BuildShowOnMapOptions(tab, detailMode, editorMode)
+    if tab.viewMode == editorMode then
+        return {
+            mode = "editor",
+            flowIndex = tab.selectedFlowIndex,
+            targetIndex = tab.selectedTargetIndex,
+        }
+    end
+    if tab.viewMode == detailMode then
+        return { mode = "player" }
+    end
+    return nil
+end
+
 local function ResolveShowOnMapTarget(tab, detailMode, editorMode)
+    local options = BuildShowOnMapOptions(tab, detailMode, editorMode)
+    if not options then
+        return nil
+    end
     if tab.viewMode == editorMode then
         local draft = Addon.QuestRepository:GetDraft()
-        if Addon.WorldMapArea:HasMapLocation(draft) then
+        if Addon.WorldMapArea:HasMapLocation(draft, options) then
             return draft
         end
         return nil
     end
     if tab.viewMode == detailMode and tab.selectedQuestId ~= nil then
         local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
-        if Addon.WorldMapArea:HasMapLocation(q) then
+        if Addon.WorldMapArea:HasMapLocation(q, options) then
             return q
         end
         return nil
@@ -483,10 +502,10 @@ local function RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
         keybind = "UI_SHORTCUT_SHOW_QUEST_ON_MAP",
         ethereal = true,
         callback = function()
+            local options = BuildShowOnMapOptions(tab, DETAIL_MODE, EDITOR_MODE)
             local target = ResolveShowOnMapTarget(tab, DETAIL_MODE, EDITOR_MODE)
             if target then
-                local targetIndex = (tab.viewMode == EDITOR_MODE) and tab.selectedTargetIndex or nil
-                Addon.WorldMapArea:ShowQuestOnMap(target, targetIndex)
+                Addon.WorldMapArea:ShowQuestOnMap(target, options)
             end
         end,
         visible = function()
@@ -1372,6 +1391,10 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
 
     local locText = (selectedQuest.mapName and selectedQuest.mapName ~= "" and selectedQuest.mapName)
         or Addon.Locale:Get("LABEL_UNKNOWN_LOCATION")
+    local _, _, _, resolvedMap = Addon.WorldMapArea:ResolveQuestMapTarget(selectedQuest, { mode = "player" })
+    if resolvedMap and type(resolvedMap.mapName) == "string" and resolvedMap.mapName ~= "" then
+        locText = resolvedMap.mapName
+    end
     tab.detailLocation:SetText(Addon.Locale:Get("LABEL_LOCATION", locText))
 
     local descText = (selectedQuest.description and selectedQuest.description ~= "" and selectedQuest.description)

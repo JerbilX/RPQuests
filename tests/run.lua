@@ -526,6 +526,27 @@ GetMapName = function()
     return mockState.mapName
 end
 
+GetMapIdByZoneId = function(zoneId)
+    if type(mockState.zoneIdToMapId) == "table" then
+        return mockState.zoneIdToMapId[zoneId]
+    end
+    return nil
+end
+
+GetMapNameById = function(mapId)
+    if type(mockState.mapIdToName) == "table" then
+        return mockState.mapIdToName[mapId]
+    end
+    return nil
+end
+
+GetZoneNameById = function(zoneId)
+    if type(mockState.zoneIdToName) == "table" then
+        return mockState.zoneIdToName[zoneId]
+    end
+    return nil
+end
+
 GetMapPlayerPosition = function(unitTag)
     return mockState.playerX, mockState.playerY, 0, true, false
 end
@@ -852,6 +873,7 @@ local suitePaths = {
     "tests/suites/tutorial.lua",
     "tests/suites/coop.lua",
     "tests/suites/flow_v12.lua",
+    "tests/suites/flow_map_resolution.lua",
 }
 
 local origTutorialInit = RPQuest.TutorialQuest.InitializeForRepository
