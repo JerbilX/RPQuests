@@ -33,7 +33,7 @@ local function NormalizeMapCoord(value)
     return num
 end
 
-function QuestRuntime:SetLastInteractedNpc(repo, npcName, zoneId, poiIndex, masterPoiCompleted, mapId, x, y)
+function QuestRuntime:SetLastInteractedNpc(repo, npcName, zoneId, poiIndex, masterPoiCompleted, mapId, x, y, mapName)
     local cleanName = repo:NormalizeName(npcName)
     if cleanName == "" then
         return nil
@@ -48,6 +48,7 @@ function QuestRuntime:SetLastInteractedNpc(repo, npcName, zoneId, poiIndex, mast
         name = cleanName,
         zoneId = math.floor(tonumber(zoneId) or 0),
         mapId = (mappedId > 0) and mappedId or nil,
+        mapName = (type(mapName) == "string" and mapName ~= "") and mapName or nil,
         x = NormalizeMapCoord(x),
         y = NormalizeMapCoord(y),
         poiIndex = (pIdx > 0) and pIdx or nil,

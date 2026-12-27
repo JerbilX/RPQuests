@@ -148,6 +148,9 @@ end
 
 local function ResolveTargetMapFields(target, rootMapId, rootMapZoneId, rootMapName)
     local mapId = math.floor(tonumber(target.mapId) or 0)
+    if mapId > 0 and mapId ~= rootMapId then
+        return mapId, math.floor(tonumber(target.mapZoneId) or 0), type(target.mapName) == "string" and target.mapName or ""
+    end
     if mapId <= 0 then
         mapId = rootMapId
     end
@@ -1272,15 +1275,9 @@ local function UnpackQuestBinary(data)
                                 end
                                 local mappedId = floor(oMapId)
                                 local mappedZone = floor(oMapZoneId)
-                                if mappedId > 0 then
-                                    decodedTargets[i].mapId = mappedId
-                                end
-                                if mappedZone > 0 then
-                                    decodedTargets[i].mapZoneId = mappedZone
-                                end
-                                if oMapName ~= "" then
-                                    decodedTargets[i].mapName = oMapName
-                                end
+                                decodedTargets[i].mapId = (mappedId > 0) and mappedId or nil
+                                decodedTargets[i].mapZoneId = (mappedZone > 0) and mappedZone or nil
+                                decodedTargets[i].mapName = (oMapName ~= "") and oMapName or nil
                             end
                         end
                     end

@@ -196,6 +196,7 @@ return function(T)
         AssertEqual(lastNpc.name, "Tabernero", "Dialogue NPC name normalized")
         AssertEqual(lastNpc.zoneId, 381, "Dialogue NPC zoneId captured")
         AssertEqual(lastNpc.mapId, 32, "Dialogue NPC mapId captured")
+        AssertEqual(lastNpc.mapName, "Auridon", "Dialogue NPC mapName captured")
         AssertTrue(math.abs(lastNpc.x - 0.35) < 0.0001, "Dialogue NPC x captured")
         AssertTrue(math.abs(lastNpc.y - 0.65) < 0.0001, "Dialogue NPC y captured")
 
@@ -227,13 +228,18 @@ return function(T)
         local draft, idx = repo:AddDraftDialogueFromLastNpc("Respuesta", "Clue")
         AssertTrue(draft ~= nil and idx == 1, "Dialogue added from last NPC with coords")
         AssertEqual(draft.dialogues[1].mapId, 45, "Draft dialogue stores captured mapId")
+        AssertEqual(draft.dialogues[1].mapName, "Deshaan", "Draft dialogue stores captured mapName")
         AssertTrue(math.abs(draft.dialogues[1].x - 0.22) < 0.0001, "Draft dialogue stores captured x")
         AssertTrue(math.abs(draft.dialogues[1].y - 0.77) < 0.0001, "Draft dialogue stores captured y")
         AssertFlowEquals(draft.flow, { { kind = "dialogue", index = 1 } }, "Dialogue appended to flow")
+        AssertEqual(draft.mapId, 45, "Dialogue as flow[1] derives draft mapId")
+        AssertEqual(draft.zoneId, 104, "Dialogue as flow[1] derives draft zoneId")
+        AssertEqual(draft.mapName, "Deshaan", "Dialogue as flow[1] derives draft mapName")
 
         repo:ResetDraft()
-        local withCoords = repo:AddDraftDialogue("Npc Directo", 381, "Resp", "Clue", false, 0, false, nil, 32, 0.4, 0.6)
+        local withCoords = repo:AddDraftDialogue("Npc Directo", 381, "Resp", "Clue", false, 0, false, nil, 32, 0.4, 0.6, "Auridon")
         AssertEqual(withCoords.dialogues[1].mapId, 32, "Direct AddDraftDialogue stores mapId")
+        AssertEqual(withCoords.dialogues[1].mapName, "Auridon", "Direct AddDraftDialogue stores mapName")
         AssertTrue(math.abs(withCoords.dialogues[1].x - 0.4) < 0.0001, "Direct AddDraftDialogue stores x")
         AssertTrue(math.abs(withCoords.dialogues[1].y - 0.6) < 0.0001, "Direct AddDraftDialogue stores y")
 
@@ -248,10 +254,11 @@ return function(T)
         AssertEqual(legacySaved.dialogues[1].y, nil, "Legacy dialogue y stays nil through SaveDraft")
 
         local cloned = store:CloneDialoguesList({
-            { npcName = "Con Coords", zoneId = 381, mapId = 45, x = 0.25, y = 0.75 },
+            { npcName = "Con Coords", zoneId = 381, mapId = 45, mapName = "Deshaan", x = 0.25, y = 0.75 },
             { npcName = "Legado", zoneId = 381 },
         }, "")
         AssertEqual(cloned[1].mapId, 45, "CloneDialoguesList preserves mapId")
+        AssertEqual(cloned[1].mapName, "Deshaan", "CloneDialoguesList preserves mapName")
         AssertTrue(math.abs(cloned[1].x - 0.25) < 0.0001, "CloneDialoguesList preserves x")
         AssertTrue(math.abs(cloned[1].y - 0.75) < 0.0001, "CloneDialoguesList preserves y")
         AssertEqual(cloned[2].mapId, nil, "CloneDialoguesList keeps legacy mapId nil")
@@ -768,10 +775,11 @@ return function(T)
         AssertEqual(codec:ComputeQuestSignature(quest), codec:ComputeQuestSignature(decoded), "Signature matches with target map overrides")
     end)
 
-    RunTest("Issue #507 round 1: DialogueInjector syncs map to player when world map is closed", function()
+    RunTest("Issue #507 round 1/2: DialogueInjector syncs map when closed and leaves coords nil when map mismatch", function()
         local repo = RPQuest.QuestRepository
         repo:Initialize({})
         SCENE_MANAGER:Hide("worldMap")
+        SCENE_MANAGER:Hide("gamepad_worldMap")
 
         local origDoesMatch = _G.DoesCurrentMapMatchMapForPlayerLocation
         local origSetPlayer = _G.SetMapToPlayerLocation
@@ -780,17 +788,20 @@ return function(T)
         local prevX, prevY = mockState.playerX, mockState.playerY
 
         local syncCalls = 0
+        local mapMatches = false
         mockState.mapId = 32
         mockState.zoneId = 104
         mockState.mapName = "Deshaan"
         mockState.playerX = 0.4
         mockState.playerY = 0.6
         _G.DoesCurrentMapMatchMapForPlayerLocation = function()
-            return false
+            return mapMatches
         end
         _G.SetMapToPlayerLocation = function()
             syncCalls = syncCalls + 1
             mockState.mapId = 45
+            mockState.mapName = "Deshaan"
+            mapMatches = true
             return SET_MAP_RESULT_MAP_CHANGED
         end
         _G.GetUnitName = function(unitTag)
@@ -805,21 +816,175 @@ return function(T)
         local lastNpc = repo:GetLastInteractedNpc()
         AssertEqual(lastNpc.name, "Guia", "NPC name captured")
         AssertEqual(lastNpc.mapId, 45, "Captured mapId is the synchronized map")
+        AssertEqual(lastNpc.mapName, "Deshaan", "Captured mapName is the synchronized map")
         AssertEqual(lastNpc.zoneId, 104, "NPC zoneId still captured")
         AssertTrue(math.abs(lastNpc.x - 0.4) < 0.0001, "NPC x captured")
         AssertTrue(math.abs(lastNpc.y - 0.6) < 0.0001, "NPC y captured")
 
         SCENE_MANAGER:Show("worldMap")
         syncCalls = 0
+        mapMatches = false
         RPQuest.DialogueInjector:OnChatterBegin()
         AssertEqual(syncCalls, 0, "OnChatterBegin does not force map sync while worldMap is open")
-
+        lastNpc = repo:GetLastInteractedNpc()
+        AssertEqual(lastNpc.zoneId, 104, "Player zoneId remains captured on map mismatch")
+        AssertEqual(lastNpc.mapId, nil, "mapId stays nil when open worldMap is on another map")
+        AssertEqual(lastNpc.x, nil, "x stays nil when open worldMap is on another map")
+        AssertEqual(lastNpc.y, nil, "y stays nil when open worldMap is on another map")
+        AssertEqual(lastNpc.mapName, nil, "mapName stays nil when open worldMap is on another map")
+        AssertEqual(lastNpc.poiIndex, nil, "POI fingerprint stays nil without player map coordinates")
         SCENE_MANAGER:Hide("worldMap")
+
+        SCENE_MANAGER:Show("gamepad_worldMap")
+        syncCalls = 0
+        mapMatches = false
+        RPQuest.DialogueInjector:OnChatterBegin()
+        AssertEqual(syncCalls, 0, "OnChatterBegin does not force map sync while gamepad_worldMap is open")
+        lastNpc = repo:GetLastInteractedNpc()
+        AssertEqual(lastNpc.zoneId, 104, "Player zoneId remains captured with gamepad map mismatch")
+        AssertEqual(lastNpc.mapId, nil, "mapId stays nil when gamepad_worldMap is on another map")
+        AssertEqual(lastNpc.x, nil, "x stays nil when gamepad_worldMap is on another map")
+        AssertEqual(lastNpc.y, nil, "y stays nil when gamepad_worldMap is on another map")
+        AssertEqual(lastNpc.mapName, nil, "mapName stays nil when gamepad_worldMap is on another map")
+
+        SCENE_MANAGER:Hide("gamepad_worldMap")
         _G.DoesCurrentMapMatchMapForPlayerLocation = origDoesMatch
         _G.SetMapToPlayerLocation = origSetPlayer
         _G.GetUnitName = origGetUnitName
         mockState.mapId, mockState.zoneId, mockState.mapName = prevMapId, prevZoneId, prevMapName
         mockState.playerX, mockState.playerY = prevX, prevY
         repo:Initialize({})
+    end)
+
+    RunTest("Issue #507 round 2: v11 with dialogues + targets keeps root map through edit and commit", function()
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({
+            nextId = 2,
+            quests = {
+                {
+                    id = 1,
+                    schemaVersion = 11,
+                    role = RPQuest.Constants.QUEST_ROLE.PREPARED,
+                    lifecycle = RPQuest.Constants.QUEST_LIFECYCLE.DRAFT,
+                    title = "V11 Dialogues And Targets",
+                    description = "Dialogue first in canonical flow",
+                    mapId = 32,
+                    zoneId = 381,
+                    mapName = "Auridon",
+                    targets = {
+                        { name = "Harbor Guard", requiredCount = 1, currentCount = 0 },
+                    },
+                    discoveries = {},
+                    dialogues = {
+                        { npcName = "Harbor Master", zoneId = 381, clue = "Ask", response = "North" },
+                    },
+                },
+            },
+        })
+        local quest = repo:GetQuestById(1)
+        AssertEqual(quest.schemaVersion, 12, "v11 quest migrated to v12")
+        AssertEqual(quest.targets[1].mapId, 32, "Target backfilled mapId from root")
+        AssertEqual(quest.targets[1].mapZoneId, 381, "Target backfilled mapZoneId from root")
+        AssertEqual(quest.targets[1].mapName, "Auridon", "Target backfilled mapName from root")
+        AssertEqual(quest.dialogues[1].mapId, nil, "Legacy dialogue keeps mapId nil")
+        AssertEqual(quest.dialogues[1].mapName, nil, "Legacy dialogue keeps mapName nil")
+        AssertFlowEquals(quest.flow, {
+            { kind = "dialogue", index = 1 },
+            { kind = "target", index = 1 },
+        }, "Canonical flow puts dialogue first")
+
+        local draft = repo:LoadQuestIntoDraft(1)
+        AssertTrue(draft ~= nil, "LoadQuestIntoDraft succeeds")
+        AssertEqual(draft.mapId, 32, "Loaded draft resolves mapId from target sharing dialogue zoneId")
+        AssertEqual(draft.zoneId, 381, "Loaded draft keeps zoneId")
+        AssertEqual(draft.mapName, "Auridon", "Loaded draft resolves mapName from target sharing dialogue zoneId")
+        draft = repo:GetDraft()
+        AssertEqual(draft.mapId, 32, "GetDraft keeps mapId")
+        AssertEqual(draft.zoneId, 381, "GetDraft keeps zoneId")
+        AssertEqual(draft.mapName, "Auridon", "GetDraft keeps mapName")
+
+        local committed = repo:CommitDraftChanges()
+        AssertTrue(committed ~= nil, "CommitDraftChanges succeeds")
+        AssertEqual(committed.mapId, 32, "Committed quest preserves mapId")
+        AssertEqual(committed.zoneId, 381, "Committed quest preserves zoneId")
+        AssertEqual(committed.mapName, "Auridon", "Committed quest preserves mapName")
+        AssertEqual(committed.targets[1].mapId, 32, "Committed target preserves mapId")
+        AssertEqual(committed.targets[1].mapZoneId, 381, "Committed target preserves mapZoneId")
+        AssertEqual(committed.targets[1].mapName, "Auridon", "Committed target preserves mapName")
+        repo:Initialize({})
+    end)
+
+    RunTest("Issue #507 round 2: TutorialQuest Showcases 1, 2 and 3 keep root map fields through LoadQuestIntoDraft/GetDraft", function()
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local expectedMapName = RPQuest.Locale:Get("TUTORIAL_MAP_DAGGERFALL")
+        for step = 1, 3 do
+            local showcase = RPQuest.TutorialQuest:SeedStep(repo, step, false)
+            AssertTrue(showcase ~= nil, "Showcase " .. tostring(step) .. " built")
+            AssertEqual(showcase.mapId, 63, "Showcase " .. tostring(step) .. " root mapId")
+            AssertEqual(showcase.zoneId, 3, "Showcase " .. tostring(step) .. " root zoneId")
+            AssertEqual(showcase.mapName, expectedMapName, "Showcase " .. tostring(step) .. " root mapName")
+            if step <= 2 then
+                AssertEqual(showcase.discoveries[1].mapId, 63, "Showcase " .. tostring(step) .. " discovery mapId")
+                AssertEqual(showcase.discoveries[1].mapName, expectedMapName, "Showcase " .. tostring(step) .. " discovery mapName")
+            else
+                AssertEqual(showcase.targets[1].mapId, 63, "Showcase 3 target mapId")
+                AssertEqual(showcase.targets[1].mapZoneId, 3, "Showcase 3 target mapZoneId")
+                AssertEqual(showcase.targets[1].mapName, expectedMapName, "Showcase 3 target mapName")
+                AssertEqual(showcase.targets[1].zoneId, 3, "Showcase 3 target 3D zoneId preserved")
+            end
+            local draft = repo:LoadQuestIntoDraft(showcase.id)
+            AssertTrue(draft ~= nil, "Showcase " .. tostring(step) .. " loads into draft")
+            AssertEqual(draft.mapId, 63, "Showcase " .. tostring(step) .. " loaded draft mapId")
+            AssertEqual(draft.zoneId, 3, "Showcase " .. tostring(step) .. " loaded draft zoneId")
+            AssertEqual(draft.mapName, expectedMapName, "Showcase " .. tostring(step) .. " loaded draft mapName")
+            draft = repo:GetDraft()
+            AssertEqual(draft.mapId, 63, "Showcase " .. tostring(step) .. " GetDraft mapId")
+            AssertEqual(draft.zoneId, 3, "Showcase " .. tostring(step) .. " GetDraft zoneId")
+            AssertEqual(draft.mapName, expectedMapName, "Showcase " .. tostring(step) .. " GetDraft mapName")
+        end
+        repo:Initialize({})
+    end)
+
+    RunTest("Issue #507 round 2: ShareCodec isolates secondary target map overrides from root map metadata", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        local codec = RPQuest.ShareCodec
+        local quest = {
+            title = "Secondary Target Isolated",
+            description = "Secondary target has mapId but no mapName/mapZoneId",
+            mapId = 32,
+            zoneId = 381,
+            mapName = "Auridon",
+            targetX = 0.5,
+            targetY = 0.5,
+            areaCenterX = 0.5,
+            areaCenterY = 0.5,
+            areaRadius = 0.075,
+            targets = {
+                {
+                    name = "Root Target", requiredCount = 1,
+                    areaCenterX = 0.5, areaCenterY = 0.5, areaRadius = 0.075,
+                },
+                {
+                    name = "Secondary Target", requiredCount = 1, mapId = 45,
+                    areaCenterX = 0.6, areaCenterY = 0.6, areaRadius = 0.075,
+                },
+            },
+            discoveries = {},
+            dialogues = {},
+        }
+        local code, encErr = codec:EncodeQuest(quest)
+        AssertTrue(type(code) == "string" and code:sub(1, 5) == "RPQ3:", "Isolated override quest encodes: " .. tostring(encErr))
+        local decoded, decErr = codec:DecodeQuest(code)
+        AssertTrue(decoded ~= nil, "Isolated override quest decodes: " .. tostring(decErr))
+        AssertEqual(decoded.targets[1].mapId, 32, "Root-inheriting target gets root mapId")
+        AssertEqual(decoded.targets[1].mapZoneId, 381, "Root-inheriting target gets root mapZoneId")
+        AssertEqual(decoded.targets[1].mapName, "Auridon", "Root-inheriting target gets root mapName")
+        AssertEqual(decoded.targets[2].mapId, 45, "Secondary target keeps its own mapId")
+        AssertEqual(decoded.targets[2].mapZoneId, nil, "Secondary target does not inherit root mapZoneId")
+        AssertEqual(decoded.targets[2].mapName, nil, "Secondary target does not inherit root mapName")
+        AssertEqual(decoded.targets[2].zoneId, nil, "Secondary target has no 3D zoneId")
+        AssertEqual(codec:ComputeQuestSignature(quest), codec:ComputeQuestSignature(decoded), "Signature matches isolated target override")
     end)
 end

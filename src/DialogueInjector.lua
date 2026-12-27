@@ -262,13 +262,26 @@ function DialogueInjector:OnChatterBegin()
         return nil
     end
     local zoneId = GetCurrentPlayerZoneId()
-    if not SCENE_MANAGER:IsShowing("worldMap") and not DoesCurrentMapMatchMapForPlayerLocation() then
+    if not SCENE_MANAGER:IsShowing("worldMap")
+        and not SCENE_MANAGER:IsShowing("gamepad_worldMap")
+        and not DoesCurrentMapMatchMapForPlayerLocation() then
         SetMapToPlayerLocation()
     end
-    local mapId = GetCurrentMapId() or 0
-    local px, py = GetMapPlayerPosition("player")
-    local poiIndex, masterPoiCompleted = Addon.WorldProfile:FindNearestZonePOI(zoneId, px, py)
-    return Addon.QuestRepository:SetLastInteractedNpc(npcName, zoneId, poiIndex, masterPoiCompleted, mapId, px, py)
+    local mapMatchesPlayer = (DoesCurrentMapMatchMapForPlayerLocation() == true)
+    local mapId = nil
+    local px = nil
+    local py = nil
+    local mapName = nil
+    local poiIndex, masterPoiCompleted = nil, nil
+    if mapMatchesPlayer then
+        mapId = GetCurrentMapId() or 0
+        px, py = GetMapPlayerPosition("player")
+        mapName = GetMapName()
+        if px and py then
+            poiIndex, masterPoiCompleted = Addon.WorldProfile:FindNearestZonePOI(zoneId, px, py)
+        end
+    end
+    return Addon.QuestRepository:SetLastInteractedNpc(npcName, zoneId, poiIndex, masterPoiCompleted, mapId, px, py, mapName)
 end
 
 function DialogueInjector:InstallHooks()

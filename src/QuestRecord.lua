@@ -169,7 +169,7 @@ function QuestRecord:BuildQuestRecord(repo, id, title, description, targets, dat
     local dialogues = Addon.QuestDraftStore:CloneDialoguesList(data.dialogues, data.clue, resolvedRole == roles.RECEIVED)
     local flow = Addon.QuestDraftStore:NormalizeFlow(nil, data.flow, discoveries, dialogues, targets)
 
-    return {
+    local record = {
         id = id,
         schemaVersion = schemaVersion,
         title = title,
@@ -220,6 +220,8 @@ function QuestRecord:BuildQuestRecord(repo, id, title, description, targets, dat
         failureReported = (data.failureReported == true),
         deliveries = type(data.deliveries) == "table" and data.deliveries or {},
     }
+    Addon.QuestDraftStore:BackfillMapMetadata(record)
+    return record
 end
 
 local function ClonePreparedQuestRecord(repo, source)

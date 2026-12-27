@@ -298,24 +298,7 @@ QuestMigration.SCHEMA_MIGRATORS[11] = function(quest)
     if type(quest) ~= "table" then
         return true
     end
-    local rootMapId = math.floor(tonumber(quest.mapId) or 0)
-    local rootZoneId = math.floor(tonumber(quest.zoneId) or 0)
-    local rootMapName = type(quest.mapName) == "string" and quest.mapName or ""
-    if (rootMapId > 0 or rootZoneId > 0) and type(quest.targets) == "table" then
-        for _, target in ipairs(quest.targets) do
-            if type(target) == "table" and (tonumber(target.mapId) or 0) <= 0 then
-                if rootMapId > 0 then
-                    target.mapId = rootMapId
-                end
-                if rootZoneId > 0 then
-                    target.mapZoneId = rootZoneId
-                end
-                if rootMapName ~= "" then
-                    target.mapName = rootMapName
-                end
-            end
-        end
-    end
+    Addon.QuestDraftStore:BackfillMapMetadata(quest)
     quest.flow = Addon.QuestDraftStore:NormalizeFlow(nil, quest.flow, quest.discoveries, quest.dialogues, quest.targets)
     return true
 end
