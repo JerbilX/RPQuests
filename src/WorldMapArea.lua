@@ -1,5 +1,6 @@
 -- Ref: docs/adr/0003-integracion-nativa-ui-diario-mapa-y-hud.md
 -- Ref: docs/adr/0004-objetivos-multiples-inferidos-por-reticula.md
+-- Ref: docs/adr/0006-puntos-de-descubrimiento-ocultos.md
 -- Ref: docs/adr/0007-dialogos-inyectados-en-npcs-nativos.md
 -- Ref: docs/adr/0014-areas-por-objetivo-mensajes-eliminacion-y-visibilidad-mapa.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
@@ -10,6 +11,7 @@ local Addon = RPQuest
 
 Addon.WorldMapArea = {}
 local WorldMapArea = Addon.WorldMapArea
+local MapTargetResolver = Addon.MapTargetResolver
 
 local PIN_TYPE_STRING = Addon.Constants.UI.PIN_TYPE_STRING
 local LOCATION_PIN_TYPE_STRING = Addon.Constants.UI.LOCATION_PIN_TYPE_STRING
@@ -18,17 +20,6 @@ local ZOOM_OUT_PIN_TYPE_STRING = Addon.Constants.UI.ZOOM_OUT_PIN_TYPE_STRING
 local TARGET_PING_PIN_TYPE_STRING = Addon.Constants.UI.TARGET_PING_PIN_TYPE_STRING
 local MAP_LISTENER_NAME = "RPQuest_WorldMapArea"
 local DRAFT_PIN_TAG = "__RPQUEST_DRAFT__"
-
-local function NormalizeEsoResourceName(rawName)
-    if type(rawName) ~= "string" or rawName == "" then
-        return ""
-    end
-    local formatted = zo_strformat("<<C:1>>", rawName)
-    if type(formatted) == "string" and formatted ~= "" then
-        return formatted
-    end
-    return rawName
-end
 
 local function IsDraftPinTag(questId, draft)
     if questId == DRAFT_PIN_TAG then
@@ -123,32 +114,6 @@ local function OpenWorldMapScene()
     else
         MAIN_MENU_KEYBOARD:ShowCategory(MENU_CATEGORY_MAP)
     end
-end
-
-local function IsEditModeQuest(quest)
-    local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft()
-    return draft ~= nil and quest == draft
-end
-
-local function IsActivelyTestingPreparedQuest(quest)
-    if type(quest) ~= "table" or not Addon.QuestRepository then
-        return false
-    end
-    if not Addon.QuestRepository:IsPreparedQuest(quest) then
-        return false
-    end
-    local activeQuest = Addon.QuestRepository:GetActiveQuest()
-    return activeQuest ~= nil and (activeQuest == quest or (quest.id ~= nil and activeQuest.id == quest.id))
-end
-
-local function IsCreatorDiscoveryQuest(quest)
-    if IsEditModeQuest(quest) then
-        return true
-    end
-    if Addon.QuestRepository ~= nil and Addon.QuestRepository:IsPreparedQuest(quest) then
-        return not IsActivelyTestingPreparedQuest(quest)
-    end
-    return false
 end
 
 function WorldMapArea:Initialize()
@@ -254,7 +219,7 @@ function WorldMapArea:Initialize()
             local tooltip = InformationTooltip
             if tooltip and tooltip.AddLine then
                 AddTooltipHeader(tooltip, targetQuest)
-                if IsCreatorDiscoveryQuest(targetQuest) then
+                if MapTargetResolver:IsCreatorDiscoveryQuest(targetQuest) then
                     local msg = tostring(discovery.message or ""):gsub("[\r\n]+", " ")
                     if #msg > 60 then
                         msg = msg:sub(1, 57) .. "..."
@@ -409,73 +374,6 @@ function WorldMapArea:Initialize()
     self:RequestRefreshPins()
 end
 
-local function IsTargetPending(target)
-    return type(target) == "table" and (target.currentCount or 0) < (target.requiredCount or 1)
-end
-
-local function ResolveItemMapId(quest, item)
-    if type(item) == "table" then
-        local itemMapId = tonumber(item.mapId) or 0
-        if itemMapId <= 0 then
-            local zoneId = tonumber(item.mapZoneId) or tonumber(item.zoneId) or 0
-            if zoneId > 0 then
-                itemMapId = tonumber(GetMapIdByZoneId(zoneId)) or 0
-            end
-        end
-        if itemMapId > 0 then
-            return itemMapId
-        end
-    end
-    return tonumber(quest and quest.mapId) or 0
-end
-
-local function ResolveQuestSearchArea(quest)
-    if type(quest) ~= "table" then
-        return nil, nil, nil
-    end
-    if type(quest.targets) == "table" then
-        for _, t in ipairs(quest.targets) do
-            if IsTargetPending(t) and t.areaCenterX and t.areaCenterY and t.areaRadius and t.areaRadius > 0 then
-                return t.areaCenterX, t.areaCenterY, t.areaRadius
-            end
-        end
-    end
-    if quest.areaCenterX and quest.areaCenterY and quest.areaRadius and quest.areaRadius > 0 then
-        return quest.areaCenterX, quest.areaCenterY, quest.areaRadius
-    end
-    return nil, nil, nil
-end
-
-local function ShouldShowSearchAreas(quest)
-    if IsEditModeQuest(quest) then
-        return true
-    end
-    if quest.showSearchAreas ~= nil then
-        return quest.showSearchAreas == true
-    end
-    return Addon.QuestRepository and Addon.QuestRepository:GetSetting("showSearchAreas") == true
-end
-
-local function ShouldShowLocationAreas(quest)
-    if IsEditModeQuest(quest) then
-        return true
-    end
-    if quest.showLocationAreas ~= nil then
-        return quest.showLocationAreas == true
-    end
-    return Addon.QuestRepository and Addon.QuestRepository:GetSetting("showLocationAreas") == true
-end
-
-local function ShouldShowDiscoveryAreas(quest)
-    if IsCreatorDiscoveryQuest(quest) then
-        return true
-    end
-    if quest.showDiscoveryAreas ~= nil then
-        return quest.showDiscoveryAreas == true
-    end
-    return Addon.QuestRepository and Addon.QuestRepository:GetSetting("showDiscoveryAreas") == true
-end
-
 local function IsCurrentMapEligibleForQuestArea(quest)
     if not quest or quest.completed or quest.failed then
         return false
@@ -494,15 +392,15 @@ local function IsCurrentMapEligibleForQuestArea(quest)
 end
 
 function WorldMapArea:ShouldRenderOnCurrentMap(quest)
-    if not IsCurrentMapEligibleForQuestArea(quest) or not ShouldShowSearchAreas(quest) then
+    if not IsCurrentMapEligibleForQuestArea(quest) or not MapTargetResolver:ShouldShowSearchAreas(quest) then
         return false
     end
 
     local currentMapId = GetCurrentMapId()
     if type(quest.targets) == "table" then
         for _, t in ipairs(quest.targets) do
-            if IsTargetPending(t) and t.areaCenterX and t.areaCenterY and t.areaRadius and t.areaRadius > 0 then
-                local targetMapId = ResolveItemMapId(quest, t)
+            if MapTargetResolver:IsTargetPending(t) and t.areaCenterX and t.areaCenterY and t.areaRadius and t.areaRadius > 0 then
+                local targetMapId = MapTargetResolver:ResolveItemMapId(quest, t)
                 if targetMapId > 0 and currentMapId and targetMapId == currentMapId then
                     return true
                 end
@@ -520,7 +418,7 @@ function WorldMapArea:ShouldRenderOnCurrentMap(quest)
 end
 
 function WorldMapArea:ShouldRenderLocationAreasOnCurrentMap(quest)
-    if not IsCurrentMapEligibleForQuestArea(quest) or not ShouldShowLocationAreas(quest) then
+    if not IsCurrentMapEligibleForQuestArea(quest) or not MapTargetResolver:ShouldShowLocationAreas(quest) then
         return false
     end
 
@@ -531,9 +429,9 @@ function WorldMapArea:ShouldRenderLocationAreasOnCurrentMap(quest)
     local currentMapId = GetCurrentMapId()
     local questZoneId = tonumber(quest.zoneId) or 0
     for _, t in ipairs(quest.targets) do
-        if IsTargetPending(t) and t.worldX ~= nil and t.worldZ ~= nil then
+        if MapTargetResolver:IsTargetPending(t) and t.worldX ~= nil and t.worldZ ~= nil then
             local tz = tonumber(t.zoneId) or questZoneId
-            local targetMapId = ResolveItemMapId(quest, t)
+            local targetMapId = MapTargetResolver:ResolveItemMapId(quest, t)
             if tz > 0 and targetMapId > 0 and currentMapId and targetMapId == currentMapId then
                 return true
             end
@@ -563,7 +461,7 @@ local function IsDiscoveryVisibleOnMap(quest, index, discovery, isCreator)
 end
 
 function WorldMapArea:ShouldRenderDiscoveryAreasOnCurrentMap(quest)
-    if not IsCurrentMapEligibleForQuestArea(quest) or not ShouldShowDiscoveryAreas(quest) then
+    if not IsCurrentMapEligibleForQuestArea(quest) or not MapTargetResolver:ShouldShowDiscoveryAreas(quest) then
         return false
     end
 
@@ -572,13 +470,13 @@ function WorldMapArea:ShouldRenderDiscoveryAreasOnCurrentMap(quest)
     end
 
     local currentMapId = GetCurrentMapId()
-    local isCreator = IsCreatorDiscoveryQuest(quest)
+    local isCreator = MapTargetResolver:IsCreatorDiscoveryQuest(quest)
     local questZoneId = tonumber(quest.zoneId) or 0
     for i, d in ipairs(quest.discoveries) do
         if IsDiscoveryVisibleOnMap(quest, i, d, isCreator) then
             local hasWorld = d.worldX ~= nil and d.worldZ ~= nil and ((tonumber(d.zoneId) or questZoneId) > 0)
             local hasMapXY = d.x ~= nil and d.y ~= nil and d.x > 0 and d.x < 1 and d.y > 0 and d.y < 1
-            local discoveryMapId = ResolveItemMapId(quest, d)
+            local discoveryMapId = MapTargetResolver:ResolveItemMapId(quest, d)
             if (hasWorld or hasMapXY) and discoveryMapId > 0 and currentMapId and discoveryMapId == currentMapId then
                 return true
             end
@@ -588,159 +486,11 @@ function WorldMapArea:ShouldRenderDiscoveryAreasOnCurrentMap(quest)
     return false
 end
 
-local function GetQuestFlowSteps(quest)
-    if type(quest.flow) == "table" and #quest.flow > 0 then
-        return quest.flow
-    end
-    local steps = {}
-    if type(quest.discoveries) == "table" then
-        for i = 1, #quest.discoveries do
-            table.insert(steps, { kind = "discovery", index = i })
-        end
-    end
-    if type(quest.dialogues) == "table" then
-        for i = 1, #quest.dialogues do
-            table.insert(steps, { kind = "dialogue", index = i })
-        end
-    end
-    if type(quest.targets) == "table" then
-        for i = 1, #quest.targets do
-            table.insert(steps, { kind = "target", index = i })
-        end
-    end
-    return steps
-end
-
-local function GetFlowStepEntry(quest, step)
-    if type(step) ~= "table" then
-        return nil
-    end
-    local collection
-    if step.kind == "discovery" then
-        collection = quest.discoveries
-    elseif step.kind == "dialogue" then
-        collection = quest.dialogues
-    elseif step.kind == "target" then
-        collection = quest.targets
-    end
-    if type(collection) ~= "table" then
-        return nil
-    end
-    local entry = collection[step.index]
-    if type(entry) ~= "table" then
-        return nil
-    end
-    return entry
-end
-
-local function GetFlowEntryZoneId(entry)
-    local zoneId = tonumber(entry.mapZoneId) or 0
-    if zoneId <= 0 then
-        zoneId = tonumber(entry.zoneId) or 0
-    end
-    return zoneId
-end
-
-local function GetFlowEntryWorldZoneId(quest, entry)
-    local zoneId = tonumber(entry.zoneId) or 0
-    if zoneId <= 0 then
-        zoneId = tonumber(entry.mapZoneId) or 0
-    end
-    if zoneId <= 0 then
-        zoneId = tonumber(quest.zoneId) or 0
-    end
-    return zoneId
-end
-
-local function IsFlowStepPending(kind, entry)
-    if type(entry) ~= "table" then
-        return false
-    end
-    if kind == "discovery" then
-        return entry.discovered ~= true
-    elseif kind == "dialogue" then
-        return entry.executed ~= true
-    elseif kind == "target" then
-        return (tonumber(entry.currentCount) or 0) < (tonumber(entry.requiredCount) or 1)
-    end
-    return false
-end
-
-local function IsFlowLayerVisible(quest, kind)
-    if kind == "discovery" then
-        return ShouldShowDiscoveryAreas(quest)
-    elseif kind == "target" then
-        return ShouldShowSearchAreas(quest) or ShouldShowLocationAreas(quest)
-    end
-    return true
-end
-
-local function GetFlowEntryWorldPosition(quest, entry)
-    if type(entry) ~= "table" or entry.worldX == nil or entry.worldZ == nil then
-        return nil
-    end
-    local zoneId = GetFlowEntryWorldZoneId(quest, entry)
-    if zoneId <= 0 then
-        return nil
-    end
-    return zoneId, tonumber(entry.worldX) or 0, tonumber(entry.worldY) or 0, tonumber(entry.worldZ) or 0
-end
-
-local function ResolveQuestRootWorldPosition(quest)
-    local questZoneId = tonumber(quest.zoneId) or 0
-    if questZoneId > 0 and quest.worldX ~= nil and quest.worldZ ~= nil then
-        return questZoneId, tonumber(quest.worldX) or 0, tonumber(quest.worldY) or 0, tonumber(quest.worldZ) or 0
-    end
-    return nil
-end
-
-local function ResolveQuestWorldPosition(quest)
-    if type(quest) ~= "table" then
-        return nil
-    end
-
-    local isCreatorMode = IsCreatorDiscoveryQuest(quest)
-    local steps = GetQuestFlowSteps(quest)
-    local firstPendingStep = nil
-    local firstPendingEntry = nil
-    for _, step in ipairs(steps) do
-        local entry = GetFlowStepEntry(quest, step)
-        if entry and IsFlowStepPending(step.kind, entry) then
-            firstPendingStep = step
-            firstPendingEntry = entry
-            break
-        end
-    end
-
-    if not isCreatorMode and firstPendingStep then
-        if not IsFlowLayerVisible(quest, firstPendingStep.kind) then
-            return nil
-        end
-        local stepZoneId, stepWorldX, stepWorldY, stepWorldZ = GetFlowEntryWorldPosition(quest, firstPendingEntry)
-        if stepZoneId then
-            return stepZoneId, stepWorldX, stepWorldY, stepWorldZ
-        end
-        return ResolveQuestRootWorldPosition(quest)
-    end
-
-    for _, step in ipairs(steps) do
-        local entry = GetFlowStepEntry(quest, step)
-        if entry and IsFlowLayerVisible(quest, step.kind) then
-            local stepZoneId, stepWorldX, stepWorldY, stepWorldZ = GetFlowEntryWorldPosition(quest, entry)
-            if stepZoneId then
-                return stepZoneId, stepWorldX, stepWorldY, stepWorldZ
-            end
-        end
-    end
-
-    return ResolveQuestRootWorldPosition(quest)
-end
-
 function WorldMapArea:ShouldRenderZoomOutOnCurrentMap(quest)
     if not quest or quest.completed or quest.failed then
         return false
     end
-    if not ShouldShowSearchAreas(quest) and not ShouldShowLocationAreas(quest) and not ShouldShowDiscoveryAreas(quest) then
+    if not MapTargetResolver:ShouldShowSearchAreas(quest) and not MapTargetResolver:ShouldShowLocationAreas(quest) and not MapTargetResolver:ShouldShowDiscoveryAreas(quest) then
         return false
     end
 
@@ -763,18 +513,18 @@ function WorldMapArea:ShouldRenderZoomOutOnCurrentMap(quest)
         return false
     end
 
-    local mode = IsEditModeQuest(quest) and "editor" or "player"
+    local mode = MapTargetResolver:IsEditModeQuest(quest) and "editor" or "player"
     local activeMapId = self:ResolveQuestMapTarget(quest, { mode = mode })
     if activeMapId and activeMapId > 0 and currentMapId == activeMapId then
         return false
     end
 
-    local worldZoneId = ResolveQuestWorldPosition(quest)
+    local worldZoneId = MapTargetResolver:ResolveQuestWorldPosition(quest)
     if not worldZoneId then
-        for _, step in ipairs(GetQuestFlowSteps(quest)) do
-            local entry = GetFlowStepEntry(quest, step)
-            if entry and IsFlowLayerVisible(quest, step.kind) then
-                local stepMapId = ResolveItemMapId(quest, entry)
+        for _, step in ipairs(MapTargetResolver:GetQuestFlowSteps(quest)) do
+            local entry = MapTargetResolver:GetFlowStepEntry(quest, step)
+            if entry and MapTargetResolver:IsFlowLayerVisible(quest, step.kind) then
+                local stepMapId = MapTargetResolver:ResolveItemMapId(quest, entry)
                 if stepMapId > 0 and stepMapId == currentMapId then
                     return false
                 end
@@ -786,7 +536,7 @@ function WorldMapArea:ShouldRenderZoomOutOnCurrentMap(quest)
 end
 
 function WorldMapArea:ProjectQuestToCurrentMap(quest)
-    local zoneId, worldX, worldY, worldZ = ResolveQuestWorldPosition(quest)
+    local zoneId, worldX, worldY, worldZ = MapTargetResolver:ResolveQuestWorldPosition(quest)
     if not zoneId or not worldX or not worldZ then
         return nil, nil
     end
@@ -979,8 +729,8 @@ function WorldMapArea:OnLayoutPins(pinManager)
     local currentMapId = GetCurrentMapId()
     local createdAny = false
     for i, t in ipairs(targetQuest.targets or {}) do
-        if IsTargetPending(t) and t.areaCenterX and t.areaCenterY and t.areaRadius and t.areaRadius > 0 then
-            local targetMapId = ResolveItemMapId(targetQuest, t)
+        if MapTargetResolver:IsTargetPending(t) and t.areaCenterX and t.areaCenterY and t.areaRadius and t.areaRadius > 0 then
+            local targetMapId = MapTargetResolver:ResolveItemMapId(targetQuest, t)
             if targetMapId > 0 and currentMapId and targetMapId == currentMapId then
                 local effectiveRadius = self:GetEffectiveAreaRadius(t.areaRadius)
                 local pinTag = { questId = questTag, targetIndex = i, kind = "search" }
@@ -1016,54 +766,12 @@ function WorldMapArea:OnLayoutPins(pinManager)
     end
 end
 
-local function ProjectWorldAreaToCurrentMap(quest, item)
-    if type(item) ~= "table" or item.worldX == nil or item.worldZ == nil then
-        return nil, nil, nil
-    end
-
-    local zoneId = tonumber(item.zoneId) or (quest and tonumber(quest.zoneId)) or 0
-    if zoneId <= 0 then
-        return nil, nil, nil
-    end
-
-    local worldX = tonumber(item.worldX)
-    local worldY = tonumber(item.worldY) or 0
-    local worldZ = tonumber(item.worldZ)
-    if not worldX or not worldZ then
-        return nil, nil, nil
-    end
-
-    local normX, normY = GetNormalizedWorldPosition(zoneId, worldX, worldY, worldZ)
-    if not normX or not normY or normX <= 0 or normX >= 1 or normY <= 0 or normY >= 1 then
-        return nil, nil, nil
-    end
-
-    local worldRadius = tonumber(item.radius) or Addon.Constants.DISCOVERY_RADIUS.MEDIUM
-    if worldRadius <= 0 then
-        worldRadius = Addon.Constants.DISCOVERY_RADIUS.MEDIUM
-    end
-
-    local edgeX, edgeY = GetNormalizedWorldPosition(zoneId, worldX + worldRadius, worldY, worldZ)
-    local normRadius
-    if edgeX and edgeY then
-        local dx = edgeX - normX
-        local dy = edgeY - normY
-        normRadius = math.sqrt((dx * dx) + (dy * dy))
-    end
-
-    if not normRadius or normRadius <= 0 then
-        normRadius = 0.015
-    end
-
-    return normX, normY, normRadius
-end
-
 function WorldMapArea:ProjectTargetLocationToCurrentMap(quest, target)
-    return ProjectWorldAreaToCurrentMap(quest, target)
+    return MapTargetResolver:ProjectWorldAreaToCurrentMap(quest, target)
 end
 
 function WorldMapArea:ProjectDiscoveryToCurrentMap(quest, discovery)
-    local normX, normY, normRadius = ProjectWorldAreaToCurrentMap(quest, discovery)
+    local normX, normY, normRadius = MapTargetResolver:ProjectWorldAreaToCurrentMap(quest, discovery)
     if normX and normY and normRadius then
         return normX, normY, normRadius
     end
@@ -1087,8 +795,8 @@ function WorldMapArea:OnLayoutLocationPins(pinManager)
     local color = Addon.Constants.UI.LOCATION_AREA_COLOR
     local currentMapId = GetCurrentMapId()
     for i, t in ipairs(targetQuest.targets or {}) do
-        if IsTargetPending(t) then
-            local targetMapId = ResolveItemMapId(targetQuest, t)
+        if MapTargetResolver:IsTargetPending(t) then
+            local targetMapId = MapTargetResolver:ResolveItemMapId(targetQuest, t)
             if targetMapId > 0 and currentMapId and targetMapId == currentMapId then
                 local locX, locY, locRadius = self:ProjectTargetLocationToCurrentMap(targetQuest, t)
                 if locX and locY and locRadius and locRadius > 0 then
@@ -1139,12 +847,12 @@ function WorldMapArea:OnLayoutDiscoveryPins(pinManager)
         return
     end
 
-    local isCreator = IsCreatorDiscoveryQuest(targetQuest)
+    local isCreator = MapTargetResolver:IsCreatorDiscoveryQuest(targetQuest)
     local color = Addon.Constants.UI.DISCOVERY_AREA_COLOR
     local currentMapId = GetCurrentMapId()
     for i, d in ipairs(targetQuest.discoveries or {}) do
         if IsDiscoveryVisibleOnMap(targetQuest, i, d, isCreator) then
-            local discoveryMapId = ResolveItemMapId(targetQuest, d)
+            local discoveryMapId = MapTargetResolver:ResolveItemMapId(targetQuest, d)
             if discoveryMapId > 0 and currentMapId and discoveryMapId == currentMapId then
                 local discX, discY, discRadius = self:ProjectDiscoveryToCurrentMap(targetQuest, d)
                 if discX and discY and discRadius and discRadius > 0 then
@@ -1287,310 +995,8 @@ function WorldMapArea:RefreshPins()
     end
 end
 
-local function NormalizeResolutionOptions(targetIndexOrOptions)
-    if type(targetIndexOrOptions) == "number" then
-        return { targetIndex = targetIndexOrOptions }
-    end
-    if type(targetIndexOrOptions) == "table" then
-        return targetIndexOrOptions
-    end
-    return {}
-end
-
-local function ResolveFlowEntryMapId(quest, entry)
-    local mapId = tonumber(entry.mapId) or 0
-    if mapId > 0 then
-        return mapId
-    end
-    local zoneId = GetFlowEntryZoneId(entry)
-    if zoneId > 0 then
-        local resolvedMapId = tonumber(GetMapIdByZoneId(zoneId)) or 0
-        if resolvedMapId > 0 then
-            return resolvedMapId
-        end
-    else
-        local hasOwnCoordinates = (entry.areaCenterX ~= nil and entry.areaCenterY ~= nil)
-            or (entry.targetX ~= nil and entry.targetY ~= nil)
-            or (entry.x ~= nil and entry.y ~= nil)
-            or (entry.worldX ~= nil and entry.worldZ ~= nil)
-        if hasOwnCoordinates then
-            local questMapId = tonumber(quest.mapId) or 0
-            if questMapId > 0 then
-                return questMapId
-            end
-            local questZoneId = tonumber(quest.zoneId) or 0
-            if questZoneId > 0 then
-                local resolvedQuestMapId = tonumber(GetMapIdByZoneId(questZoneId)) or 0
-                if resolvedQuestMapId > 0 then
-                    return resolvedQuestMapId
-                end
-            end
-        end
-    end
-    return 0
-end
-
-local function ResolveFlowEntryMapName(entry, mapId)
-    if type(entry.mapName) == "string" and entry.mapName ~= "" then
-        return entry.mapName
-    end
-    if mapId > 0 then
-        local mapName = NormalizeEsoResourceName(GetMapNameById(mapId))
-        if mapName ~= "" then
-            return mapName
-        end
-    end
-    local zoneId = GetFlowEntryZoneId(entry)
-    if zoneId > 0 then
-        local zoneName = NormalizeEsoResourceName(GetZoneNameById(zoneId))
-        if zoneName ~= "" then
-            return zoneName
-        end
-    end
-    return ""
-end
-
-local function ResolveFlowEntryPan(quest, entry, mapId)
-    if entry.areaCenterX and entry.areaCenterY then
-        return tonumber(entry.areaCenterX), tonumber(entry.areaCenterY), false
-    end
-    if entry.x and entry.y and entry.x > 0 and entry.x < 1 and entry.y > 0 and entry.y < 1 then
-        return tonumber(entry.x), tonumber(entry.y), false
-    end
-    local needsWorldProjection = false
-    if entry.worldX ~= nil and entry.worldZ ~= nil then
-        local zoneId = GetFlowEntryZoneId(entry)
-        if zoneId <= 0 then
-            zoneId = tonumber(quest.zoneId) or 0
-        end
-        if zoneId > 0 then
-            local currentMapId = tonumber(GetCurrentMapId()) or 0
-            if currentMapId == mapId then
-                local px, py = GetNormalizedWorldPosition(zoneId, tonumber(entry.worldX), tonumber(entry.worldY) or 0, tonumber(entry.worldZ))
-                if px and py and px > 0 and px < 1 and py > 0 and py < 1 then
-                    return px, py, false
-                end
-            else
-                needsWorldProjection = true
-            end
-        end
-    end
-    if entry.targetX and entry.targetY then
-        return tonumber(entry.targetX), tonumber(entry.targetY), needsWorldProjection
-    end
-    return nil, nil, needsWorldProjection
-end
-
-local function BuildFlowResolution(quest, step, entry, pending, selected, mode)
-    local mapId = ResolveFlowEntryMapId(quest, entry)
-    if mapId <= 0 then
-        return nil
-    end
-    local panX, panY, needsWorldProjection = ResolveFlowEntryPan(quest, entry, mapId)
-    local allowPan = true
-    local hiddenDiscovery = false
-    if step.kind == "discovery" then
-        local canShowCoordinates = (mode == "editor") or ShouldShowDiscoveryAreas(quest)
-        if not canShowCoordinates then
-            allowPan = false
-            hiddenDiscovery = true
-            panX = nil
-            panY = nil
-            needsWorldProjection = false
-        end
-    end
-    local allowPing = selected and step.kind == "target" and allowPan and panX ~= nil and panY ~= nil
-    return {
-        kind = step.kind,
-        index = step.index,
-        entry = entry,
-        mapId = mapId,
-        mapName = ResolveFlowEntryMapName(entry, mapId),
-        panX = panX,
-        panY = panY,
-        needsWorldProjection = needsWorldProjection,
-        pending = pending,
-        selected = selected,
-        allowPan = allowPan,
-        allowPing = allowPing,
-        hiddenDiscovery = hiddenDiscovery,
-    }
-end
-
 function WorldMapArea:ResolveQuestMapTarget(quest, targetIndexOrOptions)
-    if type(quest) ~= "table" then
-        return 0, nil, nil, nil
-    end
-    local options = NormalizeResolutionOptions(targetIndexOrOptions)
-    local mode = options.mode or "player"
-    local flowIndex = tonumber(options.flowIndex)
-    local targetIndex = tonumber(options.targetIndex)
-    local discoveryIndex = tonumber(options.discoveryIndex)
-    local dialogueIndex = tonumber(options.dialogueIndex)
-    local steps = GetQuestFlowSteps(quest)
-
-    if mode == "editor" then
-        if flowIndex then
-            local step = steps[flowIndex]
-            local entry = GetFlowStepEntry(quest, step)
-            if entry then
-                local resolution = BuildFlowResolution(quest, step, entry, IsFlowStepPending(step.kind, entry), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
-            end
-        elseif targetIndex then
-            local target = type(quest.targets) == "table" and quest.targets[targetIndex] or nil
-            if type(target) == "table" then
-                local step = { kind = "target", index = targetIndex }
-                local resolution = BuildFlowResolution(quest, step, target, IsFlowStepPending("target", target), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
-            end
-        elseif discoveryIndex then
-            local discovery = type(quest.discoveries) == "table" and quest.discoveries[discoveryIndex] or nil
-            if type(discovery) == "table" then
-                local step = { kind = "discovery", index = discoveryIndex }
-                local resolution = BuildFlowResolution(quest, step, discovery, IsFlowStepPending("discovery", discovery), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
-            end
-        elseif dialogueIndex then
-            local dialogue = type(quest.dialogues) == "table" and quest.dialogues[dialogueIndex] or nil
-            if type(dialogue) == "table" then
-                local step = { kind = "dialogue", index = dialogueIndex }
-                local resolution = BuildFlowResolution(quest, step, dialogue, IsFlowStepPending("dialogue", dialogue), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
-            end
-        end
-        for _, step in ipairs(steps) do
-            local entry = GetFlowStepEntry(quest, step)
-            if entry then
-                local resolution = BuildFlowResolution(quest, step, entry, IsFlowStepPending(step.kind, entry), false, mode)
-                if resolution then
-                    resolution.allowPing = (step.kind == "target" and resolution.allowPan)
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
-            end
-        end
-    else
-        if targetIndex and not flowIndex then
-            local target = type(quest.targets) == "table" and quest.targets[targetIndex] or nil
-            if type(target) == "table" then
-                local step = { kind = "target", index = targetIndex }
-                local resolution = BuildFlowResolution(quest, step, target, IsFlowStepPending("target", target), true, mode)
-                if resolution then
-                    return resolution.mapId, resolution.panX, resolution.panY, resolution
-                end
-            end
-        end
-
-        local firstPendingResolution = nil
-        local firstAnyResolution = nil
-        for _, step in ipairs(steps) do
-            local entry = GetFlowStepEntry(quest, step)
-            if entry then
-                local pending = IsFlowStepPending(step.kind, entry)
-                local resolution = BuildFlowResolution(quest, step, entry, pending, false, mode)
-                if resolution then
-                    if pending then
-                        firstPendingResolution = resolution
-                        break
-                    end
-                    if not firstAnyResolution then
-                        firstAnyResolution = resolution
-                    end
-                end
-            end
-        end
-        local chosen = firstPendingResolution or firstAnyResolution
-        if chosen then
-            chosen.allowPing = false
-            return chosen.mapId, chosen.panX, chosen.panY, chosen
-        end
-    end
-
-    local mapId = tonumber(quest.mapId) or 0
-    local areaCX, areaCY = ResolveQuestSearchArea(quest)
-    local panX = areaCX or quest.targetX
-    local panY = areaCY or quest.targetY
-
-    if (mapId <= 0 or not panX or not panY) and type(quest.targets) == "table" then
-        for _, t in ipairs(quest.targets) do
-            if type(t) == "table" then
-                if mapId <= 0 and (tonumber(t.mapId) or 0) > 0 then
-                    mapId = tonumber(t.mapId)
-                end
-                if (not panX or not panY) and (t.areaCenterX and t.areaCenterY) then
-                    panX, panY = t.areaCenterX, t.areaCenterY
-                elseif (not panX or not panY) and t.targetX and t.targetY then
-                    panX, panY = t.targetX, t.targetY
-                end
-            end
-        end
-    end
-
-    if (mapId <= 0 or not panX or not panY) and type(quest.discoveries) == "table" then
-        for _, d in ipairs(quest.discoveries) do
-            if type(d) == "table" then
-                if mapId <= 0 and (tonumber(d.mapId) or 0) > 0 then
-                    mapId = tonumber(d.mapId)
-                end
-                if (not panX or not panY) and d.x and d.y then
-                    panX, panY = d.x, d.y
-                end
-            end
-        end
-    end
-
-    local mapName = type(quest.mapName) == "string" and quest.mapName or ""
-    if mapName == "" and mapId > 0 then
-        local resolvedMapName = NormalizeEsoResourceName(GetMapNameById(mapId))
-        if resolvedMapName ~= "" then
-            mapName = resolvedMapName
-        end
-    elseif mapName == "" and mapId <= 0 then
-        local questZoneId = tonumber(quest.zoneId) or 0
-        if questZoneId > 0 then
-            local resolvedMapId = tonumber(GetMapIdByZoneId(questZoneId)) or 0
-            if resolvedMapId > 0 then
-                mapId = resolvedMapId
-                local resolvedMapName = NormalizeEsoResourceName(GetMapNameById(mapId))
-                if resolvedMapName ~= "" then
-                    mapName = resolvedMapName
-                end
-            end
-        end
-    end
-    if mapName == "" then
-        local questZoneId = tonumber(quest.zoneId) or 0
-        if questZoneId > 0 then
-            local resolvedZoneName = NormalizeEsoResourceName(GetZoneNameById(questZoneId))
-            if resolvedZoneName ~= "" then
-                mapName = resolvedZoneName
-            end
-        end
-    end
-
-    return mapId, panX, panY, {
-        kind = "quest",
-        index = nil,
-        entry = nil,
-        mapId = mapId,
-        mapName = mapName,
-        panX = panX,
-        panY = panY,
-        needsWorldProjection = false,
-        pending = false,
-        selected = false,
-        allowPan = true,
-        allowPing = false,
-        hiddenDiscovery = false,
-    }
+    return MapTargetResolver:ResolveQuestMapTarget(quest, targetIndexOrOptions)
 end
 
 function WorldMapArea:HasMapLocation(quest, targetIndexOrOptions)
@@ -1610,7 +1016,7 @@ function WorldMapArea:ShowQuestOnMap(quest, targetIndexOrOptions)
     local targetQuest = quest or Addon.QuestRepository:GetActiveQuest()
     if not targetQuest then return false end
 
-    local options = NormalizeResolutionOptions(targetIndexOrOptions)
+    local options = MapTargetResolver:NormalizeResolutionOptions(targetIndexOrOptions)
     local mapId, panX, panY, resolution = self:ResolveQuestMapTarget(targetQuest, options)
     if not mapId or mapId <= 0 then return false end
 
@@ -1620,7 +1026,7 @@ function WorldMapArea:ShowQuestOnMap(quest, targetIndexOrOptions)
         and (not panX or not panY) then
         local entry = resolution.entry
         if type(entry) == "table" and entry.worldX ~= nil and entry.worldZ ~= nil then
-            local zoneId = GetFlowEntryZoneId(entry)
+            local zoneId = MapTargetResolver:GetFlowEntryZoneId(entry)
             if zoneId <= 0 then
                 zoneId = tonumber(targetQuest.zoneId) or 0
             end
@@ -1779,7 +1185,7 @@ function WorldMapArea:IsPlayerInsideQuestArea(quest, playerMapId, playerZoneId, 
         local checkedAnyTargetArea = false
         if type(quest.targets) == "table" then
             for _, t in ipairs(quest.targets) do
-                if IsTargetPending(t) and t.areaCenterX and t.areaCenterY and t.areaRadius and t.areaRadius > 0 then
+                if MapTargetResolver:IsTargetPending(t) and t.areaCenterX and t.areaCenterY and t.areaRadius and t.areaRadius > 0 then
                     checkedAnyTargetArea = true
                     local dx = playerX - t.areaCenterX
                     local dy = playerY - t.areaCenterY
@@ -1794,7 +1200,7 @@ function WorldMapArea:IsPlayerInsideQuestArea(quest, playerMapId, playerZoneId, 
         if checkedAnyTargetArea then
             return false
         end
-        local areaCX, areaCY, areaRad = ResolveQuestSearchArea(quest)
+        local areaCX, areaCY, areaRad = MapTargetResolver:ResolveQuestSearchArea(quest)
         if areaCX and areaCY and areaRad then
             local dx = playerX - areaCX
             local dy = playerY - areaCY
