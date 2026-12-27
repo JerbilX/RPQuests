@@ -851,6 +851,7 @@ local suitePaths = {
     "tests/suites/world_profile.lua",
     "tests/suites/tutorial.lua",
     "tests/suites/coop.lua",
+    "tests/suites/flow_v12.lua",
 }
 
 local origTutorialInit = RPQuest.TutorialQuest.InitializeForRepository

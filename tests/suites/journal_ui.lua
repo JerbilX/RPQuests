@@ -138,29 +138,51 @@ return function(T)
         AssertEqual(imported.targets[1].name, "Lord Vane", "First imported target matches")
         AssertEqual(imported.targets[2].name, "Lady Vane", "Second imported target matches")
 
-        -- Caso C: Capturar objetivos en mapas distintos reinicia la lista al nuevo mapa
+        -- Caso C: Capturar objetivos en mapas distintos preserva todos los targets con metadatos por mapa
         RPQuest.QuestRepository:ResetDraft()
         mockState.mapId = 32
+        mockState.zoneId = 381
+        mockState.mapName = "Auridon"
         mockState.playerX = 0.20
         mockState.playerY = 0.20
         mockState.reticleName = "Guardia de Auridon"
         RPQuest.TargetCapture:CaptureFromReticle()
 
         mockState.mapId = 45
+        mockState.zoneId = 104
+        mockState.mapName = "Deshaan"
         mockState.playerX = 0.80
         mockState.playerY = 0.80
         mockState.reticleName = "Guardia de Deshaan"
         local draftMapSwitch = RPQuest.TargetCapture:CaptureFromReticle()
-        AssertEqual(#draftMapSwitch.targets, 1, "Capturing target in a new map resets targets from previous map")
-        AssertEqual(draftMapSwitch.targets[1].name, "Guardia de Deshaan", "Only the new map target remains")
-        AssertEqual(draftMapSwitch.targetX, 0.80, "Centroid X is strictly from the new map")
-        AssertEqual(draftMapSwitch.targetY, 0.80, "Centroid Y is strictly from the new map")
+        AssertEqual(#draftMapSwitch.targets, 2, "Capturing target in a new map preserves previous targets")
+        AssertEqual(draftMapSwitch.targets[1].name, "Guardia de Auridon", "Previous map target remains")
+        AssertEqual(draftMapSwitch.targets[1].mapId, 32, "First target preserves its mapId")
+        AssertEqual(draftMapSwitch.targets[1].mapZoneId, 381, "First target preserves its mapZoneId")
+        AssertEqual(draftMapSwitch.targets[1].zoneId, nil, "First target has no 3D location zoneId")
+        AssertEqual(draftMapSwitch.targets[1].mapName, "Auridon", "First target preserves its mapName")
+        AssertEqual(draftMapSwitch.targets[2].name, "Guardia de Deshaan", "New map target added")
+        AssertEqual(draftMapSwitch.targets[2].mapId, 45, "Second target stores its mapId")
+        AssertEqual(draftMapSwitch.targets[2].mapZoneId, 104, "Second target stores its mapZoneId")
+        AssertEqual(draftMapSwitch.targets[2].zoneId, nil, "Second target has no 3D location zoneId")
+        AssertEqual(draftMapSwitch.targets[2].mapName, "Deshaan", "Second target stores its mapName")
+        AssertEqual(draftMapSwitch.mapId, 32, "Derived root mapId comes from first flow step with location")
+        AssertEqual(draftMapSwitch.zoneId, 381, "Derived root zoneId comes from first flow step with location")
+        AssertEqual(draftMapSwitch.mapName, "Auridon", "Derived root mapName comes from first flow step with location")
+        AssertEqual(draftMapSwitch.targetX, 0.50, "Centroid X averages all preserved targets")
+        AssertEqual(draftMapSwitch.targetY, 0.50, "Centroid Y averages all preserved targets")
+        AssertEqual(#draftMapSwitch.flow, 2, "Flow tracks both multi-map targets")
+        AssertEqual(draftMapSwitch.flow[1].kind, "target", "Flow step 1 kind is target")
+        AssertEqual(draftMapSwitch.flow[1].index, 1, "Flow step 1 index is 1")
+        AssertEqual(draftMapSwitch.flow[2].kind, "target", "Flow step 2 kind is target")
+        AssertEqual(draftMapSwitch.flow[2].index, 2, "Flow step 2 index is 2")
 
         -- Caso D: ClearDraftTargets limpia también metadatos del mapa
         RPQuest.QuestRepository:ClearDraftTargets()
         AssertEqual(draftMapSwitch.mapId, 0, "ClearDraftTargets resets mapId to 0")
         AssertEqual(draftMapSwitch.zoneId, 0, "ClearDraftTargets resets zoneId to 0")
         AssertEqual(draftMapSwitch.mapName, "", "ClearDraftTargets resets mapName to empty")
+        AssertEqual(#draftMapSwitch.flow, 0, "ClearDraftTargets prunes target steps from flow")
     end)
 
     RunTest("Bugfixes: DeleteQuest resets dangling draft and JournalTab scrolls >14 rows", function()
