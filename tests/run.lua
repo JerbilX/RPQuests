@@ -526,6 +526,27 @@ GetMapName = function()
     return mockState.mapName
 end
 
+GetMapIdByZoneId = function(zoneId)
+    if type(mockState.zoneIdToMapId) == "table" then
+        return mockState.zoneIdToMapId[zoneId]
+    end
+    return nil
+end
+
+GetMapNameById = function(mapId)
+    if type(mockState.mapIdToName) == "table" then
+        return mockState.mapIdToName[mapId]
+    end
+    return nil
+end
+
+GetZoneNameById = function(zoneId)
+    if type(mockState.zoneIdToName) == "table" then
+        return mockState.zoneIdToName[zoneId]
+    end
+    return nil
+end
+
 GetMapPlayerPosition = function(unitTag)
     return mockState.playerX, mockState.playerY, 0, true, false
 end
@@ -768,8 +789,10 @@ dofile("lang/ru.lua")
 dofile("lang/zh.lua")
 dofile("src/Locale.lua")
 dofile("src/BinaryCodec.lua")
+dofile("src/ShareCodecExtensions.lua")
 dofile("src/ShareCodec.lua")
 dofile("src/WorldProfile.lua")
+dofile("src/QuestFlow.lua")
 dofile("src/QuestDraftStore.lua")
 dofile("src/QuestMigration.lua")
 dofile("src/QuestRecord.lua")
@@ -784,6 +807,7 @@ dofile("src/CoopTracker.lua")
 dofile("src/CombatTracker.lua")
 dofile("src/DiscoveryTracker.lua")
 dofile("src/DialogueInjector.lua")
+dofile("src/MapTargetResolver.lua")
 dofile("src/WorldMapArea.lua")
 dofile("src/CompassAreaGlow.lua")
 dofile("src/MailInbox.lua")
@@ -793,6 +817,7 @@ dofile("src/JournalModeBar.lua")
 dofile("src/JournalAccordion.lua")
 dofile("src/JournalQuestList.lua")
 dofile("src/JournalActions.lua")
+dofile("src/JournalDetailSections.lua")
 dofile("src/JournalDetailPane.lua")
 dofile("src/JournalEditorSections.lua")
 dofile("src/JournalEditorPane.lua")
@@ -851,6 +876,9 @@ local suitePaths = {
     "tests/suites/world_profile.lua",
     "tests/suites/tutorial.lua",
     "tests/suites/coop.lua",
+    "tests/suites/flow_v12.lua",
+    "tests/suites/flow_map_resolution.lua",
+    "tests/suites/flow_editor_tab.lua",
 }
 
 local origTutorialInit = RPQuest.TutorialQuest.InitializeForRepository
