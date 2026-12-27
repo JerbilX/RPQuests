@@ -19,6 +19,17 @@ local Addon = RPQuest
 Addon.QuestDraftStore = {}
 local QuestDraftStore = Addon.QuestDraftStore
 
+local function NormalizeEsoResourceName(rawName)
+    if type(rawName) ~= "string" or rawName == "" then
+        return ""
+    end
+    local formatted = zo_strformat("<<C:1>>", rawName)
+    if type(formatted) == "string" and formatted ~= "" then
+        return formatted
+    end
+    return rawName
+end
+
 local FLOW_KIND_ORDER = { "discovery", "dialogue", "target" }
 local VALID_FLOW_KIND = {
     discovery = true,
@@ -197,10 +208,29 @@ local function ResolveFlowStepLocation(draft, step)
     if mapId <= 0 and zoneId <= 0 then
         return nil
     end
+    if mapId <= 0 and zoneId > 0 then
+        local resolvedMapId = math.floor(tonumber(GetMapIdByZoneId(zoneId)) or 0)
+        if resolvedMapId > 0 then
+            mapId = resolvedMapId
+        end
+    end
+    local mapName = type(entry.mapName) == "string" and entry.mapName or ""
+    if mapName == "" and mapId > 0 then
+        local resolvedMapName = NormalizeEsoResourceName(GetMapNameById(mapId))
+        if resolvedMapName ~= "" then
+            mapName = resolvedMapName
+        end
+    end
+    if mapName == "" and zoneId > 0 then
+        local resolvedZoneName = NormalizeEsoResourceName(GetZoneNameById(zoneId))
+        if resolvedZoneName ~= "" then
+            mapName = resolvedZoneName
+        end
+    end
     return {
         mapId = mapId > 0 and mapId or 0,
         zoneId = zoneId > 0 and zoneId or 0,
-        mapName = type(entry.mapName) == "string" and entry.mapName or "",
+        mapName = mapName,
     }
 end
 
@@ -1310,6 +1340,7 @@ function QuestDraftStore:UpdateDraftTarget(repo, index, fields, silent)
         target.areaCenterY = tonumber(fields.areaCenterY)
     end
 
+    SyncDraftFlow(self, draft)
     if not silent then
         repo:NotifyListeners("DRAFT_UPDATED", draft)
     end
@@ -1326,6 +1357,7 @@ function QuestDraftStore:CaptureDraftTargetLocation(repo, index, zoneId, worldX,
     target.worldX = tonumber(worldX)
     target.worldZ = tonumber(worldZ)
     target.radius = math.max(100, math.floor(tonumber(radius) or target.radius or Addon.Constants.DISCOVERY_RADIUS.MEDIUM))
+    SyncDraftFlow(self, draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return target
 end

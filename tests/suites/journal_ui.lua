@@ -797,17 +797,20 @@ return function(T)
 
         local origEditorShow = RPQuest.WorldMapArea.ShowQuestOnMap
         local shownEditorTarget = nil
-        local shownEditorTargetIndex = nil
-        RPQuest.WorldMapArea.ShowQuestOnMap = function(_, target, targetIndex)
+        local shownEditorOptions = nil
+        RPQuest.WorldMapArea.ShowQuestOnMap = function(_, target, options)
             shownEditorTarget = target
-            shownEditorTargetIndex = targetIndex
+            shownEditorOptions = options
             return true
         end
+        RPQuest.JournalTab:SelectEditorTab("target")
         RPQuest.JournalTab.selectedTargetIndex = 2
         RPQuest.JournalTab.showOnMapDescriptor.callback()
         AssertEqual(shownEditorTarget, RPQuest.QuestRepository:GetDraft(), "showOnMapDescriptor callback in Editor mode passes live draft")
-        AssertEqual(shownEditorTargetIndex, 2, "showOnMapDescriptor callback in Editor mode passes selectedTargetIndex")
+        AssertEqual(type(shownEditorOptions) == "table" and shownEditorOptions.mode, "editor", "showOnMapDescriptor callback in Editor mode passes mode=editor")
+        AssertEqual(type(shownEditorOptions) == "table" and shownEditorOptions.targetIndex, 2, "showOnMapDescriptor callback in Editor mode passes selectedTargetIndex")
         RPQuest.JournalTab.selectedTargetIndex = nil
+        RPQuest.JournalTab:SelectEditorTab("general")
         RPQuest.WorldMapArea.ShowQuestOnMap = origEditorShow
 
         -- Text-only quest without coordinates in Detail mode -> hidden (vanilla behavior)
