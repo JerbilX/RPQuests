@@ -18,355 +18,26 @@ local Addon = RPQuest
 
 Addon.QuestDraftStore = {}
 local QuestDraftStore = Addon.QuestDraftStore
-
-local function NormalizeEsoResourceName(rawName)
-    if type(rawName) ~= "string" or rawName == "" then
-        return ""
-    end
-    local formatted = zo_strformat("<<C:1>>", rawName)
-    if type(formatted) == "string" and formatted ~= "" then
-        return formatted
-    end
-    return rawName
-end
-
-local FLOW_KIND_ORDER = { "discovery", "dialogue", "target" }
-local VALID_FLOW_KIND = {
-    discovery = true,
-    dialogue = true,
-    target = true,
-}
-
-local function GetCollectionCount(value)
-    if type(value) == "number" then
-        return math.max(0, math.floor(value))
-    end
-    if type(value) == "table" then
-        return #value
-    end
-    return 0
-end
-
-local function NormalizeFlowIndex(value)
-    local num = tonumber(value)
-    if not num then
-        return nil
-    end
-    local idx = math.floor(num)
-    if idx < 1 then
-        return nil
-    end
-    return idx
-end
-
-local function NormalizeMapId(value)
-    local num = math.floor(tonumber(value) or 0)
-    if num > 0 then
-        return num
-    end
-    return nil
-end
-
-local function NormalizeMapCoord(value)
-    local num = tonumber(value)
-    if not num or num ~= num then
-        return nil
-    end
-    if num < 0 then
-        return 0
-    end
-    if num > 1 then
-        return 1
-    end
-    return num
-end
-
-local function CloneFlowStep(step)
-    if type(step) ~= "table" then
-        return nil
-    end
-    local kind = step.kind
-    local idx = NormalizeFlowIndex(step.index)
-    if not VALID_FLOW_KIND[kind] or not idx then
-        return nil
-    end
-    return { kind = kind, index = idx }
-end
+local QuestFlow = Addon.QuestFlow
 
 function QuestDraftStore:NormalizeFlow(_repo, flow, discoveries, dialogues, targets)
-    local limits = {
-        discovery = GetCollectionCount(discoveries),
-        dialogue = GetCollectionCount(dialogues),
-        target = GetCollectionCount(targets),
-    }
-    local out = {}
-    local seen = {}
-    if type(flow) == "table" then
-        for _, rawStep in ipairs(flow) do
-            local step = CloneFlowStep(rawStep)
-            if step and step.index <= limits[step.kind] then
-                local key = step.kind .. ":" .. tostring(step.index)
-                if not seen[key] then
-                    seen[key] = true
-                    table.insert(out, step)
-                end
-            end
-        end
-    end
-    for _, kind in ipairs(FLOW_KIND_ORDER) do
-        for idx = 1, limits[kind] do
-            local key = kind .. ":" .. tostring(idx)
-            if not seen[key] then
-                seen[key] = true
-                table.insert(out, { kind = kind, index = idx })
-            end
-        end
-    end
-    return out
+    return QuestFlow:NormalizeFlow(flow, discoveries, dialogues, targets)
 end
 
 function QuestDraftStore:CloneFlowList(_repo, flow, discoveries, dialogues, targets)
-    return self:NormalizeFlow(nil, flow, discoveries, dialogues, targets)
+    return QuestFlow:CloneFlowList(flow, discoveries, dialogues, targets)
 end
 
-local function RemoveFlowEntity(flow, kind, index)
-    local out = {}
-    if type(flow) ~= "table" then
-        return out
-    end
-    for _, rawStep in ipairs(flow) do
-        local step = CloneFlowStep(rawStep)
-        if step and step.kind == kind then
-            if step.index > index then
-                step.index = step.index - 1
-                table.insert(out, step)
-            elseif step.index < index then
-                table.insert(out, step)
-            end
-        elseif step then
-            table.insert(out, step)
-        end
-    end
-    return out
-end
-
-local function ClearFlowKind(flow, kind)
-    local out = {}
-    if type(flow) ~= "table" then
-        return out
-    end
-    for _, rawStep in ipairs(flow) do
-        local step = CloneFlowStep(rawStep)
-        if step and step.kind ~= kind then
-            table.insert(out, step)
-        end
-    end
-    return out
-end
-
-local function SwapFlowEntityIndices(flow, kind, indexA, indexB)
-    local out = {}
-    if type(flow) ~= "table" then
-        return out
-    end
-    for _, rawStep in ipairs(flow) do
-        local step = CloneFlowStep(rawStep)
-        if step then
-            if step.kind == kind then
-                if step.index == indexA then
-                    step.index = indexB
-                elseif step.index == indexB then
-                    step.index = indexA
-                end
-            end
-            table.insert(out, step)
-        end
-    end
-    return out
-end
-
-local function ResolveFlowStepLocation(draft, step)
-    if not step then
-        return nil
-    end
-    local entry
-    if step.kind == "discovery" then
-        entry = draft.discoveries and draft.discoveries[step.index]
-    elseif step.kind == "dialogue" then
-        entry = draft.dialogues and draft.dialogues[step.index]
-    elseif step.kind == "target" then
-        entry = draft.targets and draft.targets[step.index]
-    end
-    if type(entry) ~= "table" then
-        return nil
-    end
-    local mapId = math.floor(tonumber(entry.mapId) or 0)
-    local zoneId = math.floor(tonumber(entry.zoneId) or 0)
-    if step.kind == "target" and zoneId <= 0 then
-        zoneId = math.floor(tonumber(entry.mapZoneId) or 0)
-    end
-    if mapId <= 0 and zoneId <= 0 then
-        return nil
-    end
-    if mapId <= 0 and zoneId > 0 then
-        local resolvedMapId = math.floor(tonumber(GetMapIdByZoneId(zoneId)) or 0)
-        if resolvedMapId > 0 then
-            mapId = resolvedMapId
-        end
-    end
-    local mapName = type(entry.mapName) == "string" and entry.mapName or ""
-    if mapName == "" and mapId > 0 then
-        local resolvedMapName = NormalizeEsoResourceName(GetMapNameById(mapId))
-        if resolvedMapName ~= "" then
-            mapName = resolvedMapName
-        end
-    end
-    if mapName == "" and zoneId > 0 then
-        local resolvedZoneName = NormalizeEsoResourceName(GetZoneNameById(zoneId))
-        if resolvedZoneName ~= "" then
-            mapName = resolvedZoneName
-        end
-    end
-    return {
-        mapId = mapId > 0 and mapId or 0,
-        zoneId = zoneId > 0 and zoneId or 0,
-        mapName = mapName,
-    }
+function QuestDraftStore:MoveDraftFlowStep(repo, flowIndex, delta, silent)
+    return QuestFlow:MoveDraftFlowStep(repo, flowIndex, delta, silent)
 end
 
 function QuestDraftStore:BackfillMapMetadata(container)
-    if type(container) ~= "table" then
-        return
-    end
-    local rootMapId = math.floor(tonumber(container.mapId) or 0)
-    local rootZoneId = math.floor(tonumber(container.zoneId) or 0)
-    local rootMapName = type(container.mapName) == "string" and container.mapName or ""
-    if rootMapId <= 0 and rootZoneId <= 0 and rootMapName == "" then
-        return
-    end
-    if type(container.targets) == "table" then
-        for _, target in ipairs(container.targets) do
-            if type(target) == "table" then
-                local tMapId = math.floor(tonumber(target.mapId) or 0)
-                local tMapZoneId = math.floor(tonumber(target.mapZoneId) or 0)
-                if tMapId <= 0 and tMapZoneId <= 0 then
-                    if rootMapId > 0 then
-                        target.mapId = rootMapId
-                    end
-                    if rootZoneId > 0 then
-                        target.mapZoneId = rootZoneId
-                    end
-                    if rootMapName ~= "" then
-                        target.mapName = rootMapName
-                    end
-                elseif tMapId == rootMapId then
-                    if (type(target.mapName) ~= "string" or target.mapName == "") and rootMapName ~= "" then
-                        target.mapName = rootMapName
-                    end
-                    if tMapZoneId <= 0 and rootZoneId > 0 then
-                        target.mapZoneId = rootZoneId
-                    end
-                end
-            end
-        end
-    end
-    if type(container.discoveries) == "table" then
-        for _, discovery in ipairs(container.discoveries) do
-            if type(discovery) == "table" then
-                local dMapId = math.floor(tonumber(discovery.mapId) or 0)
-                local dZoneId = math.floor(tonumber(discovery.zoneId) or 0)
-                local sameMap = false
-                if dMapId == rootMapId and (dMapId > 0 or (dZoneId > 0 and dZoneId == rootZoneId)) then
-                    sameMap = true
-                elseif dMapId <= 0 and dZoneId > 0 and rootZoneId > 0 and dZoneId == rootZoneId then
-                    sameMap = true
-                end
-                if sameMap and (type(discovery.mapName) ~= "string" or discovery.mapName == "") then
-                    if rootMapName ~= "" then
-                        discovery.mapName = rootMapName
-                    end
-                    if dMapId <= 0 and rootMapId > 0 and dZoneId == rootZoneId then
-                        discovery.mapId = rootMapId
-                    end
-                end
-            end
-        end
-    end
+    return QuestFlow:BackfillMapMetadata(container)
 end
 
 function QuestDraftStore:RecalculateDraftMapLocation(draft)
-    if type(draft) ~= "table" then
-        return
-    end
-    local prevMapId = math.floor(tonumber(draft.mapId) or 0)
-    local prevZoneId = math.floor(tonumber(draft.zoneId) or 0)
-    local prevMapName = type(draft.mapName) == "string" and draft.mapName or ""
-
-    local resolved = nil
-    local resolvedIndex = nil
-    for index, step in ipairs(draft.flow or {}) do
-        resolved = ResolveFlowStepLocation(draft, step)
-        if resolved then
-            resolvedIndex = index
-            break
-        end
-    end
-    if resolved then
-        if resolved.mapId == 0 or resolved.zoneId == 0 or resolved.mapName == "" then
-            for index, step in ipairs(draft.flow or {}) do
-                if index ~= resolvedIndex then
-                    local other = ResolveFlowStepLocation(draft, step)
-                    if other then
-                        local sameMap = resolved.mapId > 0 and other.mapId == resolved.mapId
-                        local sameZone = resolved.zoneId > 0 and other.zoneId == resolved.zoneId
-                        if sameMap or sameZone then
-                            if resolved.mapId == 0 and other.mapId > 0 then
-                                resolved.mapId = other.mapId
-                            end
-                            if resolved.zoneId == 0 and other.zoneId > 0 then
-                                resolved.zoneId = other.zoneId
-                            end
-                            if resolved.mapName == "" and other.mapName ~= "" then
-                                resolved.mapName = other.mapName
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        if resolved.mapId == 0 or resolved.zoneId == 0 or resolved.mapName == "" then
-            local sameAsPrevious = false
-            if resolved.mapId > 0 and prevMapId > 0 and resolved.mapId == prevMapId then
-                sameAsPrevious = true
-            end
-            if resolved.zoneId > 0 and prevZoneId > 0 and resolved.zoneId == prevZoneId then
-                sameAsPrevious = true
-            end
-            if sameAsPrevious then
-                if resolved.mapId == 0 and prevMapId > 0 then
-                    resolved.mapId = prevMapId
-                end
-                if resolved.zoneId == 0 and prevZoneId > 0 then
-                    resolved.zoneId = prevZoneId
-                end
-                if resolved.mapName == "" and prevMapName ~= "" then
-                    resolved.mapName = prevMapName
-                end
-            end
-        end
-        draft.mapId = resolved.mapId
-        draft.zoneId = resolved.zoneId
-        draft.mapName = resolved.mapName
-    else
-        draft.mapId = 0
-        draft.zoneId = 0
-        draft.mapName = ""
-    end
-end
-
-local function SyncDraftFlow(store, draft)
-    draft.flow = store:NormalizeFlow(nil, draft.flow, draft.discoveries, draft.dialogues, draft.targets)
-    store:RecalculateDraftMapLocation(draft)
+    return QuestFlow:RecalculateDraftMapLocation(draft)
 end
 
 local function ResolvePoiFingerprint(poiIndex, masterPoiCompleted)
@@ -555,7 +226,7 @@ function QuestDraftStore:EnsureDraft(draft)
     draft.requireUndetected = nil
     draft.icon = self:NormalizeQuestIcon(draft.icon)
     self:BackfillMapMetadata(draft)
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
     return draft
 end
 
@@ -583,10 +254,10 @@ function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExe
                 table.insert(out, {
                     npcName = cleanName,
                     zoneId = math.floor(tonumber(d.zoneId) or 0),
-                    mapId = NormalizeMapId(d.mapId),
+                    mapId = QuestFlow:NormalizeMapId(d.mapId),
                     mapName = (type(d.mapName) == "string" and d.mapName ~= "") and d.mapName or nil,
-                    x = NormalizeMapCoord(d.x),
-                    y = NormalizeMapCoord(d.y),
+                    x = QuestFlow:NormalizeMapCoord(d.x),
+                    y = QuestFlow:NormalizeMapCoord(d.y),
                     clue = type(d.clue) == "string" and d.clue or fallback,
                     response = type(d.response) == "string" and d.response or "",
                     announcementMessage = type(d.announcementMessage) == "string" and d.announcementMessage or nil,
@@ -656,8 +327,8 @@ function QuestDraftStore:CloneTargetsList(targets, existingTargetsByName)
             end
             local hasLoc = (t.worldX ~= nil and t.worldZ ~= nil)
             local tAreaRad = tonumber(t.areaRadius)
-            local tMapId = NormalizeMapId(t.mapId)
-            local tMapZoneId = NormalizeMapId(t.mapZoneId)
+            local tMapId = QuestFlow:NormalizeMapId(t.mapId)
+            local tMapZoneId = QuestFlow:NormalizeMapId(t.mapZoneId)
             local tMapName = type(t.mapName) == "string" and t.mapName ~= "" and t.mapName or nil
             local tPoi, tPoiDone = ResolvePoiFingerprint(t.poiIndex, t.masterPoiCompleted)
             table.insert(out, {
@@ -709,7 +380,7 @@ end
 function QuestDraftStore:ClearDraftTargets(repo)
     local draft = self:GetDraft(repo)
     draft.targets = {}
-    draft.flow = ClearFlowKind(draft.flow, "target")
+    draft.flow = QuestFlow:ClearFlowKind(draft.flow, "target")
     draft.lastCapturedDisplay = nil
     draft.targetX = nil
     draft.targetY = nil
@@ -718,7 +389,7 @@ function QuestDraftStore:ClearDraftTargets(repo)
     draft.worldZ = nil
     draft.areaCenterX = nil
     draft.areaCenterY = nil
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return draft
 end
@@ -755,7 +426,7 @@ function QuestDraftStore:RemoveDraftTarget(repo, index)
         return nil
     end
     table.remove(draft.targets, index)
-    draft.flow = RemoveFlowEntity(draft.flow, "target", index)
+    draft.flow = QuestFlow:RemoveFlowEntity(draft.flow, "target", index)
     if #draft.targets == 0 then
         draft.lastCapturedDisplay = nil
         RecalculateDraftTargetCentroid(draft)
@@ -763,7 +434,7 @@ function QuestDraftStore:RemoveDraftTarget(repo, index)
         draft.lastCapturedDisplay = repo:FormatTargetEntry(draft.targets[#draft.targets])
         RecalculateDraftTargetCentroid(draft)
     end
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return draft
 end
@@ -806,7 +477,7 @@ function QuestDraftStore:AddDraftDiscoveryPoint(repo, data)
         masterPoiCompleted = pDone,
     }
     table.insert(draft.discoveries, point)
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return draft, #draft.discoveries
 end
@@ -814,8 +485,8 @@ end
 function QuestDraftStore:ClearDraftDiscoveries(repo)
     local draft = self:GetDraft(repo)
     draft.discoveries = {}
-    draft.flow = ClearFlowKind(draft.flow, "discovery")
-    SyncDraftFlow(self, draft)
+    draft.flow = QuestFlow:ClearFlowKind(draft.flow, "discovery")
+    QuestFlow:SyncDraftFlow(draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return draft
 end
@@ -862,8 +533,8 @@ function QuestDraftStore:RemoveDraftDiscoveryPoint(repo, index)
         return nil
     end
     table.remove(draft.discoveries, index)
-    draft.flow = RemoveFlowEntity(draft.flow, "discovery", index)
-    SyncDraftFlow(self, draft)
+    draft.flow = QuestFlow:RemoveFlowEntity(draft.flow, "discovery", index)
+    QuestFlow:SyncDraftFlow(draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return draft
 end
@@ -879,26 +550,8 @@ function QuestDraftStore:MoveDraftDiscoveryPoint(repo, index, delta, silent)
         return nil, nil
     end
     discoveries[index], discoveries[targetIndex] = discoveries[targetIndex], discoveries[index]
-    draft.flow = SwapFlowEntityIndices(draft.flow, "discovery", index, targetIndex)
-    SyncDraftFlow(self, draft)
-    if not silent then
-        repo:NotifyListeners("DRAFT_UPDATED", draft)
-    end
-    return draft, targetIndex
-end
-
-function QuestDraftStore:MoveDraftFlowStep(repo, flowIndex, delta, silent)
-    local draft = self:GetDraft(repo)
-    local flow = draft.flow
-    if type(flow) ~= "table" or type(flowIndex) ~= "number" or type(delta) ~= "number" then
-        return nil, nil
-    end
-    local targetIndex = flowIndex + delta
-    if flowIndex < 1 or flowIndex > #flow or targetIndex < 1 or targetIndex > #flow or targetIndex == flowIndex then
-        return nil, nil
-    end
-    flow[flowIndex], flow[targetIndex] = flow[targetIndex], flow[flowIndex]
-    SyncDraftFlow(self, draft)
+    draft.flow = QuestFlow:SwapFlowEntityIndices(draft.flow, "discovery", index, targetIndex)
+    QuestFlow:SyncDraftFlow(draft)
     if not silent then
         repo:NotifyListeners("DRAFT_UPDATED", draft)
     end
@@ -930,10 +583,10 @@ function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, c
     table.insert(draft.dialogues, {
         npcName = cleanName,
         zoneId = z,
-        mapId = NormalizeMapId(mapId),
+        mapId = QuestFlow:NormalizeMapId(mapId),
         mapName = (type(mapName) == "string" and mapName ~= "") and mapName or nil,
-        x = NormalizeMapCoord(x),
-        y = NormalizeMapCoord(y),
+        x = QuestFlow:NormalizeMapCoord(x),
+        y = QuestFlow:NormalizeMapCoord(y),
         clue = type(clueText) == "string" and clueText or "",
         response = type(responseText) == "string" and responseText or "",
         announcementMessage = type(announcementMessage) == "string" and announcementMessage or nil,
@@ -951,7 +604,7 @@ function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, c
         poiIndex = pIdx,
         masterPoiCompleted = pDone,
     })
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return draft, #draft.dialogues
 end
@@ -1039,8 +692,8 @@ function QuestDraftStore:RemoveDraftDialogue(repo, index)
         return nil
     end
     table.remove(draft.dialogues, index)
-    draft.flow = RemoveFlowEntity(draft.flow, "dialogue", index)
-    SyncDraftFlow(self, draft)
+    draft.flow = QuestFlow:RemoveFlowEntity(draft.flow, "dialogue", index)
+    QuestFlow:SyncDraftFlow(draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return draft
 end
@@ -1048,8 +701,8 @@ end
 function QuestDraftStore:ClearDraftDialogues(repo)
     local draft = self:GetDraft(repo)
     draft.dialogues = {}
-    draft.flow = ClearFlowKind(draft.flow, "dialogue")
-    SyncDraftFlow(self, draft)
+    draft.flow = QuestFlow:ClearFlowKind(draft.flow, "dialogue")
+    QuestFlow:SyncDraftFlow(draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return draft
 end
@@ -1106,7 +759,7 @@ function QuestDraftStore:LoadQuestIntoDraft(repo, questId)
         icon = self:NormalizeQuestIcon(quest.icon),
     }
     self:BackfillMapMetadata(draft)
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
     repo.savedVars.draft = draft
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return draft
@@ -1184,7 +837,7 @@ function QuestDraftStore:SetDraftCapturedTarget(repo, captureData)
 
     local draft = self:GetDraft(repo)
     draft.targets = draft.targets or {}
-    local newMapId = NormalizeMapId(captureData.mapId)
+    local newMapId = QuestFlow:NormalizeMapId(captureData.mapId)
     local newZoneId = math.floor(tonumber(captureData.zoneId) or 0)
     local newMapName = type(captureData.mapName) == "string" and captureData.mapName or ""
 
@@ -1284,7 +937,7 @@ function QuestDraftStore:SetDraftCapturedTarget(repo, captureData)
     draft.areaRadius = questRadius
     local effectiveRadius = Addon.WorldMapArea:GetEffectiveAreaRadius(questRadius, draft.mapType)
     draft.areaCenterX, draft.areaCenterY = repo:ComputeOffsetCenter(draft.targetX, draft.targetY, effectiveRadius)
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
 
     repo:NotifyListeners("DRAFT_TARGET_CAPTURED", draft)
     return draft
@@ -1340,7 +993,7 @@ function QuestDraftStore:UpdateDraftTarget(repo, index, fields, silent)
         target.areaCenterY = tonumber(fields.areaCenterY)
     end
 
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
     if not silent then
         repo:NotifyListeners("DRAFT_UPDATED", draft)
     end
@@ -1357,7 +1010,7 @@ function QuestDraftStore:CaptureDraftTargetLocation(repo, index, zoneId, worldX,
     target.worldX = tonumber(worldX)
     target.worldZ = tonumber(worldZ)
     target.radius = math.max(100, math.floor(tonumber(radius) or target.radius or Addon.Constants.DISCOVERY_RADIUS.MEDIUM))
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
     repo:NotifyListeners("DRAFT_UPDATED", draft)
     return target
 end
@@ -1505,7 +1158,7 @@ function QuestDraftStore:CommitDraftChanges(repo)
 
     draft.targets = draft.targets or {}
     draft.discoveries = draft.discoveries or {}
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
     if #draft.targets > 0 and draft.targetX and draft.targetY and (not draft.areaCenterX or not draft.areaCenterY) then
         local effectiveRadius = Addon.WorldMapArea:GetEffectiveAreaRadius(draft.areaRadius, draft.mapType)
         draft.areaCenterX, draft.areaCenterY = repo:ComputeOffsetCenter(draft.targetX, draft.targetY, effectiveRadius)
@@ -1594,7 +1247,7 @@ function QuestDraftStore:SaveDraft(repo, titleInput, descriptionInput, areaRadiu
     draft.targets = draft.targets or {}
     draft.discoveries = draft.discoveries or {}
     self:BackfillMapMetadata(draft)
-    SyncDraftFlow(self, draft)
+    QuestFlow:SyncDraftFlow(draft)
 
     if repo:HasMissingDiscoveryMessage(draft) then
         return nil, Addon.Locale:Get("ERR_DISCOVERY_MISSING_MSG")
