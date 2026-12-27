@@ -352,13 +352,26 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
     tab.btnReadParchment:SetHidden(true)
 end
 
+local function BuildEditorShowOnMapOptions(tab)
+    local activeTab = tab.activeEditorTab
+    if activeTab == "flow" then
+        return { mode = "editor", flowIndex = tab.selectedFlowIndex }
+    end
+    if activeTab == "target" or activeTab == "targets" then
+        return { mode = "editor", targetIndex = tab.selectedTargetIndex }
+    end
+    if activeTab == "discovery" or activeTab == "discoveries" then
+        return { mode = "editor", discoveryIndex = tab.selectedDiscoveryIndex }
+    end
+    if activeTab == "dialogue" or activeTab == "dialogues" then
+        return { mode = "editor", dialogueIndex = tab.selectedDialogueIndex }
+    end
+    return { mode = "editor" }
+end
+
 local function BuildShowOnMapOptions(tab, detailMode, editorMode)
     if tab.viewMode == editorMode then
-        return {
-            mode = "editor",
-            flowIndex = tab.selectedFlowIndex,
-            targetIndex = tab.selectedTargetIndex,
-        }
+        return BuildEditorShowOnMapOptions(tab)
     end
     if tab.viewMode == detailMode then
         return { mode = "player" }

@@ -19,6 +19,17 @@ local Addon = RPQuest
 Addon.QuestDraftStore = {}
 local QuestDraftStore = Addon.QuestDraftStore
 
+local function NormalizeEsoResourceName(rawName)
+    if type(rawName) ~= "string" or rawName == "" then
+        return ""
+    end
+    local formatted = zo_strformat("<<C:1>>", rawName)
+    if type(formatted) == "string" and formatted ~= "" then
+        return formatted
+    end
+    return rawName
+end
+
 local FLOW_KIND_ORDER = { "discovery", "dialogue", "target" }
 local VALID_FLOW_KIND = {
     discovery = true,
@@ -205,14 +216,14 @@ local function ResolveFlowStepLocation(draft, step)
     end
     local mapName = type(entry.mapName) == "string" and entry.mapName or ""
     if mapName == "" and mapId > 0 then
-        local resolvedMapName = GetMapNameById(mapId)
-        if type(resolvedMapName) == "string" and resolvedMapName ~= "" then
+        local resolvedMapName = NormalizeEsoResourceName(GetMapNameById(mapId))
+        if resolvedMapName ~= "" then
             mapName = resolvedMapName
         end
     end
     if mapName == "" and zoneId > 0 then
-        local resolvedZoneName = GetZoneNameById(zoneId)
-        if type(resolvedZoneName) == "string" and resolvedZoneName ~= "" then
+        local resolvedZoneName = NormalizeEsoResourceName(GetZoneNameById(zoneId))
+        if resolvedZoneName ~= "" then
             mapName = resolvedZoneName
         end
     end

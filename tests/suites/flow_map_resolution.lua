@@ -339,6 +339,26 @@ return function(T)
         AssertEqual(draft.mapId, 7, "Draft root mapId resolves via GetMapIdByZoneId for target mapZoneId")
         AssertEqual(draft.mapName, "Stonefalls", "Draft root mapName resolves via GetMapNameById")
 
+        -- 5. ESO grammatical suffixes from map/zone names are stripped via zo_strformat
+        local origZoStrformat = _G.zo_strformat
+        _G.zo_strformat = function(fmt, ...)
+            local raw = select(1, ...)
+            if fmt == "<<C:1>>" and raw == "Riften^N" then
+                return "Riften"
+            end
+            return origZoStrformat(fmt, ...)
+        end
+        mockState.mapIdToName[198] = "Riften^N"
+        repo:ResetDraft()
+        repo:AddDraftDialogue("Grammar NPC", 103, "Resp", "Clue")
+        draft = repo:GetDraft()
+        AssertEqual(draft.mapName, "Riften", "Draft root mapName strips ESO grammatical suffix")
+        local suffixMapId, _, _, suffixResolution = RPQuest.WorldMapArea:ResolveQuestMapTarget(draft, { mode = "editor", flowIndex = 1 })
+        AssertEqual(suffixMapId, 198, "Flow resolution still resolves mapId 198 with suffix in map name")
+        AssertEqual(suffixResolution.mapName, "Riften", "Flow resolution mapName strips ESO grammatical suffix")
+        _G.zo_strformat = origZoStrformat
+        mockState.mapIdToName[198] = "Riften"
+
         RestoreMocks(snapshot)
         repo:Initialize({})
     end)
@@ -621,40 +641,66 @@ return function(T)
             targetName = "Draft Boss", mapId = 537, zoneId = 57, mapName = "Deshaan",
             targetX = 0.6, targetY = 0.7,
         })
-        tab.selectedTargetIndex = 1
         tab.selectedFlowIndex = nil
         tab:Refresh()
         AssertEqual(tab.viewMode, tab.VIEW_MODE.EDITOR, "Tab is in EDITOR mode")
         AssertEqual(tab.showOnMapDescriptor.visible(), true, "Show on Map visible in EDITOR mode with draft steps")
 
+        -- General tab opens flow step #1 (discovery) even though selectedTargetIndex was auto-populated
+        AssertEqual(tab.activeEditorTab, "general", "Editor starts on general tab")
         mockState.mapId = 999
         mockState.lastPannedX = nil
         mockState.lastPannedY = nil
         mockPinManager._createdPins = {}
         tab.showOnMapDescriptor.callback()
-        AssertEqual(mockState.mapId, 537, "EDITOR mode [M] opens selectedTargetIndex target mapId 537")
+        AssertEqual(mockState.mapId, 7, "EDITOR general tab opens flow step #1 discovery mapId 7")
+        AssertTrue(math.abs(mockState.lastPannedX - 0.2) < 0.0001, "EDITOR general tab pans to flow step #1 discovery X")
+        AssertTrue(math.abs(mockState.lastPannedY - 0.2) < 0.0001, "EDITOR general tab pans to flow step #1 discovery Y")
+        AssertEqual(CountPins(RPQuest.WorldMapArea.targetPingPinTypeId), 0, "EDITOR general tab discovery creates no target ping")
+
+        -- Targets tab opens selectedTargetIndex target
+        tab:SelectEditorTab("target")
+        mockState.mapId = 999
+        mockState.lastPannedX = nil
+        mockState.lastPannedY = nil
+        mockPinManager._createdPins = {}
+        tab.showOnMapDescriptor.callback()
+        AssertEqual(mockState.mapId, 537, "EDITOR targets tab opens selectedTargetIndex target mapId 537")
         AssertEqual(CountPins(RPQuest.WorldMapArea.targetPingPinTypeId), 1, "EDITOR selected target creates target ping")
 
-        tab.selectedFlowIndex = 1
+        -- Discoveries tab opens selectedDiscoveryIndex discovery
+        tab:SelectEditorTab("discovery")
         mockState.mapId = 999
         mockState.lastPannedX = nil
         mockState.lastPannedY = nil
         mockPinManager._createdPins = {}
         tab.showOnMapDescriptor.callback()
-        AssertEqual(mockState.mapId, 7, "EDITOR mode flowIndex=1 selects discovery mapId 7")
-        AssertTrue(math.abs(mockState.lastPannedX - 0.2) < 0.0001, "EDITOR discovery step pans X even when areas hidden")
-        AssertTrue(math.abs(mockState.lastPannedY - 0.2) < 0.0001, "EDITOR discovery step pans Y even when areas hidden")
-        AssertEqual(CountPins(RPQuest.WorldMapArea.targetPingPinTypeId), 0, "EDITOR discovery step creates no target ping")
+        AssertEqual(mockState.mapId, 7, "EDITOR discoveries tab opens selectedDiscoveryIndex discovery mapId 7")
+        AssertTrue(math.abs(mockState.lastPannedX - 0.2) < 0.0001, "EDITOR discovery tab pans to discovery X even when areas hidden")
+        AssertTrue(math.abs(mockState.lastPannedY - 0.2) < 0.0001, "EDITOR discovery tab pans to discovery Y even when areas hidden")
+        AssertEqual(CountPins(RPQuest.WorldMapArea.targetPingPinTypeId), 0, "EDITOR discovery tab creates no target ping")
 
+        -- Flow tab opens selectedFlowIndex (target at flow position 2)
+        tab.activeEditorTab = "flow"
+        tab.selectedFlowIndex = 2
+        mockState.lastPannedX = nil
+        mockState.lastPannedY = nil
+        mockPinManager._createdPins = {}
+        tab.showOnMapDescriptor.callback()
+        AssertEqual(mockState.mapId, 537, "EDITOR flow tab opens selectedFlowIndex target mapId 537")
+        AssertEqual(CountPins(RPQuest.WorldMapArea.targetPingPinTypeId), 1, "EDITOR flow tab selected target creates target ping")
+
+        -- Flow tab without selection falls back to first located flow step
         tab.selectedFlowIndex = nil
-        tab.selectedTargetIndex = nil
         mockState.mapId = 999
         mockState.lastPannedX = nil
         mockState.lastPannedY = nil
+        mockPinManager._createdPins = {}
         tab.showOnMapDescriptor.callback()
-        AssertEqual(mockState.mapId, 7, "EDITOR mode without selection falls back to first located flow step mapId 7")
-        AssertTrue(math.abs(mockState.lastPannedX - 0.2) < 0.0001, "EDITOR fallback pans to first located discovery X")
+        AssertEqual(mockState.mapId, 7, "EDITOR flow tab without selection falls back to first located flow step mapId 7")
+        AssertTrue(math.abs(mockState.lastPannedX - 0.2) < 0.0001, "EDITOR flow fallback pans to first located discovery X")
 
+        tab.activeEditorTab = "general"
         SCENE_MANAGER:Hide("worldMap")
         RestoreMocks(snapshot)
         repo:Initialize({})
@@ -856,6 +902,159 @@ return function(T)
         AssertEqual(RPQuest.WorldMapArea:HasMapLocation(noLocationQuest, { mode = "editor" }), false, "HasMapLocation false for location-less target")
 
         SCENE_MANAGER:Hide("worldMap")
+        RestoreMocks(snapshot)
+        repo:Initialize({})
+    end)
+
+    RunTest("Issue #508 round 2: editor [M] follows active editor tab after MoveDraftFlowStep and Refresh", function()
+        local repo = RPQuest.QuestRepository
+        local tab = RPQuest.JournalTab
+        local snapshot = {}
+        ApplyScryingMocks(snapshot)
+        repo:Initialize({})
+        tab:Initialize()
+        tab.panel:SetHidden(true)
+        RPQuest.WorldMapArea:Initialize()
+        RPQuest.WorldMapArea.previewQuestId = nil
+        SCENE_MANAGER:Hide("worldMap")
+        mockPinManager._createdPins = {}
+
+        tab:OpenCreateEditor()
+        repo:AddDraftDiscoveryPoint({
+            zoneId = 41, worldX = 1000, worldY = 0, worldZ = 2000,
+            mapId = 7, mapName = "Stonefalls", x = 0.10, y = 0.11, radius = 800, message = "D1",
+        })
+        repo:AddDraftDiscoveryPoint({
+            zoneId = 103, worldX = 2000, worldY = 0, worldZ = 3000,
+            mapId = 198, mapName = "Riften", x = 0.20, y = 0.21, radius = 800, message = "D2",
+        })
+        repo:SetDraftCapturedTarget({
+            targetName = "T1", mapId = 7, zoneId = 41, mapName = "Stonefalls",
+            targetX = 0.30, targetY = 0.31,
+        })
+        repo:SetDraftCapturedTarget({
+            targetName = "T2", mapId = 537, zoneId = 57, mapName = "Deshaan",
+            targetX = 0.60, targetY = 0.61,
+        })
+        -- Initial flow [D1, D2, T1, T2] -> after MoveDraftFlowStep(4, -2): [D1, T2, D2, T1]
+        repo:MoveDraftFlowStep(4, -2)
+        tab:Refresh()
+
+        AssertEqual(tab.viewMode, tab.VIEW_MODE.EDITOR, "Tab remains in EDITOR mode after Refresh")
+        AssertEqual(tab.activeEditorTab, "general", "Editor starts on general tab")
+        AssertEqual(tab.selectedTargetIndex, 2, "Refresh auto-populates selectedTargetIndex to last target without manual clearing")
+        AssertEqual(tab.selectedDiscoveryIndex, 2, "Refresh auto-populates selectedDiscoveryIndex to last discovery")
+
+        -- 1. General tab opens flow step #1 (D1 in Stonefalls mapId 7)
+        mockState.mapId = 999
+        mockState.lastPannedX = nil
+        mockState.lastPannedY = nil
+        mockPinManager._createdPins = {}
+        tab.showOnMapDescriptor.callback()
+        AssertEqual(mockState.mapId, 7, "General tab opens flow step #1 mapId 7")
+        AssertTrue(math.abs(mockState.lastPannedX - 0.10) < 0.0001, "General tab pans to flow step #1 X")
+        AssertTrue(math.abs(mockState.lastPannedY - 0.11) < 0.0001, "General tab pans to flow step #1 Y")
+        AssertEqual(CountPins(RPQuest.WorldMapArea.targetPingPinTypeId), 0, "General tab discovery step creates no target ping")
+
+        -- 2. Targets tab opens selectedTargetIndex (target 2 in Deshaan mapId 537)
+        tab:SelectEditorTab("target")
+        mockState.mapId = 999
+        mockState.lastPannedX = nil
+        mockState.lastPannedY = nil
+        mockPinManager._createdPins = {}
+        tab.showOnMapDescriptor.callback()
+        AssertEqual(tab.selectedTargetIndex, 2, "Targets tab keeps auto-selected target 2")
+        AssertEqual(mockState.mapId, 537, "Targets tab opens selectedTargetIndex target mapId 537")
+        AssertEqual(CountPins(RPQuest.WorldMapArea.targetPingPinTypeId), 1, "Targets tab creates target ping")
+
+        -- 3. Discoveries tab opens selectedDiscoveryIndex (discovery 2 in Riften mapId 198)
+        tab:SelectEditorTab("discovery")
+        mockState.mapId = 999
+        mockState.lastPannedX = nil
+        mockState.lastPannedY = nil
+        mockPinManager._createdPins = {}
+        tab.showOnMapDescriptor.callback()
+        AssertEqual(tab.selectedDiscoveryIndex, 2, "Discoveries tab keeps auto-selected discovery 2")
+        AssertEqual(mockState.mapId, 198, "Discoveries tab opens selectedDiscoveryIndex discovery mapId 198")
+        AssertTrue(math.abs(mockState.lastPannedX - 0.20) < 0.0001, "Discoveries tab pans to selected discovery X")
+        AssertTrue(math.abs(mockState.lastPannedY - 0.21) < 0.0001, "Discoveries tab pans to selected discovery Y")
+        AssertEqual(CountPins(RPQuest.WorldMapArea.targetPingPinTypeId), 0, "Discoveries tab creates no target ping")
+
+        -- 4. Flow tab opens selectedFlowIndex (flow[2] = T2 target in Deshaan mapId 537)
+        tab.activeEditorTab = "flow"
+        tab.selectedFlowIndex = 2
+        mockState.mapId = 999
+        mockState.lastPannedX = nil
+        mockState.lastPannedY = nil
+        mockPinManager._createdPins = {}
+        tab.showOnMapDescriptor.callback()
+        AssertEqual(mockState.mapId, 537, "Flow tab opens selectedFlowIndex step mapId 537")
+        AssertEqual(CountPins(RPQuest.WorldMapArea.targetPingPinTypeId), 1, "Flow tab selected target creates target ping")
+
+        tab.activeEditorTab = "general"
+        tab.selectedFlowIndex = nil
+        tab.selectedTargetIndex = nil
+        tab.selectedDiscoveryIndex = nil
+        SCENE_MANAGER:Hide("worldMap")
+        RestoreMocks(snapshot)
+        repo:Initialize({})
+    end)
+
+    RunTest("Issue #508 round 2: zoom-out pin hidden on step maps and never leaks future hidden steps", function()
+        local repo = RPQuest.QuestRepository
+        local snapshot = {}
+        ApplyScryingMocks(snapshot)
+        mockState.projectedPositions = {
+            [7] = { x = 0.21, y = 0.31 },
+            [27] = { x = 0.50, y = 0.50 },
+            [537] = { x = 0.44, y = 0.55 },
+        }
+        local quest = BuildScryingQuest()
+        quest.showSearchAreas = true
+        quest.showLocationAreas = false
+        quest.showDiscoveryAreas = false
+        quest.targets[1].worldX = 5000
+        quest.targets[1].worldY = 0
+        quest.targets[1].worldZ = 6000
+        quest.targets[1].zoneId = 57
+        repo:Initialize({
+            nextId = 2,
+            activeQuestId = quest.id,
+            quests = { quest },
+            settings = {
+                showSearchAreas = true,
+                showLocationAreas = false,
+                showDiscoveryAreas = false,
+            },
+        })
+        RPQuest.WorldMapArea:Initialize()
+        RPQuest.WorldMapArea.previewQuestId = nil
+        local zoomTypeId = RPQuest.WorldMapArea.zoomOutPinTypeId
+
+        -- 1. Deshaan (537) has a direct pending target pin: no zoom-out pin on the same map
+        mockState.mapId = 537
+        mockState.mapType = MAPTYPE_ZONE
+        mockPinManager._createdPins = {}
+        RPQuest.WorldMapArea:RefreshPins()
+        AssertEqual(CountPins(zoomTypeId), 0, "Deshaan map renders 0 zoom-out pins")
+        AssertEqual(RPQuest.WorldMapArea:ShouldRenderZoomOutOnCurrentMap(quest), false, "ShouldRenderZoomOut false on Deshaan step map")
+
+        -- 2. Stonefalls (7) is the active pending step map (hidden discovery): no zoom-out pin
+        mockState.mapId = 7
+        mockState.mapType = MAPTYPE_ZONE
+        mockPinManager._createdPins = {}
+        RPQuest.WorldMapArea:RefreshPins()
+        AssertEqual(CountPins(zoomTypeId), 0, "Stonefalls map renders 0 zoom-out pins")
+        AssertEqual(RPQuest.WorldMapArea:ShouldRenderZoomOutOnCurrentMap(quest), false, "ShouldRenderZoomOut false on Stonefalls active step map")
+
+        -- 3. Tamriel/global map must not leak the future Deshaan target through zoom-out while hidden Stonefalls discovery is pending
+        mockState.mapId = 27
+        mockState.mapType = MAPTYPE_WORLD
+        mockPinManager._createdPins = {}
+        RPQuest.WorldMapArea:RefreshPins()
+        AssertEqual(CountPins(zoomTypeId), 0, "Tamriel map renders 0 zoom-out pins while first pending discovery is hidden")
+        AssertEqual(#mockPinManager._createdPins, 0, "Tamriel map renders no future Deshaan pin through zoom-out")
+
         RestoreMocks(snapshot)
         repo:Initialize({})
     end)

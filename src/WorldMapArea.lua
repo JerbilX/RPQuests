@@ -19,6 +19,17 @@ local TARGET_PING_PIN_TYPE_STRING = Addon.Constants.UI.TARGET_PING_PIN_TYPE_STRI
 local MAP_LISTENER_NAME = "RPQuest_WorldMapArea"
 local DRAFT_PIN_TAG = "__RPQUEST_DRAFT__"
 
+local function NormalizeEsoResourceName(rawName)
+    if type(rawName) ~= "string" or rawName == "" then
+        return ""
+    end
+    local formatted = zo_strformat("<<C:1>>", rawName)
+    if type(formatted) == "string" and formatted ~= "" then
+        return formatted
+    end
+    return rawName
+end
+
 local function IsDraftPinTag(questId, draft)
     if questId == DRAFT_PIN_TAG then
         return true
@@ -577,39 +588,152 @@ function WorldMapArea:ShouldRenderDiscoveryAreasOnCurrentMap(quest)
     return false
 end
 
+local function GetQuestFlowSteps(quest)
+    if type(quest.flow) == "table" and #quest.flow > 0 then
+        return quest.flow
+    end
+    local steps = {}
+    if type(quest.discoveries) == "table" then
+        for i = 1, #quest.discoveries do
+            table.insert(steps, { kind = "discovery", index = i })
+        end
+    end
+    if type(quest.dialogues) == "table" then
+        for i = 1, #quest.dialogues do
+            table.insert(steps, { kind = "dialogue", index = i })
+        end
+    end
+    if type(quest.targets) == "table" then
+        for i = 1, #quest.targets do
+            table.insert(steps, { kind = "target", index = i })
+        end
+    end
+    return steps
+end
+
+local function GetFlowStepEntry(quest, step)
+    if type(step) ~= "table" then
+        return nil
+    end
+    local collection
+    if step.kind == "discovery" then
+        collection = quest.discoveries
+    elseif step.kind == "dialogue" then
+        collection = quest.dialogues
+    elseif step.kind == "target" then
+        collection = quest.targets
+    end
+    if type(collection) ~= "table" then
+        return nil
+    end
+    local entry = collection[step.index]
+    if type(entry) ~= "table" then
+        return nil
+    end
+    return entry
+end
+
+local function GetFlowEntryZoneId(entry)
+    local zoneId = tonumber(entry.mapZoneId) or 0
+    if zoneId <= 0 then
+        zoneId = tonumber(entry.zoneId) or 0
+    end
+    return zoneId
+end
+
+local function GetFlowEntryWorldZoneId(quest, entry)
+    local zoneId = tonumber(entry.zoneId) or 0
+    if zoneId <= 0 then
+        zoneId = tonumber(entry.mapZoneId) or 0
+    end
+    if zoneId <= 0 then
+        zoneId = tonumber(quest.zoneId) or 0
+    end
+    return zoneId
+end
+
+local function IsFlowStepPending(kind, entry)
+    if type(entry) ~= "table" then
+        return false
+    end
+    if kind == "discovery" then
+        return entry.discovered ~= true
+    elseif kind == "dialogue" then
+        return entry.executed ~= true
+    elseif kind == "target" then
+        return (tonumber(entry.currentCount) or 0) < (tonumber(entry.requiredCount) or 1)
+    end
+    return false
+end
+
+local function IsFlowLayerVisible(quest, kind)
+    if kind == "discovery" then
+        return ShouldShowDiscoveryAreas(quest)
+    elseif kind == "target" then
+        return ShouldShowSearchAreas(quest) or ShouldShowLocationAreas(quest)
+    end
+    return true
+end
+
+local function GetFlowEntryWorldPosition(quest, entry)
+    if type(entry) ~= "table" or entry.worldX == nil or entry.worldZ == nil then
+        return nil
+    end
+    local zoneId = GetFlowEntryWorldZoneId(quest, entry)
+    if zoneId <= 0 then
+        return nil
+    end
+    return zoneId, tonumber(entry.worldX) or 0, tonumber(entry.worldY) or 0, tonumber(entry.worldZ) or 0
+end
+
+local function ResolveQuestRootWorldPosition(quest)
+    local questZoneId = tonumber(quest.zoneId) or 0
+    if questZoneId > 0 and quest.worldX ~= nil and quest.worldZ ~= nil then
+        return questZoneId, tonumber(quest.worldX) or 0, tonumber(quest.worldY) or 0, tonumber(quest.worldZ) or 0
+    end
+    return nil
+end
+
 local function ResolveQuestWorldPosition(quest)
     if type(quest) ~= "table" then
         return nil
     end
 
-    local questZoneId = tonumber(quest.zoneId) or 0
-    if questZoneId > 0 and quest.worldX ~= nil and quest.worldZ ~= nil then
-        return questZoneId, quest.worldX, quest.worldY or 0, quest.worldZ
+    local isCreatorMode = IsCreatorDiscoveryQuest(quest)
+    local steps = GetQuestFlowSteps(quest)
+    local firstPendingStep = nil
+    local firstPendingEntry = nil
+    for _, step in ipairs(steps) do
+        local entry = GetFlowStepEntry(quest, step)
+        if entry and IsFlowStepPending(step.kind, entry) then
+            firstPendingStep = step
+            firstPendingEntry = entry
+            break
+        end
     end
 
-    if type(quest.targets) == "table" then
-        for _, t in ipairs(quest.targets) do
-            if type(t) == "table" and t.worldX ~= nil and t.worldZ ~= nil then
-                local tz = tonumber(t.zoneId) or questZoneId
-                if tz > 0 then
-                    return tz, t.worldX, t.worldY or 0, t.worldZ
-                end
+    if not isCreatorMode and firstPendingStep then
+        if not IsFlowLayerVisible(quest, firstPendingStep.kind) then
+            return nil
+        end
+        local stepZoneId, stepWorldX, stepWorldY, stepWorldZ = GetFlowEntryWorldPosition(quest, firstPendingEntry)
+        if stepZoneId then
+            return stepZoneId, stepWorldX, stepWorldY, stepWorldZ
+        end
+        return ResolveQuestRootWorldPosition(quest)
+    end
+
+    for _, step in ipairs(steps) do
+        local entry = GetFlowStepEntry(quest, step)
+        if entry and IsFlowLayerVisible(quest, step.kind) then
+            local stepZoneId, stepWorldX, stepWorldY, stepWorldZ = GetFlowEntryWorldPosition(quest, entry)
+            if stepZoneId then
+                return stepZoneId, stepWorldX, stepWorldY, stepWorldZ
             end
         end
     end
 
-    if type(quest.discoveries) == "table" then
-        for _, d in ipairs(quest.discoveries) do
-            if type(d) == "table" and d.worldX ~= nil and d.worldZ ~= nil then
-                local dz = tonumber(d.zoneId) or questZoneId
-                if dz > 0 then
-                    return dz, d.worldX, d.worldY or 0, d.worldZ
-                end
-            end
-        end
-    end
-
-    return nil
+    return ResolveQuestRootWorldPosition(quest)
 end
 
 function WorldMapArea:ShouldRenderZoomOutOnCurrentMap(quest)
@@ -631,6 +755,31 @@ function WorldMapArea:ShouldRenderZoomOutOnCurrentMap(quest)
     local currentMapId = GetCurrentMapId()
     if not currentMapId or currentMapId == quest.mapId then
         return false
+    end
+
+    if self:ShouldRenderOnCurrentMap(quest)
+        or self:ShouldRenderLocationAreasOnCurrentMap(quest)
+        or self:ShouldRenderDiscoveryAreasOnCurrentMap(quest) then
+        return false
+    end
+
+    local mode = IsEditModeQuest(quest) and "editor" or "player"
+    local activeMapId = self:ResolveQuestMapTarget(quest, { mode = mode })
+    if activeMapId and activeMapId > 0 and currentMapId == activeMapId then
+        return false
+    end
+
+    local worldZoneId = ResolveQuestWorldPosition(quest)
+    if not worldZoneId then
+        for _, step in ipairs(GetQuestFlowSteps(quest)) do
+            local entry = GetFlowStepEntry(quest, step)
+            if entry and IsFlowLayerVisible(quest, step.kind) then
+                local stepMapId = ResolveItemMapId(quest, entry)
+                if stepMapId > 0 and stepMapId == currentMapId then
+                    return false
+                end
+            end
+        end
     end
 
     return true
@@ -1148,59 +1297,6 @@ local function NormalizeResolutionOptions(targetIndexOrOptions)
     return {}
 end
 
-local function GetQuestFlowSteps(quest)
-    if type(quest.flow) == "table" and #quest.flow > 0 then
-        return quest.flow
-    end
-    local steps = {}
-    if type(quest.discoveries) == "table" then
-        for i = 1, #quest.discoveries do
-            table.insert(steps, { kind = "discovery", index = i })
-        end
-    end
-    if type(quest.dialogues) == "table" then
-        for i = 1, #quest.dialogues do
-            table.insert(steps, { kind = "dialogue", index = i })
-        end
-    end
-    if type(quest.targets) == "table" then
-        for i = 1, #quest.targets do
-            table.insert(steps, { kind = "target", index = i })
-        end
-    end
-    return steps
-end
-
-local function GetFlowStepEntry(quest, step)
-    if type(step) ~= "table" then
-        return nil
-    end
-    local collection
-    if step.kind == "discovery" then
-        collection = quest.discoveries
-    elseif step.kind == "dialogue" then
-        collection = quest.dialogues
-    elseif step.kind == "target" then
-        collection = quest.targets
-    end
-    if type(collection) ~= "table" then
-        return nil
-    end
-    local entry = collection[step.index]
-    if type(entry) ~= "table" then
-        return nil
-    end
-    return entry
-end
-
-local function GetFlowEntryZoneId(entry)
-    local zoneId = tonumber(entry.mapZoneId) or 0
-    if zoneId <= 0 then
-        zoneId = tonumber(entry.zoneId) or 0
-    end
-    return zoneId
-end
-
 local function ResolveFlowEntryMapId(quest, entry)
     local mapId = tonumber(entry.mapId) or 0
     if mapId > 0 then
@@ -1239,15 +1335,15 @@ local function ResolveFlowEntryMapName(entry, mapId)
         return entry.mapName
     end
     if mapId > 0 then
-        local mapName = GetMapNameById(mapId)
-        if type(mapName) == "string" and mapName ~= "" then
+        local mapName = NormalizeEsoResourceName(GetMapNameById(mapId))
+        if mapName ~= "" then
             return mapName
         end
     end
     local zoneId = GetFlowEntryZoneId(entry)
     if zoneId > 0 then
-        local zoneName = GetZoneNameById(zoneId)
-        if type(zoneName) == "string" and zoneName ~= "" then
+        local zoneName = NormalizeEsoResourceName(GetZoneNameById(zoneId))
+        if zoneName ~= "" then
             return zoneName
         end
     end
@@ -1283,20 +1379,6 @@ local function ResolveFlowEntryPan(quest, entry, mapId)
         return tonumber(entry.targetX), tonumber(entry.targetY), needsWorldProjection
     end
     return nil, nil, needsWorldProjection
-end
-
-local function IsFlowStepPending(kind, entry)
-    if type(entry) ~= "table" then
-        return false
-    end
-    if kind == "discovery" then
-        return entry.discovered ~= true
-    elseif kind == "dialogue" then
-        return entry.executed ~= true
-    elseif kind == "target" then
-        return (tonumber(entry.currentCount) or 0) < (tonumber(entry.requiredCount) or 1)
-    end
-    return false
 end
 
 local function BuildFlowResolution(quest, step, entry, pending, selected, mode)
@@ -1343,6 +1425,8 @@ function WorldMapArea:ResolveQuestMapTarget(quest, targetIndexOrOptions)
     local mode = options.mode or "player"
     local flowIndex = tonumber(options.flowIndex)
     local targetIndex = tonumber(options.targetIndex)
+    local discoveryIndex = tonumber(options.discoveryIndex)
+    local dialogueIndex = tonumber(options.dialogueIndex)
     local steps = GetQuestFlowSteps(quest)
 
     if mode == "editor" then
@@ -1360,6 +1444,24 @@ function WorldMapArea:ResolveQuestMapTarget(quest, targetIndexOrOptions)
             if type(target) == "table" then
                 local step = { kind = "target", index = targetIndex }
                 local resolution = BuildFlowResolution(quest, step, target, IsFlowStepPending("target", target), true, mode)
+                if resolution then
+                    return resolution.mapId, resolution.panX, resolution.panY, resolution
+                end
+            end
+        elseif discoveryIndex then
+            local discovery = type(quest.discoveries) == "table" and quest.discoveries[discoveryIndex] or nil
+            if type(discovery) == "table" then
+                local step = { kind = "discovery", index = discoveryIndex }
+                local resolution = BuildFlowResolution(quest, step, discovery, IsFlowStepPending("discovery", discovery), true, mode)
+                if resolution then
+                    return resolution.mapId, resolution.panX, resolution.panY, resolution
+                end
+            end
+        elseif dialogueIndex then
+            local dialogue = type(quest.dialogues) == "table" and quest.dialogues[dialogueIndex] or nil
+            if type(dialogue) == "table" then
+                local step = { kind = "dialogue", index = dialogueIndex }
+                local resolution = BuildFlowResolution(quest, step, dialogue, IsFlowStepPending("dialogue", dialogue), true, mode)
                 if resolution then
                     return resolution.mapId, resolution.panX, resolution.panY, resolution
                 end
@@ -1447,8 +1549,8 @@ function WorldMapArea:ResolveQuestMapTarget(quest, targetIndexOrOptions)
 
     local mapName = type(quest.mapName) == "string" and quest.mapName or ""
     if mapName == "" and mapId > 0 then
-        local resolvedMapName = GetMapNameById(mapId)
-        if type(resolvedMapName) == "string" and resolvedMapName ~= "" then
+        local resolvedMapName = NormalizeEsoResourceName(GetMapNameById(mapId))
+        if resolvedMapName ~= "" then
             mapName = resolvedMapName
         end
     elseif mapName == "" and mapId <= 0 then
@@ -1457,8 +1559,8 @@ function WorldMapArea:ResolveQuestMapTarget(quest, targetIndexOrOptions)
             local resolvedMapId = tonumber(GetMapIdByZoneId(questZoneId)) or 0
             if resolvedMapId > 0 then
                 mapId = resolvedMapId
-                local resolvedMapName = GetMapNameById(mapId)
-                if type(resolvedMapName) == "string" and resolvedMapName ~= "" then
+                local resolvedMapName = NormalizeEsoResourceName(GetMapNameById(mapId))
+                if resolvedMapName ~= "" then
                     mapName = resolvedMapName
                 end
             end
@@ -1467,8 +1569,8 @@ function WorldMapArea:ResolveQuestMapTarget(quest, targetIndexOrOptions)
     if mapName == "" then
         local questZoneId = tonumber(quest.zoneId) or 0
         if questZoneId > 0 then
-            local resolvedZoneName = GetZoneNameById(questZoneId)
-            if type(resolvedZoneName) == "string" and resolvedZoneName ~= "" then
+            local resolvedZoneName = NormalizeEsoResourceName(GetZoneNameById(questZoneId))
+            if resolvedZoneName ~= "" then
                 mapName = resolvedZoneName
             end
         end
