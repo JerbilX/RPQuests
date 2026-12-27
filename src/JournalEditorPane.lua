@@ -657,9 +657,6 @@ function EditorPane.CanPreviewFlowStep(tab, draft, flowIndex)
         return false
     end
     local options = { mode = "editor", flowIndex = idx }
-    if not Addon.WorldMapArea:HasMapLocation(draft, options) then
-        return false
-    end
     local mapId, _, _, resolution = Addon.WorldMapArea:ResolveQuestMapTarget(draft, options)
     return resolution ~= nil and resolution.selected == true and mapId ~= nil and mapId > 0
 end

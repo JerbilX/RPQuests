@@ -987,4 +987,79 @@ return function(T)
         AssertEqual(decoded.targets[2].zoneId, nil, "Secondary target has no 3D zoneId")
         AssertEqual(codec:ComputeQuestSignature(quest), codec:ComputeQuestSignature(decoded), "Signature matches isolated target override")
     end)
+
+    RunTest("Issue #517: UI move triggers one refresh without DRAFT_UPDATED and CanPreviewFlowStep resolves map target once", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        mockState.zoneIdToMapId = { [41] = 7, [103] = 198 }
+        mockState.mapIdToName = { [7] = "Stonefalls", [198] = "Riften" }
+        mockState.zoneIdToName = {}
+        mockState.mapId = 999
+        mockState.zoneId = 0
+        mockState.mapName = "Other"
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({})
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab:OpenCreateEditor()
+        repo:AddDraftDialogue("Npc One", 41, "Resp A", "Clue A", false)
+        repo:AddDraftDialogue("Npc Two", 103, "Resp B", "Clue B", false)
+        tab:SelectEditorTab("flow")
+        tab:RefreshEditorPane()
+
+        local origRefreshEditor = tab.RefreshEditorPane
+        local refreshCalls = 0
+        tab.RefreshEditorPane = function(self, ...)
+            refreshCalls = refreshCalls + 1
+            return origRefreshEditor(self, ...)
+        end
+        local draftUpdatedCount = 0
+        repo:RegisterListener(function(eventType)
+            if eventType == "DRAFT_UPDATED" then
+                draftUpdatedCount = draftUpdatedCount + 1
+            end
+        end)
+
+        tab.flowRows[2]:FireHandler("OnClicked")
+        AssertEqual(tab.selectedFlowIndex, 2, "Row 2 selected before moving")
+        refreshCalls = 0
+        draftUpdatedCount = 0
+        tab.btnMoveFlowUp:FireHandler("OnClicked")
+        AssertEqual(tab.selectedFlowIndex, 1, "Moved step selection follows new index")
+        AssertEqual(draftUpdatedCount, 0, "Silent move emits no DRAFT_UPDATED")
+        AssertEqual(refreshCalls, 1, "UI move refreshes editor pane exactly once")
+
+        local worldMapArea = RPQuest.WorldMapArea
+        local origResolve = worldMapArea.ResolveQuestMapTarget
+        local origHasMapLocation = worldMapArea.HasMapLocation
+        local resolveCalls = 0
+        local hasMapLocationCalls = 0
+        worldMapArea.ResolveQuestMapTarget = function(self, quest, options)
+            resolveCalls = resolveCalls + 1
+            return origResolve(self, quest, options)
+        end
+        worldMapArea.HasMapLocation = function(self, quest, options)
+            hasMapLocationCalls = hasMapLocationCalls + 1
+            return origHasMapLocation(self, quest, options)
+        end
+
+        local draft = repo:GetDraft()
+        AssertEqual(RPQuest.JournalEditorPane.CanPreviewFlowStep(tab, draft, 1), true, "Located selected step can preview")
+        AssertEqual(resolveCalls, 1, "CanPreviewFlowStep resolves map target once")
+        AssertEqual(hasMapLocationCalls, 0, "CanPreviewFlowStep does not call HasMapLocation")
+
+        repo:AddDraftDialogue("Lost Npc", 0, "Resp C", "Clue C", false)
+        draft = repo:GetDraft()
+        resolveCalls = 0
+        hasMapLocationCalls = 0
+        AssertEqual(RPQuest.JournalEditorPane.CanPreviewFlowStep(tab, draft, 3), false, "Unlocated selected step cannot preview")
+        AssertEqual(resolveCalls, 1, "Unlocated preview check still resolves once")
+        AssertEqual(hasMapLocationCalls, 0, "Unlocated preview check does not call HasMapLocation")
+
+        worldMapArea.ResolveQuestMapTarget = origResolve
+        worldMapArea.HasMapLocation = origHasMapLocation
+        tab.RefreshEditorPane = origRefreshEditor
+        repo:Initialize({})
+    end)
 end

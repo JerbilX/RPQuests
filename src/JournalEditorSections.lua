@@ -1058,7 +1058,7 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
     local function MoveSelectedFlow(delta)
         local idx = tab.selectedFlowIndex
         if not idx then return end
-        local _, newIdx = Addon.QuestRepository:MoveDraftFlowStep(idx, delta)
+        local _, newIdx = Addon.QuestRepository:MoveDraftFlowStep(idx, delta, true)
         if newIdx then
             tab.selectedFlowIndex = newIdx
             tab:RefreshEditorPane()
