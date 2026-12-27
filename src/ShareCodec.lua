@@ -14,6 +14,7 @@
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 -- Ref: docs/adr/0024-pergaminos-desbloqueables-en-puntos-de-descubrimiento.md
+-- Ref: docs/adr/0026-flujo-ordenado-multi-mapa-y-resolucion-de-mapa-por-paso.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -85,7 +86,88 @@ local function SplitByChar(raw, sep)
     return parts
 end
 
-local function EncodeTargetsList(targets)
+local FLOW_KIND_CODE = {
+    discovery = 0,
+    dialogue = 1,
+    target = 2,
+}
+local FLOW_CODE_KIND = {
+    [0] = "discovery",
+    [1] = "dialogue",
+    [2] = "target",
+}
+
+local function CollectValidDialogues(dialogues)
+    local valid = {}
+    if type(dialogues) ~= "table" then return valid end
+    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
+    for _, dlg in ipairs(dialogues) do
+        if #valid >= maxNpcs then break end
+        if type(dlg) == "table" and type(dlg.npcName) == "string" and dlg.npcName ~= "" then
+            table.insert(valid, dlg)
+        end
+    end
+    return valid
+end
+
+local function NormalizeQuestFlow(quest, targets, discoveries, dialogues)
+    if type(quest) ~= "table" then
+        return {}
+    end
+    return Addon.QuestDraftStore:NormalizeFlow(nil, quest.flow, discoveries, dialogues, targets)
+end
+
+local function FlowsEqual(flowA, flowB)
+    if #flowA ~= #flowB then
+        return false
+    end
+    for i = 1, #flowA do
+        if flowA[i].kind ~= flowB[i].kind or flowA[i].index ~= flowB[i].index then
+            return false
+        end
+    end
+    return true
+end
+
+local function SerializeFlowToken(flow)
+    local parts = {}
+    for _, step in ipairs(flow) do
+        table.insert(parts, step.kind .. ":" .. tostring(step.index))
+    end
+    return table.concat(parts, ",")
+end
+
+local function HasDialogueMapCoords(dialogues)
+    for _, dlg in ipairs(dialogues) do
+        if math.floor(tonumber(dlg.mapId) or 0) > 0 or tonumber(dlg.x) ~= nil or tonumber(dlg.y) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+local function ResolveTargetMapFields(target, rootMapId, rootMapZoneId, rootMapName)
+    local mapId = math.floor(tonumber(target.mapId) or 0)
+    if mapId <= 0 then
+        mapId = rootMapId
+    end
+    local mapZoneId = math.floor(tonumber(target.mapZoneId) or 0)
+    if mapZoneId <= 0 then
+        mapZoneId = rootMapZoneId
+    end
+    local mapName = type(target.mapName) == "string" and target.mapName or ""
+    if mapName == "" then
+        mapName = rootMapName
+    end
+    return mapId, mapZoneId, mapName
+end
+
+local function HasTargetMapOverride(target, rootMapId, rootMapZoneId, rootMapName)
+    local mapId, mapZoneId, mapName = ResolveTargetMapFields(target, rootMapId, rootMapZoneId, rootMapName)
+    return mapId ~= rootMapId or mapZoneId ~= rootMapZoneId or mapName ~= rootMapName
+end
+
+local function EncodeTargetsList(targets, rootMapId, rootMapZoneId, rootMapName)
     if type(targets) ~= "table" or #targets == 0 then
         return ""
     end
@@ -100,6 +182,15 @@ local function EncodeTargetsList(targets)
             local msg = type(t.customMessage) == "string" and t.customMessage or ""
             local msgInLoc = type(t.customMessageInLocation) == "string" and t.customMessageInLocation or ""
             local hasArea = (t.areaCenterX ~= nil and t.areaCenterY ~= nil and t.areaRadius ~= nil and tonumber(t.areaRadius) > 0)
+            local overrideTokens = nil
+            if HasTargetMapOverride(t, rootMapId, rootMapZoneId, rootMapName) then
+                local tMapId, tMapZoneId, tMapName = ResolveTargetMapFields(t, rootMapId, rootMapZoneId, rootMapName)
+                overrideTokens = {
+                    "c:" .. tostring(tMapId),
+                    "z:" .. tostring(tMapZoneId),
+                    "n:" .. EscapeField(tMapName),
+                }
+            end
             if hasLoc or reqLoc or msg ~= "" or msgInLoc ~= "" or isOpt or hasArea then
                 local parts = {
                     EscapeField(t.name),
@@ -116,9 +207,20 @@ local function EncodeTargetsList(targets)
                     hasArea and string.format("%.4f", tonumber(t.areaRadius)) or "",
                     EscapeField(msgInLoc),
                 }
+                if overrideTokens then
+                    for _, token in ipairs(overrideTokens) do
+                        table.insert(parts, token)
+                    end
+                end
                 table.insert(items, table.concat(parts, "~"))
             else
-                table.insert(items, EscapeField(t.name) .. "~" .. tostring(req))
+                local parts = { EscapeField(t.name), tostring(req) }
+                if overrideTokens then
+                    for _, token in ipairs(overrideTokens) do
+                        table.insert(parts, token)
+                    end
+                end
+                table.insert(items, table.concat(parts, "~"))
             end
         end
     end
@@ -174,6 +276,14 @@ local function EncodeDialoguesList(dialogues)
             if type(d.announcementMessage) == "string" then
                 table.insert(parts, "m:" .. EscapeField(d.announcementMessage))
             end
+            local dMapId = math.floor(tonumber(d.mapId) or 0)
+            if dMapId > 0 then
+                table.insert(parts, "c:" .. tostring(dMapId))
+            end
+            if tonumber(d.x) ~= nil or tonumber(d.y) ~= nil then
+                table.insert(parts, "x:" .. string.format("%.4f", tonumber(d.x) or 0))
+                table.insert(parts, "y:" .. string.format("%.4f", tonumber(d.y) or 0))
+            end
             table.insert(items, table.concat(parts, "~"))
         end
     end
@@ -225,7 +335,13 @@ local function BuildQuestPayloadString(quest)
 
     local targets = quest.targets or {}
     local discoveries = quest.discoveries or {}
-    local encodedTargets = EncodeTargetsList(targets)
+    local validDialogues = CollectValidDialogues(quest.dialogues)
+    local normalizedFlow = NormalizeQuestFlow(quest, targets, discoveries, validDialogues)
+    local canonicalFlow = NormalizeQuestFlow({ flow = nil }, targets, discoveries, validDialogues)
+    local rootMapId = math.floor(tonumber(quest.mapId) or 0)
+    local rootMapZoneId = math.floor(tonumber(quest.zoneId) or 0)
+    local rootMapName = type(quest.mapName) == "string" and quest.mapName or ""
+    local encodedTargets = EncodeTargetsList(targets, rootMapId, rootMapZoneId, rootMapName)
     local encodedDiscoveries = EncodeDiscoveriesList(discoveries)
     local hasTargets = (#targets > 0 and encodedTargets ~= "")
 
@@ -242,9 +358,9 @@ local function BuildQuestPayloadString(quest)
     local fields = {
         EscapeField(quest.title or ""),
         EscapeField(quest.description or ""),
-        tostring(math.floor(tonumber(quest.mapId) or 0)),
-        tostring(math.floor(tonumber(quest.zoneId) or 0)),
-        EscapeField(quest.mapName or ""),
+        tostring(rootMapId),
+        tostring(rootMapZoneId),
+        EscapeField(rootMapName),
         string.format("%.4f", tonumber(targetX) or 0.5),
         string.format("%.4f", tonumber(targetY) or 0.5),
         string.format("%.4f", tonumber(areaCX) or 0.5),
@@ -279,6 +395,9 @@ local function BuildQuestPayloadString(quest)
     if parchmentEnabled then
         table.insert(fields, "1")
         table.insert(fields, EscapeField(parchmentMedium))
+    end
+    if not FlowsEqual(normalizedFlow, canonicalFlow) then
+        table.insert(fields, "flow=" .. SerializeFlowToken(normalizedFlow))
     end
 
     return table.concat(fields, "|")
@@ -369,19 +488,6 @@ local function PackDialogueCluesBlock(buf, dialogues, forceWrite)
     end
 end
 
-local function CollectValidDialogues(dialogues)
-    local valid = {}
-    if type(dialogues) ~= "table" then return valid end
-    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
-    for _, dlg in ipairs(dialogues) do
-        if #valid >= maxNpcs then break end
-        if type(dlg) == "table" and type(dlg.npcName) == "string" and dlg.npcName ~= "" then
-            table.insert(valid, dlg)
-        end
-    end
-    return valid
-end
-
 local function HasAnyFlagTrue(items, field)
     if type(items) ~= "table" then return false end
     for i = 1, #items do
@@ -458,6 +564,24 @@ local function PackQuestBinary(quest)
     local targets = quest.targets or {}
     local discoveries = quest.discoveries or {}
     local dialogues = CollectValidDialogues(quest.dialogues)
+    local normalizedFlow = NormalizeQuestFlow(quest, targets, discoveries, dialogues)
+    local canonicalFlow = NormalizeQuestFlow({ flow = nil }, targets, discoveries, dialogues)
+    local hasFlow = not FlowsEqual(normalizedFlow, canonicalFlow) and #normalizedFlow > 0
+    local hasDlgCoords = HasDialogueMapCoords(dialogues)
+    local rootMapId = math.floor(tonumber(quest.mapId) or 0)
+    local rootMapZoneId = math.floor(tonumber(quest.zoneId) or 0)
+    local rootMapName = type(quest.mapName) == "string" and quest.mapName or ""
+    local targetMapOverrideBits = {}
+    local hasTargetMapOverrides = false
+    for i = 1, #targets do
+        local target = targets[i]
+        local isOverride = type(target) == "table"
+            and HasTargetMapOverride(target, rootMapId, rootMapZoneId, rootMapName)
+        targetMapOverrideBits[i] = isOverride
+        if isOverride then
+            hasTargetMapOverrides = true
+        end
+    end
     local compMsg = type(quest.completionMessage) == "string" and quest.completionMessage or ""
     local clue = type(quest.clue) == "string" and quest.clue or ""
     local lang = (type(quest.language) == "string" and quest.language ~= "" and quest.language:lower()) or GetClientLanguage()
@@ -521,6 +645,9 @@ local function PackQuestBinary(quest)
         + (hasDlgParchments and 4 or 0)
         + (hasDlgVampireAlts and 8 or 0)
         + (hasDiscParchments and 16 or 0)
+        + (hasDlgCoords and 32 or 0)
+        + (hasFlow and 64 or 0)
+        + (hasTargetMapOverrides and 128 or 0)
     local hasExtFlags2 = (extFlags2 > 0)
     local hasExtFlags = isStealthRequired or hasIcon or seqDisc or hasDiscReq or hasDlgReq or hasPoiFingerprints or hasDlgAnnouncements or hasExtFlags2
     local hasTrailing = hasCharNames or hasExtFlags
@@ -605,6 +732,47 @@ local function PackQuestBinary(quest)
                         BinaryCodec:WriteByte(buf, pWireId)
                         BinaryCodec:WriteStr(buf, disc.parchmentTitle or "")
                         BinaryCodec:WriteStr(buf, disc.parchmentBody or "")
+                    end
+                end
+            end
+            if hasDlgCoords and #dialogues > 0 then
+                local mapBits = {}
+                local xyBits = {}
+                for i = 1, #dialogues do
+                    local dlg = dialogues[i]
+                    mapBits[i] = math.floor(tonumber(dlg.mapId) or 0) > 0
+                    xyBits[i] = (tonumber(dlg.x) ~= nil or tonumber(dlg.y) ~= nil)
+                end
+                BinaryCodec:WriteBitset(buf, mapBits, #dialogues)
+                BinaryCodec:WriteBitset(buf, xyBits, #dialogues)
+                for i = 1, #dialogues do
+                    if mapBits[i] then
+                        BinaryCodec:WriteUVarint(buf, math.floor(tonumber(dialogues[i].mapId)))
+                    end
+                end
+                for i = 1, #dialogues do
+                    if xyBits[i] then
+                        BinaryCodec:WriteUInt16(buf, dialogues[i].x or 0)
+                        BinaryCodec:WriteUInt16(buf, dialogues[i].y or 0)
+                    end
+                end
+            end
+            if hasFlow then
+                BinaryCodec:WriteUVarint(buf, #normalizedFlow)
+                for _, step in ipairs(normalizedFlow) do
+                    local kindCode = FLOW_KIND_CODE[step.kind]
+                    BinaryCodec:WriteUVarint(buf, (step.index * 4) + kindCode)
+                end
+            end
+            if hasTargetMapOverrides then
+                BinaryCodec:WriteByte(buf, 1)
+                BinaryCodec:WriteBitset(buf, targetMapOverrideBits, #targets)
+                for i = 1, #targets do
+                    if targetMapOverrideBits[i] then
+                        local target = targets[i]
+                        BinaryCodec:WriteUVarint(buf, math.floor(tonumber(target.mapId) or 0))
+                        BinaryCodec:WriteUVarint(buf, math.floor(tonumber(target.mapZoneId) or 0))
+                        BinaryCodec:WriteStr(buf, type(target.mapName) == "string" and target.mapName or "")
                     end
                 end
             end
@@ -795,6 +963,20 @@ local function UnpackQuestBinary(data)
         if not targetsResult then return nil, pos end
         decodedTargets = targetsResult.targets
     end
+    local rootMapId = floor(mapId or 0)
+    local rootMapZoneId = floor(zoneId or 0)
+    local rootMapName = type(mapName) == "string" and mapName or ""
+    for _, target in ipairs(decodedTargets) do
+        if rootMapId > 0 then
+            target.mapId = rootMapId
+        end
+        if rootMapZoneId > 0 then
+            target.mapZoneId = rootMapZoneId
+        end
+        if rootMapName ~= "" then
+            target.mapName = rootMapName
+        end
+    end
 
     local decodedDiscoveries = {}
     if hasDiscoveries then
@@ -855,6 +1037,7 @@ local function UnpackQuestBinary(data)
     local allowCoop = false
     local parchmentEnabled = false
     local parchmentMedium = Addon.QuestDraftStore and Addon.QuestDraftStore:NormalizeParchmentMedium(nil) or "scroll"
+    local decodedFlow = {}
     if pos <= len then
         local extFlags, nextPos = BinaryCodec:ReadByte(data, pos, len)
         pos = nextPos or (pos + 1)
@@ -1009,6 +1192,99 @@ local function UnpackQuestBinary(data)
                         end
                     end
                 end
+                if floor(extFlags2 / 32) % 2 == 1 and #decodedDialogues > 0 then
+                    local mapBits
+                    mapBits, pos = BinaryCodec:ReadBitset(data, pos, len, #decodedDialogues)
+                    if not mapBits then
+                        return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                    end
+                    local xyBits
+                    xyBits, pos = BinaryCodec:ReadBitset(data, pos, len, #decodedDialogues)
+                    if not xyBits then
+                        return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                    end
+                    for i = 1, #decodedDialogues do
+                        if mapBits[i] then
+                            local dMapId
+                            dMapId, pos = BinaryCodec:ReadUVarint(data, pos, len)
+                            if not dMapId then
+                                return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                            end
+                            local mapped = math.floor(dMapId)
+                            decodedDialogues[i].mapId = (mapped > 0) and mapped or nil
+                        end
+                    end
+                    for i = 1, #decodedDialogues do
+                        if xyBits[i] then
+                            local dX, dY
+                            dX, pos = BinaryCodec:ReadUInt16(data, pos, len)
+                            dY, pos = BinaryCodec:ReadUInt16(data, pos, len)
+                            if not dX or not dY then
+                                return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                            end
+                            decodedDialogues[i].x = dX
+                            decodedDialogues[i].y = dY
+                        end
+                    end
+                end
+                if floor(extFlags2 / 64) % 2 == 1 then
+                    local stepCount
+                    stepCount, pos = BinaryCodec:ReadUVarint(data, pos, len)
+                    if not stepCount then
+                        return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                    end
+                    for _ = 1, stepCount do
+                        local packedStep
+                        packedStep, pos = BinaryCodec:ReadUVarint(data, pos, len)
+                        if not packedStep then
+                            return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                        end
+                        local kind = FLOW_CODE_KIND[packedStep % 4]
+                        local idx = floor(packedStep / 4)
+                        if not kind or idx < 1 then
+                            return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                        end
+                        table.insert(decodedFlow, { kind = kind, index = idx })
+                    end
+                end
+                if floor(extFlags2 / 128) % 2 == 1 then
+                    local extFlags3
+                    extFlags3, pos = BinaryCodec:ReadByte(data, pos, len)
+                    if not extFlags3 then
+                        return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                    end
+                    if (extFlags3 % 2) == 1 and #decodedTargets > 0 then
+                        local targetMapBits
+                        targetMapBits, pos = BinaryCodec:ReadBitset(data, pos, len, #decodedTargets)
+                        if not targetMapBits then
+                            return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                        end
+                        for i = 1, #decodedTargets do
+                            if targetMapBits[i] then
+                                local oMapId
+                                oMapId, pos = BinaryCodec:ReadUVarint(data, pos, len)
+                                local oMapZoneId
+                                oMapZoneId, pos = BinaryCodec:ReadUVarint(data, pos, len)
+                                local oMapName
+                                oMapName, pos = BinaryCodec:ReadStr(data, pos, len)
+                                if not oMapId or not oMapZoneId or not oMapName then
+                                    return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+                                end
+                                local mappedId = floor(oMapId)
+                                local mappedZone = floor(oMapZoneId)
+                                if mappedId > 0 then
+                                    decodedTargets[i].mapId = mappedId
+                                end
+                                if mappedZone > 0 then
+                                    decodedTargets[i].mapZoneId = mappedZone
+                                end
+                                if oMapName ~= "" then
+                                    decodedTargets[i].mapName = oMapName
+                                end
+                            end
+                        end
+                    end
+                end
             end
         end
     end
@@ -1031,6 +1307,7 @@ local function UnpackQuestBinary(data)
         targets = decodedTargets,
         discoveries = decodedDiscoveries,
         dialogues = decodedDialogues,
+        flow = decodedFlow,
         sequentialDiscoveries = sequentialDiscoveries,
         mapId = floor(mapId or 0),
         zoneId = floor(zoneId or 0),

@@ -8,6 +8,7 @@
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 -- Ref: docs/adr/0024-pergaminos-desbloqueables-en-puntos-de-descubrimiento.md
+-- Ref: docs/adr/0026-flujo-ordenado-multi-mapa-y-resolucion-de-mapa-por-paso.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -290,6 +291,32 @@ QuestMigration.SCHEMA_MIGRATORS[10] = function(quest)
             end
         end
     end
+    return true
+end
+
+QuestMigration.SCHEMA_MIGRATORS[11] = function(quest)
+    if type(quest) ~= "table" then
+        return true
+    end
+    local rootMapId = math.floor(tonumber(quest.mapId) or 0)
+    local rootZoneId = math.floor(tonumber(quest.zoneId) or 0)
+    local rootMapName = type(quest.mapName) == "string" and quest.mapName or ""
+    if (rootMapId > 0 or rootZoneId > 0) and type(quest.targets) == "table" then
+        for _, target in ipairs(quest.targets) do
+            if type(target) == "table" and (tonumber(target.mapId) or 0) <= 0 then
+                if rootMapId > 0 then
+                    target.mapId = rootMapId
+                end
+                if rootZoneId > 0 then
+                    target.mapZoneId = rootZoneId
+                end
+                if rootMapName ~= "" then
+                    target.mapName = rootMapName
+                end
+            end
+        end
+    end
+    quest.flow = Addon.QuestDraftStore:NormalizeFlow(nil, quest.flow, quest.discoveries, quest.dialogues, quest.targets)
     return true
 end
 

@@ -1,6 +1,7 @@
 -- Ref: docs/adr/0007-dialogos-inyectados-en-npcs-nativos.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
+-- Ref: docs/adr/0026-flujo-ordenado-multi-mapa-y-resolucion-de-mapa-por-paso.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -261,9 +262,13 @@ function DialogueInjector:OnChatterBegin()
         return nil
     end
     local zoneId = GetCurrentPlayerZoneId()
+    if not SCENE_MANAGER:IsShowing("worldMap") and not DoesCurrentMapMatchMapForPlayerLocation() then
+        SetMapToPlayerLocation()
+    end
+    local mapId = GetCurrentMapId() or 0
     local px, py = GetMapPlayerPosition("player")
     local poiIndex, masterPoiCompleted = Addon.WorldProfile:FindNearestZonePOI(zoneId, px, py)
-    return Addon.QuestRepository:SetLastInteractedNpc(npcName, zoneId, poiIndex, masterPoiCompleted)
+    return Addon.QuestRepository:SetLastInteractedNpc(npcName, zoneId, poiIndex, masterPoiCompleted, mapId, px, py)
 end
 
 function DialogueInjector:InstallHooks()
