@@ -1084,6 +1084,42 @@ return function(T)
         tab:SelectQuest(12)
         AssertEqual(tab.btnCopy:IsHidden(), true, "Copy button hidden for received quest")
 
+        local recFailed = repo:BuildQuestRecord(13, "Received Failed UI", "Desc", {
+            { name = "Target D", currentCount = 0, requiredCount = 1 },
+        }, { mapId = 1, zoneId = 1, resolution = RPQuest.Constants.QUEST_RESOLUTION.FAILED }, RPQuest.Constants.QUEST_ROLE.RECEIVED)
+        recFailed.failed = true
+        table.insert(repo.savedVars.quests, recFailed)
+        repo._questById[13] = recFailed
+
+        local recCompleted = repo:BuildQuestRecord(14, "Received Completed UI", "Desc", {
+            { name = "Target E", currentCount = 1, requiredCount = 1 },
+        }, {
+            mapId = 1,
+            zoneId = 1,
+            senderDisplayName = "@Sender",
+            senderCharacterName = "SenderChar",
+            recipientAccount = "@Receiver",
+            recipientCharacterName = "ReceiverChar",
+        }, RPQuest.Constants.QUEST_ROLE.RECEIVED)
+        recCompleted.completed = true
+        table.insert(repo.savedVars.quests, recCompleted)
+        repo._questById[14] = recCompleted
+
+        tab:SelectQuest(13)
+        AssertEqual(tab.btnCopy:IsHidden(), true, "Copy button hidden for failed received quest")
+
+        tab:SelectQuest(14)
+        AssertEqual(tab.btnCopy:IsHidden(), false, "Copy button visible for completed received quest")
+
+        local copiedFromCompleted = tab:DuplicateSelectedQuest()
+        AssertTrue(copiedFromCompleted ~= nil, "DuplicateSelectedQuest creates copy from completed received quest")
+        AssertEqual(repo:GetQuestLifecycle(copiedFromCompleted), "draft", "Completed copy is in Preparing")
+        AssertEqual(copiedFromCompleted.senderCharacterName, repo:GetPlayerCharacterName(), "Completed copy sets current character as author")
+        AssertTrue(copiedFromCompleted.senderDisplayName == nil, "Completed copy clears senderDisplayName")
+        AssertEqual(copiedFromCompleted.recipientAccount, "", "Completed copy clears recipientAccount")
+        AssertTrue(copiedFromCompleted.recipientCharacterName == nil, "Completed copy clears recipientCharacterName")
+        AssertEqual(tab.selectedQuestId, copiedFromCompleted.id, "UI selects the newly copied quest from completed received quest")
+
         tab:SelectQuest(10)
         AssertEqual(tab.btnCopy:IsHidden(), false, "Copy button visible for Preparing quest")
 

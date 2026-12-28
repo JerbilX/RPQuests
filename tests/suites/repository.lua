@@ -781,6 +781,92 @@ return function(T)
         AssertTrue(deniedCopy == nil, "Received quest cannot be copied")
         AssertEqual(denyErr, RPQuest.Locale:Get("ERR_CANNOT_COPY_RECEIVED"), "Expected error for received quest")
         AssertEqual(#repo:GetAllQuests(), countBefore, "No quest added when copy is rejected")
+
+        -- Failed received quest cannot be copied
+        local failedRec = repo:BuildQuestRecord(100, "Failed Received", "Desc", {
+            { name = "Bear", currentCount = 0, requiredCount = 1 },
+        }, { mapId = 1, zoneId = 2, resolution = RPQuest.Constants.QUEST_RESOLUTION.FAILED }, RPQuest.Constants.QUEST_ROLE.RECEIVED)
+        failedRec.failed = true
+        table.insert(repo.savedVars.quests, failedRec)
+        repo._questById[failedRec.id] = failedRec
+
+        local deniedFailed, failedErr = repo:DuplicateQuest(failedRec.id)
+        AssertTrue(deniedFailed == nil, "Failed received quest cannot be copied")
+        AssertEqual(failedErr, RPQuest.Locale:Get("ERR_CANNOT_COPY_RECEIVED"), "Expected error for failed received quest")
+        AssertEqual(#repo:GetAllQuests(), countBefore + 1, "No quest added when failed copy is rejected")
+
+        -- Completed received quest (completed == true) can be copied with clean authorship/recipient and reset progress
+        local completedRec = repo:BuildQuestRecord(101, "Completed Received", "Story body", {
+            { name = "Draugr", currentCount = 2, requiredCount = 2 },
+        }, {
+            mapId = 101,
+            zoneId = 202,
+            clue = "Check the crypt",
+            completionMessage = "Archive secured",
+            senderDisplayName = "@OriginalAuthor",
+            senderCharacterName = "OriginalChar",
+            recipientAccount = "@PlayerAccount",
+            recipientCharacterName = "PlayerChar",
+            parchmentEnabled = true,
+            parchmentMedium = "bloody_yellowed_paper",
+            stealthMode = "required",
+            icon = "black_hand",
+            discoveries = {
+                { zoneId = 202, worldX = 1, worldY = 2, worldZ = 3, mapId = 101, x = 0.5, y = 0.5, radius = 1200, message = "Note", discovered = true, required = true },
+            },
+            dialogues = {
+                { npcName = "Scholar", zoneId = 202, text = "Follow the ash.", hint = "Crypt gate", executed = true, required = true },
+            },
+        }, RPQuest.Constants.QUEST_ROLE.RECEIVED)
+        completedRec.completed = true
+        table.insert(repo.savedVars.quests, completedRec)
+        repo._questById[completedRec.id] = completedRec
+
+        local copyFromCompleted = repo:DuplicateQuest(completedRec.id)
+        AssertTrue(copyFromCompleted ~= nil, "Copy from completed received quest succeeds")
+        AssertEqual(copyFromCompleted.id ~= completedRec.id, true, "Completed copy has new unique ID")
+        AssertEqual(copyFromCompleted.role, RPQuest.Constants.QUEST_ROLE.PREPARED, "Completed copy is PREPARED")
+        AssertEqual(repo:GetQuestLifecycle(copyFromCompleted), "draft", "Completed copy starts in draft/Preparing")
+        AssertEqual(repo:GetQuestResolution(copyFromCompleted), nil, "Completed copy clears resolution")
+        AssertEqual(copyFromCompleted.title, "Completed Received", "Completed copy preserves title")
+        AssertEqual(copyFromCompleted.description, "Story body", "Completed copy preserves description")
+        AssertEqual(copyFromCompleted.clue, "Check the crypt", "Completed copy preserves clue")
+        AssertEqual(copyFromCompleted.completionMessage, "Archive secured", "Completed copy preserves completionMessage")
+        AssertEqual(copyFromCompleted.parchmentEnabled, true, "Completed copy preserves parchmentEnabled")
+        AssertEqual(copyFromCompleted.parchmentMedium, "bloody_yellowed_paper", "Completed copy preserves parchmentMedium")
+        AssertEqual(copyFromCompleted.stealthMode, "required", "Completed copy preserves stealthMode")
+        AssertEqual(copyFromCompleted.icon, "black_hand", "Completed copy preserves icon")
+        AssertEqual(copyFromCompleted.targets[1].currentCount, 0, "Completed copy resets target currentCount")
+        AssertEqual(copyFromCompleted.discoveries[1].discovered, false, "Completed copy resets discovery state")
+        AssertEqual(copyFromCompleted.dialogues[1].executed, false, "Completed copy resets dialogue executed state")
+        AssertEqual(copyFromCompleted.senderCharacterName, repo:GetPlayerCharacterName(), "Completed copy sets current player as senderCharacterName")
+        AssertTrue(copyFromCompleted.senderDisplayName == nil, "Completed copy clears senderDisplayName")
+        AssertEqual(copyFromCompleted.recipientAccount, "", "Completed copy clears recipientAccount")
+        AssertTrue(copyFromCompleted.recipientCharacterName == nil, "Completed copy clears recipientCharacterName")
+        AssertEqual(completedRec.senderDisplayName, "@OriginalAuthor", "Source completed quest retains senderDisplayName")
+
+        -- Received quest with resolution == "completed" (even if completed flag is false) can be copied
+        local resCompletedRec = repo:BuildQuestRecord(102, "Resolution Completed Received", "Desc", {
+            { name = "Ghost", currentCount = 1, requiredCount = 1 },
+        }, {
+            mapId = 1,
+            zoneId = 2,
+            resolution = RPQuest.Constants.QUEST_RESOLUTION.COMPLETED,
+            senderDisplayName = "@OtherAuthor",
+            senderCharacterName = "OtherChar",
+            recipientAccount = "@Me",
+            recipientCharacterName = "MyChar",
+        }, RPQuest.Constants.QUEST_ROLE.RECEIVED)
+        resCompletedRec.completed = false
+        table.insert(repo.savedVars.quests, resCompletedRec)
+        repo._questById[resCompletedRec.id] = resCompletedRec
+
+        local copyFromResCompleted = repo:DuplicateQuest(resCompletedRec.id)
+        AssertTrue(copyFromResCompleted ~= nil, "Copy succeeds when resolution == 'completed'")
+        AssertEqual(copyFromResCompleted.senderCharacterName, repo:GetPlayerCharacterName(), "Resolution-completed copy sets current player as senderCharacterName")
+        AssertTrue(copyFromResCompleted.senderDisplayName == nil, "Resolution-completed copy clears senderDisplayName")
+        AssertEqual(copyFromResCompleted.recipientAccount, "", "Resolution-completed copy clears recipientAccount")
+        AssertTrue(copyFromResCompleted.recipientCharacterName == nil, "Resolution-completed copy clears recipientCharacterName")
     end)
 
     RunTest("Quest schema versioning, sequential migration pipeline, and breaking fallback (ADR-0013)", function()
