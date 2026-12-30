@@ -55,6 +55,10 @@ function QuestRepository:GetDefaults()
     }
 end
 
+function QuestRepository:MigrateLegacyDefaultProfile(rawRoot, displayName, worldName, savedVars, svVersion)
+    return Addon.QuestMigration:MigrateLegacyDefaultProfile(rawRoot, displayName, worldName, savedVars, svVersion)
+end
+
 function QuestRepository:MigrateCharacterSavedVars(rawRoot, displayName, savedVars, currentCharId)
     return Addon.QuestMigration:MigrateCharacterSavedVars(rawRoot, displayName, savedVars, currentCharId)
 end

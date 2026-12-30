@@ -66,6 +66,7 @@ read_globals = {
     "GetCurrentMapZoneIndex",
     "GetCurrentSynergyInfo",
     "GetDisplayName",
+    "GetWorldName",
     "GetGroupSize",
     "GetGroupUnitTagByIndex",
     "GetInterfaceColor",
