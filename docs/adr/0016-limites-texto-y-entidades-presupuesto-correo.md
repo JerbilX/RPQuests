@@ -51,3 +51,18 @@ Sin embargo:
   * Cero valores mágicos de longitud o capacidad repartidos en UI y localización.
 * **Negativas / Trade-offs:**
   * Se reducen algunas longitudes máximas de texto respecto a los antiguos topes arbitrarios (ej. descripción de `400` a `250`, mensaje de rol de `700` a `300`), mitigado por la claridad narrativa y la garantía de entrega por correo.
+
+## Enmienda (2026-12-30 — Issue #556): Presupuesto Dinámico por Misión
+### Cambio de Política
+Se reemplaza la **garantía estática por campo en peor caso incompresible** por un esquema de **techos de seguridad ampliados + presupuesto dinámico por misión** validado sobre el payload `RPQ3` real comprimido (LZSS + Base85).
+
+* **Motivo:** `BinaryCodec:WriteStr` usa `UVarint` (sin límite fijo por campo) y `MailTransport` ya valida dinámicamente el presupuesto real (`6 * (700 - 16) = 4,104` chars). Los límites estáticos anteriores penalizaban misiones sencillas impidiendo redactar pergaminos y descripciones extensas.
+* **Campos cortos de UI sin cambios:** `TITLE = 80`, `ACCOUNT_NAME = 64`, `CHARACTER_NAME = 64`, `DIALOGUE_OPTION = 60`, `DIALOGUE_PARCHMENT_TITLE = 60`, `SHORT_MESSAGE = 100`.
+* **Techos de seguridad ampliados en `Addon.Constants.TEXT_LIMITS`:**
+  * `DIALOGUE_PARCHMENT_BODY = 3000` (desde `200`)
+  * `DESCRIPTION = 1000` (desde `250`)
+  * `DIALOGUE_RESPONSE = 600` (desde `150`)
+  * `DIALOGUE_VAMPIRE_ALT_TEXT = 600` (desde `200`)
+  * `MAIL_ROLE_MESSAGE = 1000` (desde `300`)
+* **Visibilidad en tiempo real en el editor:** `JournalEditorPane` muestra en el área común del pie de página (visible en todas las sub-pestañas) el peso real `RPQ3` sin `roleMessage` frente al presupuesto (`X / 4104 · N/6`), reutilizando `MailTransport:BuildQuestMailPackets`, con debounce (`250 ms`) al editar y diferenciación visual de estado (normal / cerca del límite `>= 85%` / excedido).
+* **Borradores vs. envío:** se permite editar y guardar borradores que superen los `6` correos; el bloqueo duro permanece únicamente al enviar en `MailTransport`. `JournalMailSendPane` continúa sumando `roleMessage + RPQ3`.
