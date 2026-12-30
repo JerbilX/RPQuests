@@ -649,8 +649,8 @@ return function(T)
         RPQuest.QuestRepository:ResetDraft()
         RPQuest.JournalEditorPane.RefreshSizeCounter(tab)
         local okText = tab.editorSizeLabel:GetText()
-        AssertTrue(string.find(okText, "|c9AD18B", 1, true) ~= nil, "Light draft shows OK green color, got: " .. tostring(okText))
-        AssertTrue(string.find(okText, "Quest text limit:", 1, true) ~= nil, "Counter explains quest text limit, got: " .. tostring(okText))
+        AssertTrue(string.find(okText, "|c33FF33", 1, true) ~= nil, "Light draft shows OK green color on count, got: " .. tostring(okText))
+        AssertTrue(string.find(okText, "Quest text limit: |c33FF33", 1, true) ~= nil, "Label keeps base UI color while coloring only the count, got: " .. tostring(okText))
         AssertTrue(string.find(okText, "/ 4104", 1, true) ~= nil, "Counter shows 4104 budget even for 1 mail, got: " .. tostring(okText))
         AssertTrue(string.find(okText, "mails", 1, true) == nil, "Counter omits internal mail count, got: " .. tostring(okText))
 
@@ -662,7 +662,7 @@ return function(T)
         draft.dialogues = overQuest.dialogues
         RPQuest.JournalEditorPane.RefreshSizeCounter(tab)
         local overText = tab.editorSizeLabel:GetText()
-        AssertTrue(string.find(overText, "|cFF4444", 1, true) ~= nil, "Over-budget draft shows OVER red color, got: " .. tostring(overText))
+        AssertTrue(string.find(overText, "|cFF5555", 1, true) ~= nil, "Over-budget draft shows OVER red color, got: " .. tostring(overText))
         AssertTrue(string.find(overText, "/ 4104", 1, true) ~= nil, "Over-budget counter shows 4104 budget, got: " .. tostring(overText))
 
         -- WARN state (>= 85% and <= 100%)
@@ -673,7 +673,7 @@ return function(T)
         RPQuest.JournalEditorPane.RefreshSizeCounter(tab)
         RPQuest.MailTransport.BuildQuestMailPackets = origBuild
         local warnText = tab.editorSizeLabel:GetText()
-        AssertTrue(string.find(warnText, "|cE6C86E", 1, true) ~= nil, "Near-limit draft shows WARN amber color, got: " .. tostring(warnText))
+        AssertTrue(string.find(warnText, "|cFFD700", 1, true) ~= nil, "Near-limit draft shows WARN yellow color, got: " .. tostring(warnText))
 
         -- Debounce registers update at 250ms and unregisters on refresh.
         local registered = {}

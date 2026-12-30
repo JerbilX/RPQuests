@@ -1237,6 +1237,7 @@ function EditorSections.BuildFooterButtons(tab, pane, panelName)
     sizeLbl:SetDimensions(346, 34)
     sizeLbl:SetAnchor(TOPLEFT, pane, TOPLEFT, 192, 514)
     if sizeLbl.SetFont then sizeLbl:SetFont("ZoFontGameBold") end
+    if sizeLbl.SetColor then sizeLbl:SetColor(0.91, 0.83, 0.63, 1) end
     if sizeLbl.SetHorizontalAlignment then sizeLbl:SetHorizontalAlignment(TEXT_ALIGN_RIGHT) end
     if sizeLbl.SetVerticalAlignment then sizeLbl:SetVerticalAlignment(TEXT_ALIGN_CENTER) end
     if sizeLbl.SetMaxLineCount then sizeLbl:SetMaxLineCount(1) end
