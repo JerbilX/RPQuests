@@ -625,6 +625,22 @@ return function(T)
             RPQuest.QuestRepository:MigrateLegacyDefaultProfile({}, "@TestPlayer", "Default", RPQuest.QuestRepository:GetDefaults(), svVersion)
         end)
         AssertTrue(not ok and tostring(err):find("megaserver profile name", 1, true) ~= nil, "Default profile name rejected loudly")
+
+        for _, badDisplayName in ipairs({ "", 123, false }) do
+            local svBad = RPQuest.QuestRepository:GetDefaults()
+            local okBad, errBad = pcall(function()
+                RPQuest.QuestRepository:MigrateLegacyDefaultProfile({}, badDisplayName, "EU Megaserver", svBad, svVersion)
+            end)
+            AssertTrue(not okBad and tostring(errBad):find("displayName", 1, true) ~= nil, "Invalid displayName rejected loudly: " .. tostring(badDisplayName))
+            AssertTrue(svBad.migratedLegacyDefaultProfile ~= true, "Invalid displayName does not set migratedLegacyDefaultProfile")
+        end
+
+        local svNil = RPQuest.QuestRepository:GetDefaults()
+        local okNil, errNil = pcall(function()
+            RPQuest.QuestRepository:MigrateLegacyDefaultProfile({}, nil, "EU Megaserver", svNil, svVersion)
+        end)
+        AssertTrue(not okNil and tostring(errNil):find("displayName", 1, true) ~= nil, "nil displayName rejected loudly")
+        AssertTrue(svNil.migratedLegacyDefaultProfile ~= true, "nil displayName does not set migratedLegacyDefaultProfile")
     end)
 
     RunTest("Issue #541: Addon:Initialize isolates account-wide SavedVariables per megaserver", function()

@@ -424,6 +424,9 @@ end
 -- Pre-#541 builds stored account-wide data under the shared "Default" profile; copy it once into the active
 -- megaserver profile and leave the original untouched as a backup.
 function QuestMigration:MigrateLegacyDefaultProfile(rawRoot, displayName, worldName, savedVars, svVersion)
+    if type(displayName) ~= "string" or displayName == "" then
+        error(string.format("RPQuest: MigrateLegacyDefaultProfile requires a non-empty displayName string, got %q", tostring(displayName)))
+    end
     if type(worldName) ~= "string" or worldName == "" or worldName == "Default" then
         error(string.format("RPQuest: MigrateLegacyDefaultProfile requires a megaserver profile name, got %q", tostring(worldName)))
     end
