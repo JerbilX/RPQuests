@@ -258,7 +258,7 @@ end
 
 function DialogueInjector:OnChatterBegin()
     local npcName = GetUnitName("interact")
-    if type(npcName) ~= "string" or npcName == "" then
+    if npcName == "" then
         return nil
     end
     local zoneId = GetCurrentPlayerZoneId()
