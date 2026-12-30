@@ -180,6 +180,11 @@ function MailTransport:GetMaxMailParts()
     return MAX_MAIL_PARTS
 end
 
+function MailTransport:GetMaxTotalBodyChars()
+    local chunkSize = math.max(1, self:GetMaxBodyLength() - PART_HEADER_RESERVE)
+    return chunkSize * MAX_MAIL_PARTS
+end
+
 function MailTransport:GenerateTxId(seedText)
     self._txSeq = (self._txSeq or 0) + 1
     local hash = 0

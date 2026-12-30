@@ -515,8 +515,23 @@ return function(T)
         _G.GetCharacterInfo = origGetCharInfo
     end)
 
-    RunTest("Issue #295 & #311: worst-case uncompressible 4/10/4 quest + max MAIL_ROLE_MESSAGE fits within 6 mails (<= 4104 chars)", function()
+    RunTest("Issue #556: dynamic TEXT_LIMITS ceilings, long parchment budget, and over-limit rejection", function()
         local limits = RPQuest.Constants.TEXT_LIMITS
+        AssertEqual(limits.TITLE, 80, "TITLE unchanged")
+        AssertEqual(limits.ACCOUNT_NAME, 64, "ACCOUNT_NAME unchanged")
+        AssertEqual(limits.CHARACTER_NAME, 64, "CHARACTER_NAME unchanged")
+        AssertEqual(limits.DIALOGUE_OPTION, 60, "DIALOGUE_OPTION unchanged")
+        AssertEqual(limits.DIALOGUE_PARCHMENT_TITLE, 60, "DIALOGUE_PARCHMENT_TITLE unchanged")
+        AssertEqual(limits.SHORT_MESSAGE, 100, "SHORT_MESSAGE unchanged")
+
+        AssertEqual(limits.DESCRIPTION, 1000, "DESCRIPTION expanded")
+        AssertEqual(limits.DIALOGUE_RESPONSE, 600, "DIALOGUE_RESPONSE expanded")
+        AssertEqual(limits.DIALOGUE_VAMPIRE_ALT_TEXT, 600, "DIALOGUE_VAMPIRE_ALT_TEXT expanded")
+        AssertEqual(limits.DIALOGUE_PARCHMENT_BODY, 3000, "DIALOGUE_PARCHMENT_BODY expanded")
+        AssertEqual(limits.MAIL_ROLE_MESSAGE, 1000, "MAIL_ROLE_MESSAGE expanded")
+
+        AssertEqual(RPQuest.MailTransport:GetMaxTotalBodyChars(), 4104, "Max total body chars is 6 * (700 - 16) = 4104")
+
         local seed = 13579
         local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+[]{}"
         local alphaLen = #alphabet
@@ -530,9 +545,50 @@ return function(T)
             return table.concat(out)
         end
 
-        local targets = {}
+        -- A light quest with a long realistic narrative parchment (3000 chars) fits dynamically in <= 6 mails.
+        local longParchmentParagraph = "The courier left the sealed ledger beneath the loose stone beside the western bridge before dawn. "
+        local longParchment = string.sub(string.rep(longParchmentParagraph, 32), 1, limits.DIALOGUE_PARCHMENT_BODY)
+        local parchmentQuest = {
+            title = "The Sealed Ledger",
+            description = "Recover the hidden note from the bridge.",
+            mapId = 32,
+            zoneId = 381,
+            mapName = "Glenumbra",
+            targetX = 0.43,
+            targetY = 0.67,
+            targets = {
+                {
+                    name = "Courier",
+                    requiredCount = 1,
+                    areaCenterX = 0.45,
+                    areaCenterY = 0.65,
+                    areaRadius = RPQuest.Constants.AREA_RADIUS.MEDIUM,
+                },
+            },
+            dialogues = {
+                {
+                    npcName = "Archivist",
+                    zoneId = 381,
+                    clue = "What did you find?",
+                    response = "Read this carefully.",
+                    parchmentEnabled = true,
+                    parchmentTitle = "Bridge Ledger",
+                    parchmentBody = longParchment,
+                    parchmentMedium = "scroll",
+                },
+            },
+        }
+        local parchmentCode, pEncErr = RPQuest.ShareCodec:EncodeQuest(parchmentQuest)
+        AssertTrue(parchmentCode ~= nil, "Long parchment quest encodes cleanly: " .. tostring(pEncErr))
+        local parchmentPlan = RPQuest.MailTransport:BuildQuestMailPackets("", parchmentCode, parchmentQuest.title)
+        AssertEqual(parchmentPlan.fits, true, "Long narrative parchment quest must fit within 6 mails")
+        AssertTrue(parchmentPlan.totalLen <= 4104, "Long narrative parchment totalLen <= 4104")
+
+        -- An uncompressible maxed-out quest exceeds 6 mails and is rejected by MailTransport,
+        -- while still encoding cleanly so drafts can be edited and saved.
+        local overTargets = {}
         for i = 1, RPQuest.Constants.TARGET.MAX_TARGETS do
-            targets[i] = {
+            overTargets[i] = {
                 name = RandomAscii(32),
                 requiredCount = 10,
                 areaCenterX = 0.4512,
@@ -544,43 +600,24 @@ return function(T)
                 radius = RPQuest.Constants.DISCOVERY_RADIUS.LARGE,
                 locationRequired = true,
                 optional = true,
-                customMessage = RandomAscii(limits.SHORT_MESSAGE),
                 customMessageInLocation = RandomAscii(limits.SHORT_MESSAGE),
             }
         end
-
-        local discoveries = {}
-        for i = 1, RPQuest.Constants.DISCOVERY.MAX_POINTS do
-            discoveries[i] = {
-                zoneId = 381,
-                worldX = -50000 + i * 1500,
-                worldY = 1200 + i * 50,
-                worldZ = 80000 + i * 1500,
-                mapId = 32,
-                x = 0.41 + i * 0.05,
-                y = 0.61 + i * 0.05,
-                radius = RPQuest.Constants.DISCOVERY_RADIUS.LARGE,
-                message = RandomAscii(limits.SHORT_MESSAGE),
-                required = true,
-            }
-        end
-
-        local dialogues = {}
+        local overDialogues = {}
         for i = 1, RPQuest.Constants.DIALOGUE.MAX_NPCS do
-            dialogues[i] = {
+            overDialogues[i] = {
                 npcName = RandomAscii(32),
                 zoneId = 381,
                 clue = RandomAscii(limits.DIALOGUE_OPTION),
                 response = RandomAscii(limits.DIALOGUE_RESPONSE),
                 required = true,
-                parchmentEnabled = (i == 1),
-                parchmentTitle = (i == 1) and RandomAscii(limits.DIALOGUE_PARCHMENT_TITLE) or "",
-                parchmentBody = (i == 1) and RandomAscii(limits.DIALOGUE_PARCHMENT_BODY) or "",
-                parchmentMedium = (i == 1) and "stone_tablet" or "scroll",
+                parchmentEnabled = true,
+                parchmentTitle = RandomAscii(limits.DIALOGUE_PARCHMENT_TITLE),
+                parchmentBody = RandomAscii(limits.DIALOGUE_PARCHMENT_BODY),
+                parchmentMedium = "stone_tablet",
             }
         end
-
-        local worstCaseQuest = {
+        local overQuest = {
             title = RandomAscii(limits.TITLE),
             description = RandomAscii(limits.DESCRIPTION),
             completionMessage = RandomAscii(limits.SHORT_MESSAGE),
@@ -591,26 +628,70 @@ return function(T)
             mapName = RandomAscii(32),
             targetX = 0.4321,
             targetY = 0.6789,
-            icon = "black_hand",
-            sequentialDiscoveries = true,
-            stealthMode = RPQuest.Constants.STEALTH_MODE.REQUIRED,
-            recommendHideMapAreas = true,
-            allowCoop = true,
-            parchmentEnabled = true,
-            parchmentMedium = "bloody_yellowed_paper",
-            targets = targets,
-            discoveries = discoveries,
-            dialogues = dialogues,
+            targets = overTargets,
+            dialogues = overDialogues,
         }
+        local overCode, oEncErr = RPQuest.ShareCodec:EncodeQuest(overQuest)
+        AssertTrue(overCode ~= nil, "Over-budget quest still encodes cleanly for draft saving: " .. tostring(oEncErr))
+        local overPlan = RPQuest.MailTransport:BuildQuestMailPackets("", overCode, overQuest.title)
+        AssertEqual(overPlan.fits, false, "Maxed-out uncompressible quest must exceed 6 mails")
+        AssertTrue(overPlan.totalLen > 4104, "Over-budget totalLen > 4104")
 
-        local code, encErr = RPQuest.ShareCodec:EncodeQuest(worstCaseQuest)
-        AssertTrue(code ~= nil, "Worst-case quest encodes cleanly: " .. tostring(encErr))
+        -- Verify JournalEditorPane live size counter states (OK / WARN / OVER) and debounce.
+        mockState.language = "en"
+        RPQuest.Locale:Initialize()
+        RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
+        RPQuest.JournalTab:Initialize()
+        local tab = RPQuest.JournalTab
+        AssertTrue(tab.editorSizeLabel ~= nil, "Editor creates common editorSizeLabel")
 
-        local roleMsg = RandomAscii(limits.MAIL_ROLE_MESSAGE)
-        local plan = RPQuest.MailTransport:BuildQuestMailPackets(roleMsg, code, worstCaseQuest.title)
-        AssertEqual(plan.fits, true, string.format("Worst-case uncompressible quest must fit in 6 mails (totalLen=%d, maxTotalChars=%d)", plan.totalLen, plan.maxTotalChars))
-        AssertTrue(plan.partCount <= 6, "Worst-case partCount <= 6, got " .. tostring(plan.partCount))
-        AssertTrue(plan.totalLen <= 4104, "Worst-case totalLen <= 4104, got " .. tostring(plan.totalLen))
+        -- OK state (light draft uses maxBudget = 4104 even on 1 mail)
+        RPQuest.QuestRepository:ResetDraft()
+        RPQuest.JournalEditorPane.RefreshSizeCounter(tab)
+        local okText = tab.editorSizeLabel:GetText()
+        AssertTrue(string.find(okText, "|c33FF33", 1, true) ~= nil, "Light draft shows OK green color on count, got: " .. tostring(okText))
+        AssertTrue(string.find(okText, "Quest text limit: |c33FF33", 1, true) ~= nil, "Label keeps base UI color while coloring only the count, got: " .. tostring(okText))
+        AssertTrue(string.find(okText, "/ 4104", 1, true) ~= nil, "Counter shows 4104 budget even for 1 mail, got: " .. tostring(okText))
+        AssertTrue(string.find(okText, "mails", 1, true) == nil, "Counter omits internal mail count, got: " .. tostring(okText))
+
+        -- OVER state (maxed-out draft)
+        local draft = RPQuest.QuestRepository:GetDraft()
+        draft.title = overQuest.title
+        draft.description = overQuest.description
+        draft.targets = overQuest.targets
+        draft.dialogues = overQuest.dialogues
+        RPQuest.JournalEditorPane.RefreshSizeCounter(tab)
+        local overText = tab.editorSizeLabel:GetText()
+        AssertTrue(string.find(overText, "|cFF5555", 1, true) ~= nil, "Over-budget draft shows OVER red color, got: " .. tostring(overText))
+        AssertTrue(string.find(overText, "/ 4104", 1, true) ~= nil, "Over-budget counter shows 4104 budget, got: " .. tostring(overText))
+
+        -- WARN state (>= 85% and <= 100%)
+        local origBuild = RPQuest.MailTransport.BuildQuestMailPackets
+        RPQuest.MailTransport.BuildQuestMailPackets = function()
+            return { totalLen = 3600, maxLen = 700, partCount = 6, maxParts = 6, maxTotalChars = 4104, fits = true }
+        end
+        RPQuest.JournalEditorPane.RefreshSizeCounter(tab)
+        RPQuest.MailTransport.BuildQuestMailPackets = origBuild
+        local warnText = tab.editorSizeLabel:GetText()
+        AssertTrue(string.find(warnText, "|cFFD700", 1, true) ~= nil, "Near-limit draft shows WARN yellow color, got: " .. tostring(warnText))
+
+        -- Debounce registers update at 250ms and unregisters on refresh.
+        local registered = {}
+        local unregistered = {}
+        local origReg = EVENT_MANAGER.RegisterForUpdate
+        local origUnreg = EVENT_MANAGER.UnregisterForUpdate
+        EVENT_MANAGER.RegisterForUpdate = function(_, name, intervalMs, cb)
+            registered[#registered + 1] = { name = name, intervalMs = intervalMs, cb = cb }
+        end
+        EVENT_MANAGER.UnregisterForUpdate = function(_, name)
+            unregistered[#unregistered + 1] = name
+        end
+        RPQuest.JournalEditorPane.ScheduleSizeCounterRefresh(tab)
+        EVENT_MANAGER.RegisterForUpdate = origReg
+        EVENT_MANAGER.UnregisterForUpdate = origUnreg
+        AssertEqual(#registered, 1, "ScheduleSizeCounterRefresh registers one debounced update")
+        AssertEqual(registered[1].intervalMs, 250, "Debounce interval is 250ms")
+        AssertTrue(#unregistered >= 1, "Previous debounce update is unregistered before scheduling")
     end)
 
     RunTest("43. Multi-part send partial failure surfaces actionable alert and skips MarkPreparedQuestSent (Issue #334)", function()
