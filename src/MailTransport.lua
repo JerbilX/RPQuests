@@ -186,7 +186,7 @@ function MailTransport:GenerateTxId(seedText)
     if Addon.ShareCodec and Addon.ShareCodec.ComputeCRC16 and type(seedText) == "string" then
         hash = Addon.ShareCodec:ComputeCRC16(seedText) or 0
     end
-    local ts = GetTimeStamp() or 0
+    local ts = GetTimeStamp()
     local mixed = (hash + ts + self._txSeq * 7919) % 65536
     return string.format("%04X", mixed)
 end
