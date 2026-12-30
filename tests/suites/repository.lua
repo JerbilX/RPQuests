@@ -654,6 +654,21 @@ return function(T)
             RPQuest[moduleName].Initialize = function() end
         end
 
+        local function copyDefaults(dst, src)
+            for k, v in pairs(src or {}) do
+                if type(v) == "table" then
+                    if rawget(dst, k) == nil then
+                        dst[k] = copyDefaults({}, v)
+                    elseif type(dst[k]) == "table" then
+                        copyDefaults(dst[k], v)
+                    end
+                elseif rawget(dst, k) == nil then
+                    dst[k] = v
+                end
+            end
+            return dst
+        end
+
         local requestedProfiles = {}
         ZO_SavedVars = {
             NewAccountWide = function(_, tableName, version, _namespace, defaults, profile)
@@ -663,11 +678,24 @@ return function(T)
                 root[profile]["@TestPlayer"] = root[profile]["@TestPlayer"] or {}
                 local bucket = root[profile]["@TestPlayer"]["$AccountWide"]
                 if not bucket then
-                    bucket = defaults
-                    bucket.version = version
+                    bucket = {}
                     root[profile]["@TestPlayer"]["$AccountWide"] = bucket
                 end
-                return bucket
+                if bucket.version == nil or bucket.version < version then
+                    for k in pairs(bucket) do
+                        bucket[k] = nil
+                    end
+                end
+                bucket.version = version
+                if defaults then
+                    copyDefaults(bucket, defaults)
+                end
+                return setmetatable({ default = defaults }, {
+                    __index = bucket,
+                    __newindex = function(_, k, v)
+                        bucket[k] = v
+                    end,
+                })
             end,
         }
         _G[svName] = {

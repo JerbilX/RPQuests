@@ -586,9 +586,54 @@ EVENT_MANAGER = EVENT_MANAGER or {
     end,
 }
 
+local function copySavedVarDefaults(dst, src)
+    for k, v in pairs(src or {}) do
+        if type(v) == "table" then
+            if rawget(dst, k) == nil then
+                dst[k] = copySavedVarDefaults({}, v)
+            elseif type(dst[k]) == "table" then
+                copySavedVarDefaults(dst[k], v)
+            end
+        elseif rawget(dst, k) == nil then
+            dst[k] = v
+        end
+    end
+    return dst
+end
+
 ZO_SavedVars = ZO_SavedVars or {
     NewAccountWide = function(self, savedVariableTable, version, namespace, defaults, profile, displayName)
-        return defaults or {}
+        local root = type(savedVariableTable) == "table" and savedVariableTable or _G[savedVariableTable]
+        if type(root) ~= "table" then
+            root = {}
+            if type(savedVariableTable) == "string" then
+                _G[savedVariableTable] = root
+            end
+        end
+        profile = profile or "Default"
+        displayName = displayName or (GetDisplayName and GetDisplayName()) or "@MockPlayer"
+        root[profile] = root[profile] or {}
+        root[profile][displayName] = root[profile][displayName] or {}
+        local bucket = root[profile][displayName]["$AccountWide"]
+        if not bucket then
+            bucket = {}
+            root[profile][displayName]["$AccountWide"] = bucket
+        end
+        if bucket.version == nil or bucket.version < (version or 0) then
+            for k in pairs(bucket) do
+                bucket[k] = nil
+            end
+        end
+        bucket.version = version
+        if defaults then
+            copySavedVarDefaults(bucket, defaults)
+        end
+        return setmetatable({ default = defaults }, {
+            __index = bucket,
+            __newindex = function(_, k, v)
+                bucket[k] = v
+            end,
+        })
     end,
     NewCharacterIdSettings = function(self, savedVariableTable, version, namespace, defaults, profile)
         return defaults or {}
