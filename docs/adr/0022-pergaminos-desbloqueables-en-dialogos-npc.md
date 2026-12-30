@@ -34,8 +34,9 @@ Este pergamino por diálogo tiene contenido propio (título, cuerpo y estilo `BO
    * En `ShareCodec` (`RPQ3`), `extFlags2` reserva el bit `4` (`hasDlgParchments`). Si ningún diálogo tiene `parchmentEnabled == true`, se emiten `0` bytes adicionales. Si está activo, se escribe un bitset de `parchmentEnabled` sobre `dialogues` y, únicamente para los diálogos activos, su `wireId` (`1` byte), `parchmentTitle` y `parchmentBody`.
    * Una misión `4/10/4` en peor caso incompresible con `1` nota de pergamino al 100% (`60 + 200`) + `MAIL_ROLE_MESSAGE` (`300`) cabe en `<= 6` correos (`<= 4,104` caracteres). Para misiones con múltiples notas largas incompresibles, el contador dinámico de `JournalMailSendPane` (`MAIL_CHAR_COUNTER_OVER`) advierte y bloquea el envío antes de superar `6` partes.
 3. **Flujo Runtime y Re-lectura en Diario:**
-   * `DialogueInjector` desbloquea `dialogue.parchmentUnlocked = true` vía `MarkDialogueTriggered` y abre `Announcements:ShowDialogueParchment(quest, triggeredDialogue, { autoOpen = true, allowDuringInteraction = true })`.
+   * **Actualización 2026-12-30 (Issue #562):** Al elegir la opción de diálogo inyectada con `parchmentEnabled == true`, `DialogueInjector` muestra `responseText`, desbloquea `dialogue.parchmentUnlocked = true` vía `MarkDialogueTriggered` y **no** abre `LORE_READER` automáticamente para permitir leer primero la respuesta del NPC. En su lugar, actualiza dinámicamente `ZO_Interaction` para mostrar una opción separada de lectura (`DIALOGUE_READ_PARCHMENT_OPTION`, p. ej. `Leer: <título>`) respetando `MAX_CHATTER_OPTIONS`; al seleccionarla, llama a `Announcements:ShowDialogueParchment(quest, dialogue, { autoOpen = true, allowDuringInteraction = true })`. Si no hay espacio disponible antes de `CHATTER_GOODBYE`, el pergamino permanece accesible en el Diario sin error.
    * `JournalDetailPane` muestra una sección de pergaminos desbloqueados con botones individuales para re-leer cualquier nota cuya bandera `parchmentUnlocked == true`.
+   * El flujo de apertura automática de pergaminos en puntos de descubrimiento (`DiscoveryTracker`) no cambia.
 
 ### Consecuencias
 * **Positivas:**
