@@ -146,11 +146,11 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildTargetAreaControls(tab, targetSec.body, panelName)
     EditorSections.BuildTargetConfigControls(tab, targetSec.body, panelName)
 
-    local discoverySec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.discovery, 216)
+    local discoverySec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.discovery, 304)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
-    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 420)
+    local dialogueSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.dialogue, 508)
     EditorSections.BuildDialogueControls(tab, dialogueSec.body, panelName)
     EditorSections.BuildDialogueInputs(tab, dialogueSec.body, panelName)
 
@@ -935,7 +935,7 @@ function EditorPane.RefreshDialogueDropdown(tab, draft)
     end
 end
 
-local DISCOVERY_BASE_COLLAPSED_HEIGHT = 216
+local DISCOVERY_BASE_COLLAPSED_HEIGHT = 304
 
 local DISCOVERY_ACCORDIONS = {
     parchment = {
@@ -955,7 +955,7 @@ local DIALOGUE_BASE_COLLAPSED_HEIGHT = 180
 
 local DIALOGUE_ACCORDIONS = {
     main = {
-        fullHeight = 240,
+        fullHeight = 328,
         pctKey = "dlgMainOpenPercentage",
         openKey = "dlgMainIsOpen",
         containerKey = "dlgMainBodyContainer",
@@ -966,7 +966,7 @@ local DIALOGUE_ACCORDIONS = {
         defaultOpen = true,
     },
     vampire = {
-        fullHeight = 116,
+        fullHeight = 204,
         pctKey = "dlgVampireOpenPercentage",
         openKey = "dlgVampireIsOpen",
         containerKey = "dlgVampireBodyContainer",

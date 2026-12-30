@@ -1846,7 +1846,7 @@ return function(T)
         AssertEqual(tab.btnClearDiscoveries:GetWidth(), 28, "btnClearDiscoveries is 28x28 icon")
         AssertTrue(tab.discoveryDropdown:GetWidth() >= 400, "discoveryDropdown widened to ~404px")
         local discSec = tab.editorSectionsByKey and tab.editorSectionsByKey["discovery"]
-        AssertTrue(discSec ~= nil and discSec.bodyHeight >= 156, "discovery section bodyHeight accommodates 2-line discoveryMsgEdit")
+        AssertTrue(discSec ~= nil and discSec.bodyHeight >= 304, "discovery section bodyHeight accommodates 6-line discoveryMsgEdit")
         local prevRight = -1
         for i, ctrl in ipairs(discRow) do
             local _, _, _, _, x = ctrl:GetAnchor(1)
@@ -1855,6 +1855,35 @@ return function(T)
             prevRight = x + w
             AssertTrue(prevRight <= 510, string.format("Discovery row control %d fits within 510px", i))
         end
+    end)
+
+    RunTest("JournalEditorPane: 6-line multiline editor textareas use shared height without overlap", function()
+        RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
+        RPQuest.JournalTab:Initialize()
+        RPQuest.JournalTab:OpenCreateEditor()
+
+        local tab = RPQuest.JournalTab
+        local expectedHeight = RPQuest.JournalWidgets.MULTILINE_EDIT_HEIGHT
+        AssertEqual(expectedHeight, 140, "Shared MULTILINE_EDIT_HEIGHT is 140px")
+        AssertEqual(tab.discoveryMsgBg:GetHeight(), expectedHeight, "discoveryMsgBg height is 140px")
+        AssertEqual(tab.dlgResponseBg:GetHeight(), expectedHeight, "dlgResponseBg height is 140px")
+        AssertEqual(tab.dlgVampireAltTextBg:GetHeight(), expectedHeight, "dlgVampireAltTextBg height is 140px")
+        AssertEqual(tab.discParchmentBodyBg:GetHeight(), expectedHeight, "discParchmentBodyBg height is 140px")
+        AssertEqual(tab.dlgParchmentBodyBg:GetHeight(), expectedHeight, "dlgParchmentBodyBg height is 140px")
+
+        local _, _, _, _, _, respY = tab.dlgResponseBg:GetAnchor(1)
+        local _, _, _, _, _, annLabelY = tab.lblDlgAnnouncement:GetAnchor(1)
+        AssertTrue(annLabelY >= respY + expectedHeight + 8, "lblDlgAnnouncement placed below expanded dlgResponseBg")
+
+        local _, _, _, _, _, annY = tab.dlgAnnouncementBg:GetAnchor(1)
+        AssertTrue(tab.dlgMainBodyContainer:GetHeight() >= annY + tab.dlgAnnouncementBg:GetHeight(), "dlgMainBodyContainer fits expanded response and announcement")
+
+        local _, _, _, _, _, discMsgY = tab.discoveryMsgBg:GetAnchor(1)
+        AssertTrue(tab.editorSectionsByKey["discovery"].bodyHeight >= discMsgY + expectedHeight + 30, "discovery section fits expanded discoveryMsgBg and accordion header")
+
+        tab.btnDlgVampireAccordion:GetHandler("OnClicked")()
+        local _, _, _, _, _, vampY = tab.dlgVampireAltTextBg:GetAnchor(1)
+        AssertTrue(tab.dlgVampireBodyContainer:GetHeight() >= vampY + expectedHeight, "dlgVampireBodyContainer fits expanded dlgVampireAltTextBg")
     end)
 
     RunTest("JournalEditorPane: 7 icon tabs order, Rules & Presentation layout, dividers, and section badges", function()
