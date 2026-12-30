@@ -64,5 +64,5 @@ Se reemplaza la **garantía estática por campo en peor caso incompresible** por
   * `DIALOGUE_RESPONSE = 600` (desde `150`)
   * `DIALOGUE_VAMPIRE_ALT_TEXT = 600` (desde `200`)
   * `MAIL_ROLE_MESSAGE = 1000` (desde `300`)
-* **Visibilidad en tiempo real en el editor:** `JournalEditorPane` muestra en el área común del pie de página (visible en todas las sub-pestañas) el peso real `RPQ3` sin `roleMessage` frente al presupuesto (`X / 4104 · N/6`), reutilizando `MailTransport:BuildQuestMailPackets`, con debounce (`250 ms`) al editar y diferenciación visual de estado (normal / cerca del límite `>= 85%` / excedido).
+* **Visibilidad en tiempo real en el editor:** `JournalEditorPane` muestra en el área común del pie de página (visible en todas las sub-pestañas) el peso real `RPQ3` sin `roleMessage` frente al presupuesto total de texto disponible (`X / 4104`, sin exponer el conteo interno de correos), reutilizando `MailTransport:BuildQuestMailPackets`, con debounce (`250 ms`) al editar y diferenciación visual de estado (normal / cerca del límite `>= 85%` / excedido).
 * **Borradores vs. envío:** se permite editar y guardar borradores que superen los `6` correos; el bloqueo duro permanece únicamente al enviar en `MailTransport`. `JournalMailSendPane` continúa sumando `roleMessage + RPQ3`.

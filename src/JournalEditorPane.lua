@@ -1317,11 +1317,11 @@ function EditorPane.RefreshSizeCounter(tab)
     local ratio = maxBudget > 0 and (plan.totalLen / maxBudget) or 0
     local text
     if not plan.fits then
-        text = Addon.Locale:Get("EDITOR_SIZE_COUNTER_OVER", plan.totalLen, maxBudget, plan.partCount, plan.maxParts)
+        text = Addon.Locale:Get("EDITOR_SIZE_COUNTER_OVER", plan.totalLen, maxBudget)
     elseif ratio >= SIZE_COUNTER_WARN_RATIO then
-        text = Addon.Locale:Get("EDITOR_SIZE_COUNTER_WARN", plan.totalLen, maxBudget, plan.partCount, plan.maxParts)
+        text = Addon.Locale:Get("EDITOR_SIZE_COUNTER_WARN", plan.totalLen, maxBudget)
     else
-        text = Addon.Locale:Get("EDITOR_SIZE_COUNTER_OK", plan.totalLen, maxBudget, plan.partCount, plan.maxParts)
+        text = Addon.Locale:Get("EDITOR_SIZE_COUNTER_OK", plan.totalLen, maxBudget)
     end
     tab.editorSizeLabel:SetText(text)
 end
