@@ -35,7 +35,7 @@
 
 - **Versión del Juego:** The Elder Scrolls Online (`APIVersion: 101051 101052`)
 - **Librerías Externas:** Ninguna (`Zero-Dependency`)
-- **SavedVariables:** `RPQuest_SavedVariables` (por cuenta / account-wide)
+- **SavedVariables:** `RPQuest_SavedVariables` (por cuenta / account-wide, aisladas por megaservidor)
 - **Idiomas Soportados:** Inglés (`en`), Alemán (`de`), Español (`es`), Francés (`fr`), Japonés (`jp`), Ruso (`ru`), Chino Simplificado (`zh`)
 
 ---
