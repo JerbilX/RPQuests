@@ -177,7 +177,7 @@ ZO_Compass:SetDimensions(480, 40)
 
 GetCVar = function(name)
     if name == "language.2" then
-        return mockState.language
+        return mockState.language or ""
     end
     return ""
 end
@@ -524,28 +524,28 @@ GetUnitZoneIndex = function(unitTag)
 end
 
 GetMapName = function()
-    return mockState.mapName
+    return mockState.mapName or ""
 end
 
 GetMapIdByZoneId = function(zoneId)
-    if type(mockState.zoneIdToMapId) == "table" then
+    if type(mockState.zoneIdToMapId) == "table" and mockState.zoneIdToMapId[zoneId] ~= nil then
         return mockState.zoneIdToMapId[zoneId]
     end
-    return nil
+    return 0
 end
 
 GetMapNameById = function(mapId)
-    if type(mockState.mapIdToName) == "table" then
+    if type(mockState.mapIdToName) == "table" and mockState.mapIdToName[mapId] ~= nil then
         return mockState.mapIdToName[mapId]
     end
-    return nil
+    return ""
 end
 
 GetZoneNameById = function(zoneId)
-    if type(mockState.zoneIdToName) == "table" then
+    if type(mockState.zoneIdToName) == "table" and mockState.zoneIdToName[zoneId] ~= nil then
         return mockState.zoneIdToName[zoneId]
     end
-    return nil
+    return ""
 end
 
 GetMapPlayerPosition = function(unitTag)

@@ -646,7 +646,7 @@ return function(T)
     RunTest("Issue #541: Addon:Initialize isolates account-wide SavedVariables per megaserver", function()
         local svName = RPQuest.Constants.SAVED_VARS.NAME
         local svVersion = RPQuest.Constants.SAVED_VARS.VERSION
-        local origSavedVars, origWorldName, origRaw = ZO_SavedVars, _G.GetWorldName, _G[svName]
+        local origNewAccountWide, origWorldName, origDisplayName, origRaw = ZO_SavedVars.NewAccountWide, _G.GetWorldName, mockState.displayName, _G[svName]
         local stubbed = { "CoopTracker", "CombatTracker", "DiscoveryTracker", "DialogueInjector", "WorldMapArea", "CompassAreaGlow", "MailTransport", "JournalTab" }
         local origInits = {}
         for _, moduleName in ipairs(stubbed) do
@@ -654,50 +654,12 @@ return function(T)
             RPQuest[moduleName].Initialize = function() end
         end
 
-        local function copyDefaults(dst, src)
-            for k, v in pairs(src or {}) do
-                if type(v) == "table" then
-                    if rawget(dst, k) == nil then
-                        dst[k] = copyDefaults({}, v)
-                    elseif type(dst[k]) == "table" then
-                        copyDefaults(dst[k], v)
-                    end
-                elseif rawget(dst, k) == nil then
-                    dst[k] = v
-                end
-            end
-            return dst
-        end
-
         local requestedProfiles = {}
-        ZO_SavedVars = {
-            NewAccountWide = function(_, tableName, version, _namespace, defaults, profile)
-                table.insert(requestedProfiles, profile)
-                local root = _G[tableName]
-                root[profile] = root[profile] or {}
-                root[profile]["@TestPlayer"] = root[profile]["@TestPlayer"] or {}
-                local bucket = root[profile]["@TestPlayer"]["$AccountWide"]
-                if not bucket then
-                    bucket = {}
-                    root[profile]["@TestPlayer"]["$AccountWide"] = bucket
-                end
-                if bucket.version == nil or bucket.version < version then
-                    for k in pairs(bucket) do
-                        bucket[k] = nil
-                    end
-                end
-                bucket.version = version
-                if defaults then
-                    copyDefaults(bucket, defaults)
-                end
-                return setmetatable({ default = defaults }, {
-                    __index = bucket,
-                    __newindex = function(_, k, v)
-                        bucket[k] = v
-                    end,
-                })
-            end,
-        }
+        ZO_SavedVars.NewAccountWide = function(self, tableName, version, namespace, defaults, profile, displayName)
+            table.insert(requestedProfiles, profile)
+            return origNewAccountWide(self, tableName, version, namespace, defaults, profile, displayName)
+        end
+        mockState.displayName = "@TestPlayer"
         _G[svName] = {
             Default = { ["@TestPlayer"] = { ["$AccountWide"] = {
                 version = svVersion,
@@ -727,11 +689,60 @@ return function(T)
             AssertEqual(#_G[svName].Default["@TestPlayer"]["$AccountWide"].quests, 1, "Legacy Default bucket kept as backup")
         end)
 
-        ZO_SavedVars, _G.GetWorldName, _G[svName] = origSavedVars, origWorldName, origRaw
+        ZO_SavedVars.NewAccountWide, _G.GetWorldName, mockState.displayName, _G[svName] = origNewAccountWide, origWorldName, origDisplayName, origRaw
         for _, moduleName in ipairs(stubbed) do
             RPQuest[moduleName].Initialize = origInits[moduleName]
         end
         RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
+        if not ok then
+            error(err, 0)
+        end
+    end)
+
+    RunTest("Issue #552: ZO_SavedVars mock and EsoUI non-nilable getters match official contracts", function()
+        local rawRoot = {}
+        local defaults = { count = 1, nested = { flag = true } }
+        local svShifted = ZO_SavedVars:NewAccountWide(rawRoot, 2, defaults)
+        AssertEqual(svShifted.count, 1, "Shifted defaults applied when namespace is omitted")
+        AssertTrue(rawRoot.Default ~= nil and rawRoot.Default[GetDisplayName()]["$AccountWide"].count == 1, "Bucket created at Default/$AccountWide")
+
+        local svNamespaced = ZO_SavedVars:NewAccountWide(rawRoot, 2, "SubModule", defaults, "NA Megaserver", "@Acct")
+        svNamespaced.count = 99
+        svNamespaced.extra = "temp"
+        AssertEqual(rawRoot["NA Megaserver"]["@Acct"]["$AccountWide"].SubModule.count, 99, "Namespaced bucket nested under $AccountWide")
+        AssertEqual(defaults.count, 1, "Defaults copied by value")
+        svNamespaced:ResetToDefaults()
+        AssertEqual(svNamespaced.count, 1, "ResetToDefaults restores default values")
+        AssertTrue(svNamespaced.extra == nil, "ResetToDefaults clears non-default keys")
+        AssertEqual(svNamespaced.version, 2, "ResetToDefaults preserves bucket version")
+
+        local charDefaults = { quests = { "a" }, level = 5 }
+        local charRoot = {}
+        local charSv = ZO_SavedVars:NewCharacterIdSettings(charRoot, 3, "CharNS", charDefaults, "EU Megaserver")
+        local charId = GetCurrentCharacterId()
+        table.insert(charSv.quests, "b")
+        charSv.level = 10
+        AssertEqual(#charDefaults.quests, 1, "NewCharacterIdSettings copies table defaults instead of returning by reference")
+        AssertEqual(charRoot["EU Megaserver"][GetDisplayName()][charId].CharNS.level, 10, "CharacterId bucket nested with namespace")
+        charSv:ResetToDefaults()
+        AssertEqual(#charSv.quests, 1, "CharacterId ResetToDefaults restores table defaults")
+
+        local origLang, origMapName = mockState.language, mockState.mapName
+        local origZoneToMap, origMapToName, origZoneToName = mockState.zoneIdToMapId, mockState.mapIdToName, mockState.zoneIdToName
+        mockState.language = nil
+        mockState.mapName = nil
+        mockState.zoneIdToMapId = nil
+        mockState.mapIdToName = nil
+        mockState.zoneIdToName = nil
+        local ok, err = pcall(function()
+            AssertEqual(GetCVar("language.2"), "", "GetCVar returns empty string when unset")
+            AssertEqual(GetMapName(), "", "GetMapName returns empty string when unset")
+            AssertEqual(GetMapIdByZoneId(999), 0, "GetMapIdByZoneId returns 0 when unset")
+            AssertEqual(GetMapNameById(999), "", "GetMapNameById returns empty string when unset")
+            AssertEqual(GetZoneNameById(999), "", "GetZoneNameById returns empty string when unset")
+        end)
+        mockState.language, mockState.mapName = origLang, origMapName
+        mockState.zoneIdToMapId, mockState.mapIdToName, mockState.zoneIdToName = origZoneToMap, origMapToName, origZoneToName
         if not ok then
             error(err, 0)
         end
