@@ -595,4 +595,151 @@ return function(T)
         RPQuest.Announcements.ShowAlert = origShowAlert
     end)
 
+    RunTest("Issue #536: RPQC1 send failure warning, mailbox/login auto-retry without spam, manual resend, and cleanup on success (completed & failed)", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize()
+        local sv = RPQuest.QuestRepository:GetDefaults()
+        sv.settings.autoSendCompletionMail = true
+        RPQuest.QuestRepository:Initialize(sv)
+        RPQuest.MailTransport:Initialize()
+        RPQuest.JournalTab:Initialize()
+
+        local sentMails = {}
+        local alerts = {}
+        local origSendMail = _G.SendMail
+        local origReqOpen = _G.RequestOpenMailbox
+        local origClose = _G.CloseMailbox
+        local origShowAlert = RPQuest.Announcements.ShowAlert
+
+        _G.SendMail = function(to, subject, body)
+            table.insert(sentMails, { to = to, subject = subject, body = body })
+        end
+        _G.RequestOpenMailbox = function() end
+        _G.CloseMailbox = function() end
+        RPQuest.Announcements.ShowAlert = function(_, msg, isErr)
+            table.insert(alerts, { msg = msg, isErr = isErr })
+        end
+
+        -- 1. Completed RECEIVED quest: auto-send fails -> keeps pending, shows alert, shows warning & resend button
+        local completedQuest = RPQuest.QuestRepository:BuildQuestRecord(1, "Completed Delivery", "Desc", {
+            { name = "Bandit", requiredCount = 1, currentCount = 1 },
+        }, {
+            mapId = 10,
+            zoneId = 20,
+            senderDisplayName = "@Master",
+            status = RPQuest.Constants.QUEST_STATUS.ACTIVE,
+            completionReported = false,
+            resolution = RPQuest.Constants.QUEST_RESOLUTION.COMPLETED,
+        }, RPQuest.Constants.QUEST_ROLE.RECEIVED)
+        completedQuest.completed = true
+        table.insert(sv.quests, completedQuest)
+        sv.nextId = 2
+        RPQuest.QuestRepository:Initialize(sv)
+
+        -- Also add a failed RECEIVED quest before MailTransport:Initialize() to test login retry
+        local failedQuest = RPQuest.QuestRepository:BuildQuestRecord(2, "Failed Contract", "Desc", {
+            { name = "Sentry", requiredCount = 1, currentCount = 0 },
+        }, {
+            mapId = 10,
+            zoneId = 20,
+            senderDisplayName = "@Master",
+            status = RPQuest.Constants.QUEST_STATUS.ACTIVE,
+            failureReported = false,
+            resolution = RPQuest.Constants.QUEST_RESOLUTION.FAILED,
+        }, RPQuest.Constants.QUEST_ROLE.RECEIVED)
+        failedQuest.failed = true
+        table.insert(sv.quests, failedQuest)
+        sv.nextId = 3
+        RPQuest.QuestRepository:Initialize(sv)
+
+        -- Eligible pending reports helper
+        local pending = RPQuest.QuestRepository:GetPendingReports()
+        AssertEqual(#pending, 2, "GetPendingReports returns both completed and failed pending RECEIVED quests")
+
+        -- Before failure, manual resend button is hidden
+        RPQuest.JournalTab:SelectQuest(completedQuest.id)
+        RPQuest.JournalTab:Refresh()
+        AssertEqual(RPQuest.JournalTab.btnResendReport:IsHidden(), true, "btnResendReport hidden before auto-send failure")
+
+        -- Login retry runs on MailTransport:Initialize()
+        RPQuest.MailTransport:Initialize()
+        RPQuest.MailTransport:OnMailboxOpened()
+        AssertEqual(#sentMails, 1, "Login retry dispatches first pending report when mailbox opens")
+        AssertEqual(sentMails[1].subject, "[RPQuest:Done] Completed Delivery", "First login retry is completed report")
+        -- Simulate failure on completed report -> dispatches queued failed report
+        RPQuest.MailTransport:OnMailSendFailed("TIMEOUT")
+        AssertEqual(completedQuest.completionReported, false, "completionReported stays false after send failure")
+        AssertEqual(RPQuest.MailTransport:CanResendPendingReport(completedQuest), true, "CanResendPendingReport true after failure")
+        AssertTrue(alerts[#alerts].msg:find("Completed Delivery", 1, true) ~= nil, "Alert mentions quest title")
+        AssertTrue(alerts[#alerts].msg:find("Master", 1, true) ~= nil, "Alert tells player to notify the Master")
+
+        AssertEqual(#sentMails, 2, "Second pending report dispatched sequentially after first failure")
+        AssertEqual(sentMails[2].subject, "[RPQuest:Failed] Failed Contract", "Second login retry is failed report")
+        RPQuest.MailTransport:OnMailSendFailed("TIMEOUT")
+        AssertEqual(failedQuest.failureReported, false, "failureReported stays false after send failure")
+        AssertEqual(RPQuest.MailTransport:CanResendPendingReport(failedQuest), true, "CanResendPendingReport true for failed report")
+
+        -- Detail pane shows warning and enables btnResendReport for completed quest
+        RPQuest.JournalTab:SelectQuest(completedQuest.id)
+        RPQuest.JournalTab:Refresh()
+        AssertEqual(RPQuest.JournalTab.btnResendReport:IsHidden(), false, "btnResendReport visible after completed report send failure")
+        AssertTrue(RPQuest.JournalTab.detailStatus:GetText():find(RPQuest.Locale:Get("DETAIL_REPORT_SEND_FAILED_WARNING"), 1, true) ~= nil, "Detail status shows report failure warning")
+
+        -- Detail pane shows warning and enables btnResendReport for failed quest
+        RPQuest.JournalTab:SelectQuest(failedQuest.id)
+        RPQuest.JournalTab:Refresh()
+        AssertEqual(RPQuest.JournalTab.btnResendReport:IsHidden(), false, "btnResendReport visible after failed report send failure")
+        AssertTrue(RPQuest.JournalTab.detailStatus:GetText():find(RPQuest.Locale:Get("DETAIL_REPORT_SEND_FAILED_WARNING"), 1, true) ~= nil, "Detail status shows report failure warning for failed quest")
+
+        -- Opening mailbox retries once per pending report, and does NOT loop/spam on repeated open
+        sentMails = {}
+        RPQuest.MailTransport:OnMailboxOpened()
+        AssertEqual(#sentMails, 1, "Opening mailbox retries first pending report")
+        RPQuest.MailTransport:OnMailSendFailed("TIMEOUT")
+        AssertEqual(#sentMails, 2, "Opening mailbox dispatches second pending report sequentially")
+        RPQuest.MailTransport:OnMailSendFailed("TIMEOUT")
+        sentMails = {}
+        RPQuest.MailTransport:OnMailboxOpened()
+        AssertEqual(#sentMails, 0, "Subsequent mailbox open does not spam auto-retries for same pending reports")
+
+        -- Manual resend for completed quest succeeds and hides button/warning
+        RPQuest.JournalTab:SelectQuest(completedQuest.id)
+        local okResendComp = RPQuest.JournalTab:ResendSelectedQuestReport()
+        AssertEqual(okResendComp, true, "Manual resend succeeds for completed quest")
+        AssertEqual(#sentMails, 1, "Manual resend sends 1 completed report mail")
+        AssertEqual(sentMails[1].subject, "[RPQuest:Done] Completed Delivery", "Manual resend uses [RPQuest:Done] subject")
+        RPQuest.MailTransport:OnMailSendSuccess("@Master")
+        AssertEqual(completedQuest.completionReported, true, "OnMailSendSuccess marks completionReported true")
+        AssertEqual(RPQuest.MailTransport:CanResendPendingReport(completedQuest), false, "CanResendPendingReport false after success")
+        AssertEqual(RPQuest.JournalTab.btnResendReport:IsHidden(), true, "btnResendReport hidden after completed report send success")
+        AssertTrue(RPQuest.JournalTab.detailStatus:GetText():find(RPQuest.Locale:Get("DETAIL_REPORT_SEND_FAILED_WARNING"), 1, true) == nil, "Detail warning cleared after completed report success")
+
+        -- Manual resend for failed quest succeeds and hides button/warning
+        RPQuest.JournalTab:SelectQuest(failedQuest.id)
+        local okResendFail = RPQuest.JournalTab:ResendSelectedQuestReport()
+        AssertEqual(okResendFail, true, "Manual resend succeeds for failed quest")
+        AssertEqual(#sentMails, 2, "Manual resend sends 1 failed report mail")
+        AssertEqual(sentMails[2].subject, "[RPQuest:Failed] Failed Contract", "Manual resend uses [RPQuest:Failed] subject")
+        RPQuest.MailTransport:OnMailSendSuccess("@Master")
+        AssertEqual(failedQuest.failureReported, true, "OnMailSendSuccess marks failureReported true")
+        AssertEqual(RPQuest.MailTransport:CanResendPendingReport(failedQuest), false, "CanResendPendingReport false after failed report success")
+        AssertEqual(RPQuest.JournalTab.btnResendReport:IsHidden(), true, "btnResendReport hidden after failed report send success")
+
+        -- No pending reports remain
+        AssertEqual(#RPQuest.QuestRepository:GetPendingReports(), 0, "GetPendingReports is empty after both reports sent")
+
+        -- When autoSendCompletionMail is disabled, RetryPendingReports does not send
+        completedQuest.completionReported = false
+        RPQuest.QuestRepository:SetSetting("autoSendCompletionMail", false)
+        sentMails = {}
+        RPQuest.MailTransport:Initialize()
+        RPQuest.MailTransport:OnMailboxOpened()
+        AssertEqual(#sentMails, 0, "No auto-retry when autoSendCompletionMail is false")
+
+        _G.SendMail = origSendMail
+        _G.RequestOpenMailbox = origReqOpen
+        _G.CloseMailbox = origClose
+        RPQuest.Announcements.ShowAlert = origShowAlert
+    end)
+
 end
