@@ -175,7 +175,7 @@ ZO_Compass = ZO_Compass or CreateControl("ZO_Compass", GuiRoot, CT_CONTROL)
 ZO_Compass:SetDimensions(480, 40)
 
 GetCVar = function(name)
-    if name == "language.2" or name == "Language.2" then
+    if name == "language.2" then
         return mockState.language
     end
     return ""
@@ -221,7 +221,7 @@ GetTimeStamp = function()
 end
 
 GetUnitName = function(tag)
-    if tag == "reticleover" then return mockState.reticleName end
+    if tag == "reticleover" then return mockState.reticleName or "" end
     if tag == "interact" and mockState.interactName ~= nil then return mockState.interactName end
     if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
         return mockState.groupUnits[tag].characterName or tag
@@ -507,7 +507,7 @@ INTERFACE_GENERAL_COLOR_DISABLED = INTERFACE_GENERAL_COLOR_DISABLED or 1
 GetInterfaceColor = GetInterfaceColor or function() return 0.5, 0.5, 0.5, 1 end
 
 GetCurrentMapId = function()
-    return mockState.mapId
+    return mockState.mapId or 0
 end
 
 GetCurrentMapZoneIndex = function()
@@ -515,7 +515,7 @@ GetCurrentMapZoneIndex = function()
 end
 
 GetZoneId = function(zoneIndex)
-    return mockState.zoneId
+    return mockState.zoneId or 0
 end
 
 GetUnitZoneIndex = function(unitTag)
@@ -556,7 +556,7 @@ GetUnitWorldPosition = function(unitTag)
         local u = mockState.groupUnits[unitTag]
         return u.zoneId or mockState.zoneId, u.worldX or mockState.worldX, u.worldY or mockState.worldY, u.worldZ or mockState.worldZ
     end
-    return mockState.zoneId, mockState.worldX, mockState.worldY, mockState.worldZ
+    return mockState.zoneId or 0, mockState.worldX, mockState.worldY, mockState.worldZ
 end
 
 CHAT_SYSTEM = {
