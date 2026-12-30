@@ -223,7 +223,7 @@ end
 
 GetUnitName = function(tag)
     if tag == "reticleover" then return mockState.reticleName or "" end
-    if tag == "interact" and mockState.interactName ~= nil then return mockState.interactName end
+    if tag == "interact" then return mockState.interactName or "" end
     if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
         return mockState.groupUnits[tag].characterName or tag
     end
@@ -555,9 +555,9 @@ end
 GetUnitWorldPosition = function(unitTag)
     if unitTag ~= "player" and type(mockState.groupUnits) == "table" and mockState.groupUnits[unitTag] then
         local u = mockState.groupUnits[unitTag]
-        return u.zoneId or mockState.zoneId, u.worldX or mockState.worldX, u.worldY or mockState.worldY, u.worldZ or mockState.worldZ
+        return u.zoneId or mockState.zoneId or 0, u.worldX or mockState.worldX or 0, u.worldY or mockState.worldY or 0, u.worldZ or mockState.worldZ or 0
     end
-    return mockState.zoneId or 0, mockState.worldX, mockState.worldY, mockState.worldZ
+    return mockState.zoneId or 0, mockState.worldX or 0, mockState.worldY or 0, mockState.worldZ or 0
 end
 
 CHAT_SYSTEM = {
