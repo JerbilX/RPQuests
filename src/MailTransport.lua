@@ -180,13 +180,18 @@ function MailTransport:GetMaxMailParts()
     return MAX_MAIL_PARTS
 end
 
+function MailTransport:GetMaxTotalBodyChars()
+    local chunkSize = math.max(1, self:GetMaxBodyLength() - PART_HEADER_RESERVE)
+    return chunkSize * MAX_MAIL_PARTS
+end
+
 function MailTransport:GenerateTxId(seedText)
     self._txSeq = (self._txSeq or 0) + 1
     local hash = 0
     if Addon.ShareCodec and Addon.ShareCodec.ComputeCRC16 and type(seedText) == "string" then
         hash = Addon.ShareCodec:ComputeCRC16(seedText) or 0
     end
-    local ts = GetTimeStamp() or 0
+    local ts = GetTimeStamp()
     local mixed = (hash + ts + self._txSeq * 7919) % 65536
     return string.format("%04X", mixed)
 end

@@ -20,7 +20,7 @@ local function IsUnitMesmerized(unitTag)
     if not DoesUnitExist(unitTag) then
         return false
     end
-    local numBuffs = GetNumBuffs(unitTag) or 0
+    local numBuffs = GetNumBuffs(unitTag)
     for i = 1, numBuffs do
         local _, _, _, _, _, iconFilename, _, _, _, statusEffectType = GetUnitBuffInfo(unitTag, i)
         if statusEffectType == STATUS_EFFECT_TYPE_MESMERIZE then
@@ -37,7 +37,7 @@ local function HasRecentMesmerizeRefusal(seenKey)
     if not seenKey then return false end
     local warnedAt = vampireMesmerizePending[seenKey]
     if not warnedAt then return false end
-    local now = GetTimeStamp() or 0
+    local now = GetTimeStamp()
     if (now - warnedAt) <= VAMPIRE_MESMERIZE_WINDOW_SEC then
         return true
     end
@@ -66,7 +66,7 @@ local function GetCurrentPlayerZoneId()
     end
     local zoneIndex = GetUnitZoneIndex("player")
     if zoneIndex and zoneIndex > 0 then
-        return GetZoneId(zoneIndex) or 0
+        return GetZoneId(zoneIndex)
     end
     return 0
 end
@@ -141,7 +141,7 @@ local function HookInteractionClass(cls)
     end
 
     cls.PopulateChatterOptions = function(interactionSelf, optionCount, backToTOCOption)
-        local npcName = GetUnitName("interact") or ""
+        local npcName = GetUnitName("interact")
         local zoneId = GetCurrentPlayerZoneId()
         local match = Addon.QuestRepository:FindDialogueForActiveQuest(npcName, zoneId)
 
@@ -258,7 +258,7 @@ end
 
 function DialogueInjector:OnChatterBegin()
     local npcName = GetUnitName("interact")
-    if type(npcName) ~= "string" or npcName == "" then
+    if npcName == "" then
         return nil
     end
     local zoneId = GetCurrentPlayerZoneId()
@@ -274,7 +274,7 @@ function DialogueInjector:OnChatterBegin()
     local mapName = nil
     local poiIndex, masterPoiCompleted = nil, nil
     if mapMatchesPlayer then
-        mapId = GetCurrentMapId() or 0
+        mapId = GetCurrentMapId()
         px, py = GetMapPlayerPosition("player")
         mapName = GetMapName()
         if px and py then
@@ -314,7 +314,7 @@ local function ClassifyRefusedReticleNpc(interactTargetName)
         return false, false
     end
     local repo = Addon.QuestRepository
-    local reticleName = repo:NormalizeName(GetUnitName("reticleover") or ""):lower()
+    local reticleName = repo:NormalizeName(GetUnitName("reticleover")):lower()
     local targetName = repo:NormalizeName(interactTargetName or ""):lower()
     if reticleName == "" or reticleName ~= targetName then
         return false, false
@@ -322,7 +322,7 @@ local function ClassifyRefusedReticleNpc(interactTargetName)
 
     local isAttackable = IsUnitAttackable("reticleover")
     local isInvulnGuard = IsUnitInvulnerableGuard("reticleover")
-    local rawCaption = GetUnitCaption("reticleover") or ""
+    local rawCaption = GetUnitCaption("reticleover")
     local hasOccupation = (rawCaption:gsub("^%s+", ""):gsub("%s+$", "") ~= "")
     local canMesmerize = (not isAttackable) and hasOccupation and (not isInvulnGuard)
 
@@ -358,7 +358,7 @@ function DialogueInjector:OnClientInteractResult(result, interactTargetName)
     end
 
     local cooldownKey = GetSeenDialogueKey(match)
-    local now = GetTimeStamp() or 0
+    local now = GetTimeStamp()
     local lastWarnedAt = cooldownKey and vampireWarningCooldowns[cooldownKey] or nil
     if lastWarnedAt and (now - lastWarnedAt) < VAMPIRE_WARNING_COOLDOWN_SEC then
         return false

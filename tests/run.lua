@@ -73,6 +73,7 @@ MAIL_SEND_RESULT_CANT_SEND_TO_SELF = 2
 MAIL_SEND_RESULT_MAILBOX_NOT_OPEN = 11
 MAIL_SEND_RESULT_RECIPIENT_NOT_FOUND = 15
 GetDisplayName = GetDisplayName or function() return mockState.displayName or "@TestPlayer" end
+GetWorldName = GetWorldName or function() return "NA Megaserver" end
 EVENT_CHATTER_BEGIN = 131400
 EVENT_CLIENT_INTERACT_RESULT = 131401
 CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE = 1
@@ -175,8 +176,8 @@ ZO_Compass = ZO_Compass or CreateControl("ZO_Compass", GuiRoot, CT_CONTROL)
 ZO_Compass:SetDimensions(480, 40)
 
 GetCVar = function(name)
-    if name == "language.2" or name == "Language.2" then
-        return mockState.language
+    if name == "language.2" then
+        return mockState.language or ""
     end
     return ""
 end
@@ -221,8 +222,8 @@ GetTimeStamp = function()
 end
 
 GetUnitName = function(tag)
-    if tag == "reticleover" then return mockState.reticleName end
-    if tag == "interact" and mockState.interactName ~= nil then return mockState.interactName end
+    if tag == "reticleover" then return mockState.reticleName or "" end
+    if tag == "interact" then return mockState.interactName or "" end
     if type(mockState.groupUnits) == "table" and mockState.groupUnits[tag] then
         return mockState.groupUnits[tag].characterName or tag
     end
@@ -507,7 +508,7 @@ INTERFACE_GENERAL_COLOR_DISABLED = INTERFACE_GENERAL_COLOR_DISABLED or 1
 GetInterfaceColor = GetInterfaceColor or function() return 0.5, 0.5, 0.5, 1 end
 
 GetCurrentMapId = function()
-    return mockState.mapId
+    return mockState.mapId or 0
 end
 
 GetCurrentMapZoneIndex = function()
@@ -515,7 +516,7 @@ GetCurrentMapZoneIndex = function()
 end
 
 GetZoneId = function(zoneIndex)
-    return mockState.zoneId
+    return mockState.zoneId or 0
 end
 
 GetUnitZoneIndex = function(unitTag)
@@ -523,28 +524,28 @@ GetUnitZoneIndex = function(unitTag)
 end
 
 GetMapName = function()
-    return mockState.mapName
+    return mockState.mapName or ""
 end
 
 GetMapIdByZoneId = function(zoneId)
-    if type(mockState.zoneIdToMapId) == "table" then
+    if type(mockState.zoneIdToMapId) == "table" and mockState.zoneIdToMapId[zoneId] ~= nil then
         return mockState.zoneIdToMapId[zoneId]
     end
-    return nil
+    return 0
 end
 
 GetMapNameById = function(mapId)
-    if type(mockState.mapIdToName) == "table" then
+    if type(mockState.mapIdToName) == "table" and mockState.mapIdToName[mapId] ~= nil then
         return mockState.mapIdToName[mapId]
     end
-    return nil
+    return ""
 end
 
 GetZoneNameById = function(zoneId)
-    if type(mockState.zoneIdToName) == "table" then
+    if type(mockState.zoneIdToName) == "table" and mockState.zoneIdToName[zoneId] ~= nil then
         return mockState.zoneIdToName[zoneId]
     end
-    return nil
+    return ""
 end
 
 GetMapPlayerPosition = function(unitTag)
@@ -554,9 +555,9 @@ end
 GetUnitWorldPosition = function(unitTag)
     if unitTag ~= "player" and type(mockState.groupUnits) == "table" and mockState.groupUnits[unitTag] then
         local u = mockState.groupUnits[unitTag]
-        return u.zoneId or mockState.zoneId, u.worldX or mockState.worldX, u.worldY or mockState.worldY, u.worldZ or mockState.worldZ
+        return u.zoneId or mockState.zoneId or 0, u.worldX or mockState.worldX or 0, u.worldY or mockState.worldY or 0, u.worldZ or mockState.worldZ or 0
     end
-    return mockState.zoneId, mockState.worldX, mockState.worldY, mockState.worldZ
+    return mockState.zoneId or 0, mockState.worldX or 0, mockState.worldY or 0, mockState.worldZ or 0
 end
 
 CHAT_SYSTEM = {

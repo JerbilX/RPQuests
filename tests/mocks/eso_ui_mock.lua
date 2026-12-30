@@ -586,12 +586,127 @@ EVENT_MANAGER = EVENT_MANAGER or {
     end,
 }
 
+local function copySavedVarDefaults(dst, src)
+    for k, v in pairs(src or {}) do
+        if type(v) == "table" then
+            if rawget(dst, k) == nil then
+                rawset(dst, k, copySavedVarDefaults({}, v))
+            elseif type(dst[k]) == "table" then
+                copySavedVarDefaults(dst[k], v)
+            end
+        elseif rawget(dst, k) == nil then
+            rawset(dst, k, v)
+        end
+    end
+    return dst
+end
+
+local createSavedVarInterface
+
+createSavedVarInterface = function(rawSavedTable, version, namespace, defaults, profile, displayName, finalKey, cachedInterfaces)
+    rawSavedTable[profile] = rawSavedTable[profile] or {}
+    rawSavedTable[profile][displayName] = rawSavedTable[profile][displayName] or {}
+    local ownerTable = rawSavedTable[profile][displayName][finalKey]
+    if not ownerTable then
+        ownerTable = {}
+        rawSavedTable[profile][displayName][finalKey] = ownerTable
+    end
+    local bucket = ownerTable
+    if namespace ~= nil then
+        bucket = ownerTable[namespace]
+        if not bucket then
+            bucket = {}
+            ownerTable[namespace] = bucket
+        end
+    end
+
+    if bucket.version == nil or bucket.version < (version or 0) then
+        for k in pairs(bucket) do
+            bucket[k] = nil
+        end
+    end
+    bucket.version = version
+    if defaults then
+        copySavedVarDefaults(bucket, defaults)
+    end
+
+    cachedInterfaces = cachedInterfaces or {}
+    local interface = {
+        default = defaults,
+    }
+    interface.GetInterfaceForCharacter = function(self, targetDisplayName, targetPlayerName)
+        if displayName == targetDisplayName and finalKey == targetPlayerName then
+            return self
+        end
+        cachedInterfaces[targetDisplayName] = cachedInterfaces[targetDisplayName] or {}
+        if not cachedInterfaces[targetDisplayName][targetPlayerName] then
+            cachedInterfaces[targetDisplayName][targetPlayerName] = createSavedVarInterface(
+                rawSavedTable, self.version, namespace, defaults, profile, targetDisplayName, targetPlayerName, cachedInterfaces
+            )
+        end
+        return cachedInterfaces[targetDisplayName][targetPlayerName]
+    end
+    interface.ResetToDefaults = function(self)
+        local sv = getmetatable(self).__index
+        if sv then
+            local savedVersion = sv.version
+            for k in pairs(sv) do
+                sv[k] = nil
+            end
+            sv.version = savedVersion
+            if self.default then
+                copySavedVarDefaults(sv, self.default)
+            end
+        end
+    end
+
+    return setmetatable(interface, {
+        __index = bucket,
+        __newindex = function(_, k, v)
+            bucket[k] = v
+        end,
+    })
+end
+
+local function getNewSavedVars(savedVariableTable, version, namespace, defaults, profile, displayName, characterName, finalKey, isCharacterIdKey)
+    local root = savedVariableTable
+    if type(root) ~= "table" then
+        if _G[savedVariableTable] == nil then
+            _G[savedVariableTable] = {}
+        end
+        root = _G[savedVariableTable]
+    end
+    if type(root) ~= "table" then
+        error("Can only apply saved variables to a table")
+    end
+
+    if defaults == nil and type(namespace) == "table" then
+        profile = defaults
+        defaults = namespace
+        namespace = nil
+    end
+    profile = profile or "Default"
+    if type(profile) ~= "string" then
+        error("Profile must be a string or nil")
+    end
+
+    displayName = displayName or (GetDisplayName and GetDisplayName()) or "@MockPlayer"
+    local savedVar = createSavedVarInterface(root, version, namespace, defaults, profile, displayName, finalKey)
+    if isCharacterIdKey and characterName then
+        root[profile][displayName][finalKey]["$LastCharacterName"] = characterName
+    end
+    return savedVar
+end
+
 ZO_SavedVars = ZO_SavedVars or {
     NewAccountWide = function(self, savedVariableTable, version, namespace, defaults, profile, displayName)
-        return defaults or {}
+        return getNewSavedVars(savedVariableTable, version, namespace, defaults, profile, displayName, nil, "$AccountWide", false)
     end,
     NewCharacterIdSettings = function(self, savedVariableTable, version, namespace, defaults, profile)
-        return defaults or {}
+        local displayName = (GetDisplayName and GetDisplayName()) or "@MockPlayer"
+        local characterName = GetUnitName and GetUnitName("player") or nil
+        local characterId = (GetCurrentCharacterId and GetCurrentCharacterId()) or "char-test-1"
+        return getNewSavedVars(savedVariableTable, version, namespace, defaults, profile, displayName, characterName, characterId, true)
     end,
 }
 

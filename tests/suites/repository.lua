@@ -572,6 +572,279 @@ return function(T)
         AssertEqual(#found.deliveries, 1, "Delivery recorded on shared quest")
     end)
 
+    RunTest("Issue #541: MigrateLegacyDefaultProfile copies legacy Default data non-destructively and idempotently", function()
+        local svVersion = RPQuest.Constants.SAVED_VARS.VERSION
+        local legacy = {
+            version = svVersion,
+            nextId = 3,
+            activeQuestId = 2,
+            quests = {
+                { id = 1, title = "Legacy Prepared", role = "prepared", targets = {}, discoveries = {} },
+                { id = 2, title = "Legacy Received", role = "received", targets = {}, discoveries = {} },
+            },
+            ingestedMailIds = { ["mail-1"] = true },
+            migratedCharacterIds = { ["char-A"] = true },
+        }
+        local rawRoot = { Default = { ["@TestPlayer"] = { ["$AccountWide"] = legacy } } }
+
+        local sv = RPQuest.QuestRepository:GetDefaults()
+        local migrated = RPQuest.QuestRepository:MigrateLegacyDefaultProfile(rawRoot, "@TestPlayer", "NA Megaserver", sv, svVersion)
+        AssertTrue(migrated, "Legacy Default profile migrated on first run")
+        AssertEqual(#sv.quests, 2, "Legacy quests copied")
+        AssertEqual(sv.activeQuestId, 2, "Legacy activeQuestId copied")
+        AssertEqual(sv.nextId, 3, "Legacy nextId copied")
+        AssertTrue(sv.ingestedMailIds["mail-1"] == true, "Legacy ingestedMailIds copied")
+        AssertTrue(sv.migratedCharacterIds["char-A"] == true, "Legacy migratedCharacterIds copied")
+        AssertTrue(sv.version == nil, "Legacy version key is not copied into the profile bucket")
+        AssertTrue(sv.quests ~= legacy.quests and sv.quests[1] ~= legacy.quests[1], "Quests are deep-copied")
+
+        sv.quests[1].title = "Edited on NA"
+        sv.activeQuestId = nil
+        AssertEqual(legacy.quests[1].title, "Legacy Prepared", "Legacy data untouched by edits in the new profile")
+        AssertEqual(#legacy.quests, 2, "Legacy quests preserved as backup")
+
+        local secondRun = RPQuest.QuestRepository:MigrateLegacyDefaultProfile(rawRoot, "@TestPlayer", "NA Megaserver", sv, svVersion)
+        AssertTrue(secondRun == false, "Second run is a no-op")
+        AssertEqual(#sv.quests, 2, "No duplicated quests after second run")
+        AssertEqual(sv.quests[1].title, "Edited on NA", "Second run does not overwrite profile data")
+        AssertTrue(sv.activeQuestId == nil, "Second run does not restore cleared activeQuestId")
+    end)
+
+    RunTest("Issue #541: MigrateLegacyDefaultProfile skips missing or outdated legacy data and rejects invalid profiles", function()
+        local svVersion = RPQuest.Constants.SAVED_VARS.VERSION
+        local sv = RPQuest.QuestRepository:GetDefaults()
+        AssertTrue(RPQuest.QuestRepository:MigrateLegacyDefaultProfile({}, "@TestPlayer", "EU Megaserver", sv, svVersion) == false, "No legacy data: nothing migrated")
+        AssertTrue(sv.migratedLegacyDefaultProfile == true, "Flag set even when there is no legacy data")
+
+        local outdatedRoot = { Default = { ["@TestPlayer"] = { ["$AccountWide"] = { version = svVersion - 1, quests = { { id = 1 } } } } } }
+        local sv2 = RPQuest.QuestRepository:GetDefaults()
+        AssertTrue(RPQuest.QuestRepository:MigrateLegacyDefaultProfile(outdatedRoot, "@TestPlayer", "EU Megaserver", sv2, svVersion) == false, "Outdated legacy version is not migrated")
+        AssertEqual(#sv2.quests, 0, "Outdated legacy quests ignored, mirroring ZO_SavedVars version wipe")
+
+        local ok, err = pcall(function()
+            RPQuest.QuestRepository:MigrateLegacyDefaultProfile({}, "@TestPlayer", "Default", RPQuest.QuestRepository:GetDefaults(), svVersion)
+        end)
+        AssertTrue(not ok and tostring(err):find("megaserver profile name", 1, true) ~= nil, "Default profile name rejected loudly")
+
+        for _, badDisplayName in ipairs({ "", 123, false }) do
+            local svBad = RPQuest.QuestRepository:GetDefaults()
+            local okBad, errBad = pcall(function()
+                RPQuest.QuestRepository:MigrateLegacyDefaultProfile({}, badDisplayName, "EU Megaserver", svBad, svVersion)
+            end)
+            AssertTrue(not okBad and tostring(errBad):find("displayName", 1, true) ~= nil, "Invalid displayName rejected loudly: " .. tostring(badDisplayName))
+            AssertTrue(svBad.migratedLegacyDefaultProfile ~= true, "Invalid displayName does not set migratedLegacyDefaultProfile")
+        end
+
+        local svNil = RPQuest.QuestRepository:GetDefaults()
+        local okNil, errNil = pcall(function()
+            RPQuest.QuestRepository:MigrateLegacyDefaultProfile({}, nil, "EU Megaserver", svNil, svVersion)
+        end)
+        AssertTrue(not okNil and tostring(errNil):find("displayName", 1, true) ~= nil, "nil displayName rejected loudly")
+        AssertTrue(svNil.migratedLegacyDefaultProfile ~= true, "nil displayName does not set migratedLegacyDefaultProfile")
+    end)
+
+    RunTest("Issue #541: Addon:Initialize isolates account-wide SavedVariables per megaserver", function()
+        local svName = RPQuest.Constants.SAVED_VARS.NAME
+        local svVersion = RPQuest.Constants.SAVED_VARS.VERSION
+        local origNewAccountWide, origWorldName, origDisplayName, origRaw = ZO_SavedVars.NewAccountWide, _G.GetWorldName, mockState.displayName, _G[svName]
+        local stubbed = { "CoopTracker", "CombatTracker", "DiscoveryTracker", "DialogueInjector", "WorldMapArea", "CompassAreaGlow", "MailTransport", "JournalTab" }
+        local origInits = {}
+        for _, moduleName in ipairs(stubbed) do
+            origInits[moduleName] = RPQuest[moduleName].Initialize
+            RPQuest[moduleName].Initialize = function() end
+        end
+
+        local requestedProfiles = {}
+        ZO_SavedVars.NewAccountWide = function(self, tableName, version, namespace, defaults, profile, displayName)
+            table.insert(requestedProfiles, profile)
+            return origNewAccountWide(self, tableName, version, namespace, defaults, profile, displayName)
+        end
+        mockState.displayName = "@TestPlayer"
+        _G[svName] = {
+            Default = { ["@TestPlayer"] = { ["$AccountWide"] = {
+                version = svVersion,
+                quests = { { id = 1, title = "Shared Legacy", role = "prepared", targets = {}, discoveries = {} } },
+                nextId = 2,
+            } } },
+        }
+
+        local ok, err = pcall(function()
+            dofile("RPQuest.lua")
+            _G.GetWorldName = function() return "NA Megaserver" end
+            RPQuest:Initialize()
+            local na = RPQuest.savedVars
+            table.insert(na.quests, { id = 2, title = "NA Only", role = "prepared", targets = {}, discoveries = {} })
+            na.activeQuestId = 2
+
+            _G.GetWorldName = function() return "EU Megaserver" end
+            RPQuest:Initialize()
+            local eu = RPQuest.savedVars
+
+            AssertEqual(requestedProfiles[1], "NA Megaserver", "NA session requests NA profile")
+            AssertEqual(requestedProfiles[2], "EU Megaserver", "EU session requests EU profile")
+            AssertTrue(na ~= eu, "NA and EU use distinct buckets")
+            AssertEqual(#eu.quests, 1, "EU receives only the legacy quest, not NA-only progress")
+            AssertTrue(eu.activeQuestId == nil, "EU activeQuestId not overwritten by NA")
+            AssertEqual(#na.quests, 2, "NA progress preserved")
+            AssertEqual(#_G[svName].Default["@TestPlayer"]["$AccountWide"].quests, 1, "Legacy Default bucket kept as backup")
+        end)
+
+        ZO_SavedVars.NewAccountWide, _G.GetWorldName, mockState.displayName, _G[svName] = origNewAccountWide, origWorldName, origDisplayName, origRaw
+        for _, moduleName in ipairs(stubbed) do
+            RPQuest[moduleName].Initialize = origInits[moduleName]
+        end
+        RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
+        if not ok then
+            error(err, 0)
+        end
+    end)
+
+    RunTest("Issue #552: ZO_SavedVars mock and EsoUI non-nilable getters match official contracts", function()
+        local rawRoot = {}
+        local defaults = { count = 1, nested = { flag = true } }
+        local svShifted = ZO_SavedVars:NewAccountWide(rawRoot, 2, defaults)
+        AssertEqual(svShifted.count, 1, "Shifted defaults applied when namespace is omitted")
+        AssertTrue(rawRoot.Default ~= nil and rawRoot.Default[GetDisplayName()]["$AccountWide"].count == 1, "Bucket created at Default/$AccountWide")
+
+        local svNamespaced = ZO_SavedVars:NewAccountWide(rawRoot, 2, "SubModule", defaults, "NA Megaserver", "@Acct")
+        svNamespaced.count = 99
+        svNamespaced.extra = "temp"
+        AssertEqual(rawRoot["NA Megaserver"]["@Acct"]["$AccountWide"].SubModule.count, 99, "Namespaced bucket nested under $AccountWide")
+        AssertEqual(defaults.count, 1, "Defaults copied by value")
+        svNamespaced:ResetToDefaults()
+        AssertEqual(svNamespaced.count, 1, "ResetToDefaults restores default values")
+        AssertTrue(svNamespaced.extra == nil, "ResetToDefaults clears non-default keys")
+        AssertEqual(svNamespaced.version, 2, "ResetToDefaults preserves bucket version")
+
+        local charDefaults = { quests = { "a" }, level = 5 }
+        local charRoot = {}
+        local charSv = ZO_SavedVars:NewCharacterIdSettings(charRoot, 3, "CharNS", charDefaults, "EU Megaserver")
+        local charId = GetCurrentCharacterId()
+        table.insert(charSv.quests, "b")
+        charSv.level = 10
+        AssertEqual(#charDefaults.quests, 1, "NewCharacterIdSettings copies table defaults instead of returning by reference")
+        AssertEqual(charRoot["EU Megaserver"][GetDisplayName()][charId].CharNS.level, 10, "CharacterId bucket nested with namespace")
+        charSv:ResetToDefaults()
+        AssertEqual(#charSv.quests, 1, "CharacterId ResetToDefaults restores table defaults")
+
+        local origLang, origMapName = mockState.language, mockState.mapName
+        local origZoneToMap, origMapToName, origZoneToName = mockState.zoneIdToMapId, mockState.mapIdToName, mockState.zoneIdToName
+        mockState.language = nil
+        mockState.mapName = nil
+        mockState.zoneIdToMapId = nil
+        mockState.mapIdToName = nil
+        mockState.zoneIdToName = nil
+        local ok, err = pcall(function()
+            AssertEqual(GetCVar("language.2"), "", "GetCVar returns empty string when unset")
+            AssertEqual(GetMapName(), "", "GetMapName returns empty string when unset")
+            AssertEqual(GetMapIdByZoneId(999), 0, "GetMapIdByZoneId returns 0 when unset")
+            AssertEqual(GetMapNameById(999), "", "GetMapNameById returns empty string when unset")
+            AssertEqual(GetZoneNameById(999), "", "GetZoneNameById returns empty string when unset")
+        end)
+        mockState.language, mockState.mapName = origLang, origMapName
+        mockState.zoneIdToMapId, mockState.mapIdToName, mockState.zoneIdToName = origZoneToMap, origMapToName, origZoneToName
+        if not ok then
+            error(err, 0)
+        end
+    end)
+
+    RunTest("Issue #553: MigrateLegacyDefaultProfile filters reserved ZO_SavedVars wrapper keys", function()
+        local svVersion = RPQuest.Constants.SAVED_VARS.VERSION
+        local defaults = RPQuest.QuestRepository:GetDefaults()
+        local rawRoot = {
+            Default = {
+                ["@TestPlayer"] = {
+                    ["$AccountWide"] = {
+                        version = svVersion + 10,
+                        default = { poisoned = true },
+                        GetInterfaceForCharacter = "hijacked_method",
+                        ResetToDefaults = "hijacked_reset",
+                        nextId = 4,
+                        quests = {
+                            { id = 1, title = "Safe Legacy Quest", role = "prepared", targets = {}, discoveries = {} },
+                        },
+                    },
+                },
+            },
+        }
+
+        local sv = ZO_SavedVars:NewAccountWide(rawRoot, svVersion, nil, defaults, "NA Megaserver", "@TestPlayer")
+        local origGetInterface = sv.GetInterfaceForCharacter
+        local origReset = sv.ResetToDefaults
+
+        local migrated = RPQuest.QuestRepository:MigrateLegacyDefaultProfile(rawRoot, "@TestPlayer", "NA Megaserver", sv, svVersion)
+        AssertTrue(migrated, "Migration succeeds while filtering reserved keys")
+        AssertEqual(sv.default, defaults, "savedVars.default is not overwritten by legacy bucket")
+        AssertEqual(sv.GetInterfaceForCharacter, origGetInterface, "GetInterfaceForCharacter proxy method preserved")
+        AssertEqual(sv.ResetToDefaults, origReset, "ResetToDefaults proxy method preserved")
+        AssertEqual(sv.version, svVersion, "Active megaserver bucket version preserved")
+        AssertEqual(#sv.quests, 1, "Non-reserved legacy data still migrated")
+        AssertEqual(sv.nextId, 4, "Non-reserved nextId still migrated")
+
+        local naBucket = rawRoot["NA Megaserver"]["@TestPlayer"]["$AccountWide"]
+        AssertTrue(rawget(naBucket, "default") == nil, "Reserved key 'default' not written into megaserver bucket")
+        AssertTrue(rawget(naBucket, "GetInterfaceForCharacter") == nil, "Reserved key 'GetInterfaceForCharacter' not written into megaserver bucket")
+        AssertTrue(rawget(naBucket, "ResetToDefaults") == nil, "Reserved key 'ResetToDefaults' not written into megaserver bucket")
+
+        sv:ResetToDefaults()
+        AssertEqual(#sv.quests, 0, "Proxy ResetToDefaults remains callable and restores defaults")
+    end)
+
+    RunTest("Issue #553: MigrateLegacyDefaultProfile + MigrateCharacterSavedVars skips already-migrated char and merges pending char", function()
+        local svVersion = RPQuest.Constants.SAVED_VARS.VERSION
+        local defaults = RPQuest.QuestRepository:GetDefaults()
+        local rawRoot = {
+            Default = {
+                ["@TestPlayer"] = {
+                    ["$AccountWide"] = {
+                        version = svVersion,
+                        nextId = 2,
+                        activeQuestId = 1,
+                        quests = {
+                            { id = 1, title = "Legacy AccountWide From Char A", role = "prepared", targets = {}, discoveries = {} },
+                        },
+                        ingestedMailIds = { ["mail-legacy-a"] = true },
+                        migratedCharacterIds = { ["char-A"] = true },
+                    },
+                    ["char-A"] = {
+                        nextId = 2,
+                        quests = {
+                            { id = 1, title = "Char A Backup Copy", role = "prepared", targets = {}, discoveries = {} },
+                        },
+                        ingestedMailIds = { ["mail-char-a-backup"] = true },
+                    },
+                    ["char-B"] = {
+                        nextId = 2,
+                        activeQuestId = 1,
+                        quests = {
+                            { id = 1, title = "Pending Char B Quest", role = "received", targets = {}, discoveries = {} },
+                        },
+                        ingestedMailIds = { ["mail-char-b"] = true },
+                    },
+                },
+            },
+        }
+
+        local sv = ZO_SavedVars:NewAccountWide(rawRoot, svVersion, nil, defaults, "NA Megaserver", "@TestPlayer")
+        local legacyMigrated = RPQuest.QuestRepository:MigrateLegacyDefaultProfile(rawRoot, "@TestPlayer", "NA Megaserver", sv, svVersion)
+        local charMigratedCount = RPQuest.QuestRepository:MigrateCharacterSavedVars(rawRoot, "@TestPlayer", sv, "char-B")
+
+        AssertTrue(legacyMigrated, "Legacy Default.$AccountWide migrated first")
+        AssertEqual(charMigratedCount, 1, "Only pending char-B quest migrated; already-listed char-A skipped")
+        AssertEqual(#sv.quests, 2, "Megaserver profile contains legacy quest plus char-B quest without duplicating char-A")
+        AssertEqual(sv.quests[1].id, 1, "Legacy quest keeps ID 1")
+        AssertEqual(sv.quests[1].title, "Legacy AccountWide From Char A", "Legacy quest preserved")
+        AssertEqual(sv.quests[2].id, 2, "Pending char-B quest collision resolved to ID 2")
+        AssertEqual(sv.quests[2].title, "Pending Char B Quest", "Pending char-B quest merged into megaserver profile")
+        AssertEqual(sv.nextId, 3, "nextId advanced past merged char-B quest")
+        AssertEqual(sv.activeQuestId, 1, "Existing legacy activeQuestId preserved")
+        AssertTrue(sv.ingestedMailIds["mail-legacy-a"] == true, "Legacy ingestedMailIds preserved")
+        AssertTrue(sv.ingestedMailIds["mail-char-b"] == true, "Pending char-B ingestedMailIds merged")
+        AssertTrue(sv.ingestedMailIds["mail-char-a-backup"] == nil, "Already-migrated char-A bucket not re-merged")
+        AssertTrue(sv.migratedCharacterIds["char-A"] == true and sv.migratedCharacterIds["char-B"] == true, "Both char-A and char-B marked migrated in megaserver profile")
+        AssertTrue(rawRoot.Default["@TestPlayer"]["$AccountWide"].migratedCharacterIds["char-B"] == nil, "Legacy Default.$AccountWide backup remains untouched")
+    end)
+
     RunTest("Optional objectives: auto-complete when mandatory satisfied, ignoring optional", function()
         RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
         RPQuest.QuestRepository:SetDraftCapturedTarget({ targetName = "Boss", mapId = 1, zoneId = 2, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
@@ -1775,7 +2048,7 @@ return function(T)
 
         local expectedFacadeMethods = {
             -- Direct QuestRepository core
-            "GetDefaults", "MigrateCharacterSavedVars", "Initialize",
+            "GetDefaults", "MigrateLegacyDefaultProfile", "MigrateCharacterSavedVars", "Initialize",
             "InvalidateActiveTargetCache", "RegisterListener", "NotifyListeners",
             "GetSetting", "SetSetting", "GetJournalUiState", "SetLastSectionKey", "SetLastSelectedQuestId",
             "GetAllQuests", "GetQuestsByRole", "GetCompletedQuests", "GetQuestById", "DeleteQuest",
