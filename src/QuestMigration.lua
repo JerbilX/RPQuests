@@ -433,7 +433,6 @@ function QuestMigration:MigrateLegacyDefaultProfile(rawRoot, displayName, worldN
     if savedVars.migratedLegacyDefaultProfile then
         return false
     end
-    savedVars.migratedLegacyDefaultProfile = true
 
     local legacy = type(rawRoot) == "table"
         and type(rawRoot["Default"]) == "table"
@@ -441,6 +440,7 @@ function QuestMigration:MigrateLegacyDefaultProfile(rawRoot, displayName, worldN
         and rawRoot["Default"][displayName]["$AccountWide"]
     -- Mirrors ZO_SavedVars: data with a missing or older version would have been wiped on load.
     if type(legacy) ~= "table" or type(legacy.version) ~= "number" or legacy.version < svVersion then
+        savedVars.migratedLegacyDefaultProfile = true
         return false
     end
 
@@ -449,6 +449,7 @@ function QuestMigration:MigrateLegacyDefaultProfile(rawRoot, displayName, worldN
             savedVars[key] = DeepCopyValue(value)
         end
     end
+    savedVars.migratedLegacyDefaultProfile = true
     return true
 end
 

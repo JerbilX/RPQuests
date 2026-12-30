@@ -13,7 +13,7 @@ amends:
 ## Contexto y Planteamiento del Problema
 `ADR-0012` fijó `ZO_SavedVars:NewAccountWide(svName, svVersion, nil, defaults)` con `profile = nil`, por lo que `ZO_SavedVars` persiste todo bajo `_G[svName]["Default"][@DisplayName]["$AccountWide"]`.
 
-El archivo de `SavedVariables` es local y compartido por todos los megaservidores (`NA Megaserver`, `EU Megaserver`, `PTS`), mientras que los personajes y la bandeja de correo de cada megaservidor son independientes. En consecuencia, NA, EU y PTS comparten y pisan `activeQuestId`, progreso de misiones recibidas, `completed`, `ingestedMailIds`, `deliveries` y `worldProfiles` de una misma cuenta. La revisión automática de Baertram en ESOUI (2026-12-28, `RPQuest-2.2.0.zip`, `RPQuest.lua:20`) lo señaló como *"SV overwrites accross servers"* (Issue #541).
+El cliente live comparte el mismo archivo de `SavedVariables` entre megaservidores (`NA Megaserver`, `EU Megaserver`; el `PTS` usa su propia carpeta de cliente, por lo que `GetWorldName()` solo lo aísla de forma adicional), mientras que los personajes y la bandeja de correo de cada megaservidor son independientes. En consecuencia, NA, EU y PTS comparten y pisan `activeQuestId`, progreso de misiones recibidas, `completed`, `ingestedMailIds`, `deliveries` y `worldProfiles` de una misma cuenta. La revisión automática de Baertram en ESOUI (2026-12-28, `RPQuest-2.2.0.zip`, `RPQuest.lua:20`) lo señaló como *"SV overwrites accross servers"* (Issue #541).
 
 ## Impulsores de la Decisión (Decision Drivers)
 * **Alineación con el ámbito real del correo:** el correo es account-wide *dentro* de un megaservidor; los datos de misiones deben tener ese mismo alcance.
