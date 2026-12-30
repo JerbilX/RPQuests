@@ -421,6 +421,14 @@ local function IsCharacterBucket(charData)
         or type(charData.settings) == "table"
 end
 
+-- Raw fields defined directly on the ZO_SavedVars proxy table bypass __newindex if assigned.
+local SAVED_VARS_RESERVED_KEYS = {
+    version = true,
+    default = true,
+    GetInterfaceForCharacter = true,
+    ResetToDefaults = true,
+}
+
 -- Pre-#541 builds stored account-wide data under the shared "Default" profile; copy it once into the active
 -- megaserver profile and leave the original untouched as a backup.
 function QuestMigration:MigrateLegacyDefaultProfile(rawRoot, displayName, worldName, savedVars, svVersion)
@@ -448,7 +456,7 @@ function QuestMigration:MigrateLegacyDefaultProfile(rawRoot, displayName, worldN
     end
 
     for key, value in pairs(legacy) do
-        if key ~= "version" then
+        if not SAVED_VARS_RESERVED_KEYS[key] then
             savedVars[key] = DeepCopyValue(value)
         end
     end
