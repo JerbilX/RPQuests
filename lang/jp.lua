@@ -443,6 +443,7 @@ RPQuest.Locales["jp"] = {
     OPT_DISCOVERY_PARCHMENT_ENABLED = "発見時に羊皮紙を解放する",
     LABEL_DIALOGUE_PARCHMENT_TITLE = "羊皮紙のタイトル",
     LABEL_DIALOGUE_PARCHMENT_BODY = "羊皮紙の本文",
+    DIALOGUE_READ_PARCHMENT_OPTION = "読む: %s",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "解放された羊皮紙",
     CSA_VAMPIRE_REFUSAL_TITLE = "不自然な気配",
     CSA_VAMPIRE_REFUSAL_SUBTITLE = "吸血鬼の本性に怯え、会話を拒んでいます。",

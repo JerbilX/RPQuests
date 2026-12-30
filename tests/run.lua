@@ -75,6 +75,7 @@ MAIL_SEND_RESULT_RECIPIENT_NOT_FOUND = 15
 GetDisplayName = GetDisplayName or function() return mockState.displayName or "@TestPlayer" end
 GetWorldName = GetWorldName or function() return "NA Megaserver" end
 EVENT_CHATTER_BEGIN = 131400
+EVENT_CHATTER_END = 131402
 EVENT_CLIENT_INTERACT_RESULT = 131401
 CLIENT_INTERACT_RESULT_FEARFUL_VAMPIRE = 1
 CLIENT_INTERACT_RESULT_SHUNNED_FEARFUL_VAMPIRE = 2

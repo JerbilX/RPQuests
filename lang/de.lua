@@ -443,6 +443,7 @@ RPQuest.Locales["de"] = {
     OPT_DISCOVERY_PARCHMENT_ENABLED = "Pergamentnotiz bei Entdeckung freischalten",
     LABEL_DIALOGUE_PARCHMENT_TITLE = "Pergamenttitel",
     LABEL_DIALOGUE_PARCHMENT_BODY = "Pergamenttext",
+    DIALOGUE_READ_PARCHMENT_OPTION = "Lesen: %s",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "FREIGESCHALTETE PERGAMENTE",
     CSA_VAMPIRE_REFUSAL_TITLE = "Unnatürliche Präsenz",
     CSA_VAMPIRE_REFUSAL_SUBTITLE = "Deine vampirische Natur versetzt sie in Schrecken und sie weigern sich, mit dir zu sprechen.",
