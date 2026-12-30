@@ -572,6 +572,127 @@ return function(T)
         AssertEqual(#found.deliveries, 1, "Delivery recorded on shared quest")
     end)
 
+    RunTest("Issue #541: MigrateLegacyDefaultProfile copies legacy Default data non-destructively and idempotently", function()
+        local svVersion = RPQuest.Constants.SAVED_VARS.VERSION
+        local legacy = {
+            version = svVersion,
+            nextId = 3,
+            activeQuestId = 2,
+            quests = {
+                { id = 1, title = "Legacy Prepared", role = "prepared", targets = {}, discoveries = {} },
+                { id = 2, title = "Legacy Received", role = "received", targets = {}, discoveries = {} },
+            },
+            ingestedMailIds = { ["mail-1"] = true },
+            migratedCharacterIds = { ["char-A"] = true },
+        }
+        local rawRoot = { Default = { ["@TestPlayer"] = { ["$AccountWide"] = legacy } } }
+
+        local sv = RPQuest.QuestRepository:GetDefaults()
+        local migrated = RPQuest.QuestRepository:MigrateLegacyDefaultProfile(rawRoot, "@TestPlayer", "NA Megaserver", sv, svVersion)
+        AssertTrue(migrated, "Legacy Default profile migrated on first run")
+        AssertEqual(#sv.quests, 2, "Legacy quests copied")
+        AssertEqual(sv.activeQuestId, 2, "Legacy activeQuestId copied")
+        AssertEqual(sv.nextId, 3, "Legacy nextId copied")
+        AssertTrue(sv.ingestedMailIds["mail-1"] == true, "Legacy ingestedMailIds copied")
+        AssertTrue(sv.migratedCharacterIds["char-A"] == true, "Legacy migratedCharacterIds copied")
+        AssertTrue(sv.version == nil, "Legacy version key is not copied into the profile bucket")
+        AssertTrue(sv.quests ~= legacy.quests and sv.quests[1] ~= legacy.quests[1], "Quests are deep-copied")
+
+        sv.quests[1].title = "Edited on NA"
+        sv.activeQuestId = nil
+        AssertEqual(legacy.quests[1].title, "Legacy Prepared", "Legacy data untouched by edits in the new profile")
+        AssertEqual(#legacy.quests, 2, "Legacy quests preserved as backup")
+
+        local secondRun = RPQuest.QuestRepository:MigrateLegacyDefaultProfile(rawRoot, "@TestPlayer", "NA Megaserver", sv, svVersion)
+        AssertTrue(secondRun == false, "Second run is a no-op")
+        AssertEqual(#sv.quests, 2, "No duplicated quests after second run")
+        AssertEqual(sv.quests[1].title, "Edited on NA", "Second run does not overwrite profile data")
+        AssertTrue(sv.activeQuestId == nil, "Second run does not restore cleared activeQuestId")
+    end)
+
+    RunTest("Issue #541: MigrateLegacyDefaultProfile skips missing or outdated legacy data and rejects invalid profiles", function()
+        local svVersion = RPQuest.Constants.SAVED_VARS.VERSION
+        local sv = RPQuest.QuestRepository:GetDefaults()
+        AssertTrue(RPQuest.QuestRepository:MigrateLegacyDefaultProfile({}, "@TestPlayer", "EU Megaserver", sv, svVersion) == false, "No legacy data: nothing migrated")
+        AssertTrue(sv.migratedLegacyDefaultProfile == true, "Flag set even when there is no legacy data")
+
+        local outdatedRoot = { Default = { ["@TestPlayer"] = { ["$AccountWide"] = { version = svVersion - 1, quests = { { id = 1 } } } } } }
+        local sv2 = RPQuest.QuestRepository:GetDefaults()
+        AssertTrue(RPQuest.QuestRepository:MigrateLegacyDefaultProfile(outdatedRoot, "@TestPlayer", "EU Megaserver", sv2, svVersion) == false, "Outdated legacy version is not migrated")
+        AssertEqual(#sv2.quests, 0, "Outdated legacy quests ignored, mirroring ZO_SavedVars version wipe")
+
+        local ok, err = pcall(function()
+            RPQuest.QuestRepository:MigrateLegacyDefaultProfile({}, "@TestPlayer", "Default", RPQuest.QuestRepository:GetDefaults(), svVersion)
+        end)
+        AssertTrue(not ok and tostring(err):find("megaserver profile name", 1, true) ~= nil, "Default profile name rejected loudly")
+    end)
+
+    RunTest("Issue #541: Addon:Initialize isolates account-wide SavedVariables per megaserver", function()
+        local svName = RPQuest.Constants.SAVED_VARS.NAME
+        local svVersion = RPQuest.Constants.SAVED_VARS.VERSION
+        local origSavedVars, origWorldName, origRaw = ZO_SavedVars, _G.GetWorldName, _G[svName]
+        local stubbed = { "CoopTracker", "CombatTracker", "DiscoveryTracker", "DialogueInjector", "WorldMapArea", "CompassAreaGlow", "MailTransport", "JournalTab" }
+        local origInits = {}
+        for _, moduleName in ipairs(stubbed) do
+            origInits[moduleName] = RPQuest[moduleName].Initialize
+            RPQuest[moduleName].Initialize = function() end
+        end
+
+        local requestedProfiles = {}
+        ZO_SavedVars = {
+            NewAccountWide = function(_, tableName, version, _namespace, defaults, profile)
+                table.insert(requestedProfiles, profile)
+                local root = _G[tableName]
+                root[profile] = root[profile] or {}
+                root[profile]["@TestPlayer"] = root[profile]["@TestPlayer"] or {}
+                local bucket = root[profile]["@TestPlayer"]["$AccountWide"]
+                if not bucket then
+                    bucket = defaults
+                    bucket.version = version
+                    root[profile]["@TestPlayer"]["$AccountWide"] = bucket
+                end
+                return bucket
+            end,
+        }
+        _G[svName] = {
+            Default = { ["@TestPlayer"] = { ["$AccountWide"] = {
+                version = svVersion,
+                quests = { { id = 1, title = "Shared Legacy", role = "prepared", targets = {}, discoveries = {} } },
+                nextId = 2,
+            } } },
+        }
+
+        local ok, err = pcall(function()
+            dofile("RPQuest.lua")
+            _G.GetWorldName = function() return "NA Megaserver" end
+            RPQuest:Initialize()
+            local na = RPQuest.savedVars
+            table.insert(na.quests, { id = 2, title = "NA Only", role = "prepared", targets = {}, discoveries = {} })
+            na.activeQuestId = 2
+
+            _G.GetWorldName = function() return "EU Megaserver" end
+            RPQuest:Initialize()
+            local eu = RPQuest.savedVars
+
+            AssertEqual(requestedProfiles[1], "NA Megaserver", "NA session requests NA profile")
+            AssertEqual(requestedProfiles[2], "EU Megaserver", "EU session requests EU profile")
+            AssertTrue(na ~= eu, "NA and EU use distinct buckets")
+            AssertEqual(#eu.quests, 1, "EU receives only the legacy quest, not NA-only progress")
+            AssertTrue(eu.activeQuestId == nil, "EU activeQuestId not overwritten by NA")
+            AssertEqual(#na.quests, 2, "NA progress preserved")
+            AssertEqual(#_G[svName].Default["@TestPlayer"]["$AccountWide"].quests, 1, "Legacy Default bucket kept as backup")
+        end)
+
+        ZO_SavedVars, _G.GetWorldName, _G[svName] = origSavedVars, origWorldName, origRaw
+        for _, moduleName in ipairs(stubbed) do
+            RPQuest[moduleName].Initialize = origInits[moduleName]
+        end
+        RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
+        if not ok then
+            error(err, 0)
+        end
+    end)
+
     RunTest("Optional objectives: auto-complete when mandatory satisfied, ignoring optional", function()
         RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
         RPQuest.QuestRepository:SetDraftCapturedTarget({ targetName = "Boss", mapId = 1, zoneId = 2, mapName = "Zone", targetX = 0.5, targetY = 0.5 })
@@ -1775,7 +1896,7 @@ return function(T)
 
         local expectedFacadeMethods = {
             -- Direct QuestRepository core
-            "GetDefaults", "MigrateCharacterSavedVars", "Initialize",
+            "GetDefaults", "MigrateLegacyDefaultProfile", "MigrateCharacterSavedVars", "Initialize",
             "InvalidateActiveTargetCache", "RegisterListener", "NotifyListeners",
             "GetSetting", "SetSetting", "GetJournalUiState", "SetLastSectionKey", "SetLastSelectedQuestId",
             "GetAllQuests", "GetQuestsByRole", "GetCompletedQuests", "GetQuestById", "DeleteQuest",
