@@ -443,6 +443,7 @@ RPQuest.Locales["fr"] = {
     OPT_DISCOVERY_PARCHMENT_ENABLED = "Débloquer un parchemin lors de la découverte",
     LABEL_DIALOGUE_PARCHMENT_TITLE = "Titre du parchemin",
     LABEL_DIALOGUE_PARCHMENT_BODY = "Texte du parchemin",
+    DIALOGUE_READ_PARCHMENT_OPTION = "Lire : %s",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "PARCHEMINS DÉBLOQUÉS",
     CSA_VAMPIRE_REFUSAL_TITLE = "Présence contre nature",
     CSA_VAMPIRE_REFUSAL_SUBTITLE = "Votre nature vampirique les terrifie et ils refusent de vous parler.",

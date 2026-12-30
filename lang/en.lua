@@ -443,6 +443,7 @@ RPQuest.Locales["en"] = {
     OPT_DISCOVERY_PARCHMENT_ENABLED = "Unlock parchment note on discovery",
     LABEL_DIALOGUE_PARCHMENT_TITLE = "Parchment Title",
     LABEL_DIALOGUE_PARCHMENT_BODY = "Parchment Text",
+    DIALOGUE_READ_PARCHMENT_OPTION = "Read: %s",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "UNLOCKED PARCHMENTS",
     CSA_VAMPIRE_REFUSAL_TITLE = "Unnatural Presence",
     CSA_VAMPIRE_REFUSAL_SUBTITLE = "Your vampiric nature terrifies them and they refuse to speak with you.",

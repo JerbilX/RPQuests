@@ -443,6 +443,7 @@ RPQuest.Locales["zh"] = {
     OPT_DISCOVERY_PARCHMENT_ENABLED = "发现地点时解锁羊皮纸便条",
     LABEL_DIALOGUE_PARCHMENT_TITLE = "羊皮纸标题",
     LABEL_DIALOGUE_PARCHMENT_BODY = "羊皮纸正文",
+    DIALOGUE_READ_PARCHMENT_OPTION = "阅读：%s",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "已解锁的羊皮纸",
     CSA_VAMPIRE_REFUSAL_TITLE = "非自然的气息",
     CSA_VAMPIRE_REFUSAL_SUBTITLE = "你的吸血鬼本质令其惊恐，对方拒绝与你交谈。",

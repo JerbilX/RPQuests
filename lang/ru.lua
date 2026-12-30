@@ -443,6 +443,7 @@ RPQuest.Locales["ru"] = {
     OPT_DISCOVERY_PARCHMENT_ENABLED = "Открывать пергамент при обнаружении",
     LABEL_DIALOGUE_PARCHMENT_TITLE = "Заголовок пергамента",
     LABEL_DIALOGUE_PARCHMENT_BODY = "Текст пергамента",
+    DIALOGUE_READ_PARCHMENT_OPTION = "Прочитать: %s",
     LABEL_UNLOCKED_PARCHMENTS_HEADER = "ОТКРЫТЫЕ ПЕРГАМЕНТЫ",
     CSA_VAMPIRE_REFUSAL_TITLE = "Противоестественное присутствие",
     CSA_VAMPIRE_REFUSAL_SUBTITLE = "Ваша вампирская природа вселяет ужас, и с вами отказываются говорить.",

@@ -626,9 +626,13 @@ return function(T)
             end,
             FinalizeChatterOptions = function(_, optionCount) return optionCount end,
             PopulateChatterOptions = function(selfObj)
+                populatedOptions = {}
                 selfObj:PopulateChatterOption(1, function() end, "Goodbye", CHATTER_GOODBYE)
                 selfObj:FinalizeChatterOptions(1)
                 return 1, {}
+            end,
+            UpdateChatterOptions = function(selfObj, optionCount, backToTOCOption)
+                selfObj:PopulateChatterOptions(optionCount, backToTOCOption)
             end,
         }
         _G.ZO_Interaction = MockInteraction
@@ -645,11 +649,18 @@ return function(T)
 
         AssertEqual(q.dialogues[1].executed, true, "Dialogue marked executed")
         AssertEqual(q.dialogues[1].parchmentUnlocked, true, "Dialogue parchment unlocked")
-        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER opened automatically during NPC interaction")
+        AssertEqual(#mockState.loreReaderCalls, 0, "LORE_READER does NOT auto-open on dialogue clue click (Issue #562)")
+        AssertEqual(#populatedOptions, 2, "Separate read option + goodbye after dynamic refresh (quest completed)")
+        local readLabel = RPQuest.Locale:Get("DIALOGUE_READ_PARCHMENT_OPTION", "Informant's Note")
+        AssertEqual(populatedOptions[1].optionText, readLabel, "Separate read option uses localized parchment title")
+        AssertEqual(populatedOptions[2].optionType, CHATTER_GOODBYE, "Goodbye remains last")
+        populatedOptions[1].optionIndex()
+        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER opens on demand when read option is selected during NPC interaction")
         AssertEqual(mockState.loreReaderCalls[1].title, "Informant's Note", "LORE_READER receives dialogue parchmentTitle")
         AssertEqual(mockState.loreReaderCalls[1].body, "Meet at the ruined tower.", "LORE_READER receives dialogue parchmentBody")
         AssertEqual(mockState.loreReaderCalls[1].medium, BOOK_MEDIUM_NOTE, "LORE_READER receives BOOK_MEDIUM_NOTE")
 
+        EVENT_MANAGER:FireEvent(EVENT_CHATTER_END)
         mockState.isInteracting = false
         _G.GetUnitName = origGetUnitName
         _G.GetUnitWorldPosition = origGetUnitWorldPosition
@@ -874,6 +885,200 @@ return function(T)
         mockState.reticleAttackable = true
         mockState.reticleReaction = UNIT_REACTION_NEUTRAL
         _G.GetUnitWorldPosition = origGetUnitWorldPosition
+    end)
+
+    RunTest("DialogueInjector: on-demand parchment read option after NPC response (Issue #562)", function()
+        local roles = RPQuest.Constants.QUEST_ROLE
+        local statuses = RPQuest.Constants.QUEST_STATUS
+        local resolutions = RPQuest.Constants.QUEST_RESOLUTION
+        local lifecycles = RPQuest.Constants.QUEST_LIFECYCLE
+        RPQuest.QuestRepository:Initialize({
+            nextId = 922,
+            quests = {
+                {
+                    id = 920,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Secret Letter Quest",
+                    description = "Deliver and read.",
+                    role = roles.RECEIVED,
+                    lifecycle = lifecycles.RECEIVED,
+                    resolution = resolutions.ACCEPTED,
+                    status = statuses.ACTIVE,
+                    completed = false,
+                    targets = {},
+                    discoveries = {},
+                    dialogues = {
+                        {
+                            npcName = "Archivist",
+                            zoneId = 381,
+                            clue = "Ask about the archive",
+                            response = "Here, read this note carefully.",
+                            required = true,
+                            executed = false,
+                            parchmentEnabled = true,
+                            parchmentUnlocked = false,
+                            parchmentTitle = "Archivist Note",
+                            parchmentBody = "Meet at midnight.",
+                            parchmentMedium = "scroll",
+                        },
+                    },
+                },
+                {
+                    id = 921,
+                    schemaVersion = RPQuest.Constants.QUEST_SCHEMA.CURRENT_VERSION,
+                    title = "Cap Quest",
+                    description = "Test cap.",
+                    role = roles.RECEIVED,
+                    lifecycle = lifecycles.RECEIVED,
+                    resolution = resolutions.ACCEPTED,
+                    status = statuses.ACTIVE,
+                    completed = false,
+                    targets = {},
+                    discoveries = {},
+                    dialogues = {
+                        {
+                            npcName = "Archivist",
+                            zoneId = 381,
+                            clue = "Ask about the archive",
+                            response = "Note unlocked.",
+                            required = true,
+                            executed = true,
+                            parchmentEnabled = true,
+                            parchmentUnlocked = true,
+                            parchmentTitle = "Archivist Note",
+                            parchmentBody = "Secret.",
+                            parchmentMedium = "scroll",
+                        },
+                    },
+                },
+            },
+        })
+        RPQuest.DialogueInjector:Initialize()
+        RPQuest.DialogueInjector:ClearSeenDialoguesForQuest(920)
+        RPQuest.DialogueInjector:ClearSeenDialoguesForQuest(921)
+        RPQuest.QuestRepository:SetActiveQuest(920)
+
+        local origUnitName = _G.GetUnitName
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        local origZOInteraction = _G.ZO_Interaction
+        local origShowDialogueParchment = RPQuest.Announcements.ShowDialogueParchment
+
+        _G.GetUnitName = function(unitTag)
+            if unitTag == "interact" then return "Archivist^m" end
+            return origUnitName(unitTag)
+        end
+        _G.GetUnitWorldPosition = function() return 381, 10000, 0, 20000 end
+        mockState.isInteracting = true
+        mockState.playerInCombat = false
+        mockState.showingDialog = false
+        _G.CHATTER_TALK_CHOICE = 1
+        _G.CHATTER_GOODBYE = 2
+        _G.MAX_CHATTER_OPTIONS = 10
+
+        local parchmentCalls = {}
+        RPQuest.Announcements.ShowDialogueParchment = function(self, quest, dialogue, options)
+            table.insert(parchmentCalls, { quest = quest, dialogue = dialogue, options = options })
+            return origShowDialogueParchment(self, quest, dialogue, options)
+        end
+
+        local bodyTextValue = "Welcome."
+        local populatedOptions = {}
+        local updateCalls = 0
+        local mockBodyLabel = { SetText = function(_, txt) bodyTextValue = txt end }
+        local mockControl = { GetNamedChild = function(_, name) if name == "TargetAreaBodyText" then return mockBodyLabel end end }
+
+        local MockInteraction = { optionControls = {}, control = mockControl }
+        function MockInteraction:PopulateChatterOption(controlID, optionIndex, optionText, optionType, _optionalArg, _isImportant, chosenBefore)
+            self.optionControls[controlID] = { chosenBefore = chosenBefore, SetColor = function(c, r, g, b, a) c._color = { r, g, b, a } end }
+            table.insert(populatedOptions, {
+                controlID = controlID,
+                optionIndex = optionIndex,
+                optionText = optionText,
+                optionType = optionType,
+                chosenBefore = chosenBefore,
+            })
+        end
+        function MockInteraction:FinalizeChatterOptions(_optionCount)
+        end
+        function MockInteraction:PopulateChatterOptions(optionCount)
+            populatedOptions = {}
+            for i = 1, optionCount do
+                self:PopulateChatterOption(i, i, "Native " .. i, CHATTER_TALK_CHOICE)
+            end
+            local nextId = optionCount + 1
+            self:PopulateChatterOption(nextId, function() end, "Goodbye", CHATTER_GOODBYE)
+            self:FinalizeChatterOptions(nextId)
+            return nextId, {}
+        end
+        function MockInteraction:UpdateChatterOptions(optionCount, backToTOCOption)
+            updateCalls = updateCalls + 1
+            self:PopulateChatterOptions(optionCount, backToTOCOption)
+        end
+
+        _G.ZO_Interaction = MockInteraction
+        RPQuest.DialogueInjector:InstallHooks()
+
+        -- 1. Initially only the clue option appears (not the read option)
+        local initialCount = MockInteraction:PopulateChatterOptions(1)
+        AssertEqual(initialCount, 3, "Initially 1 native + clue + goodbye = 3")
+        AssertEqual(populatedOptions[2].optionText, "Ask about the archive", "Clue option injected")
+        AssertEqual(populatedOptions[3].optionType, CHATTER_GOODBYE, "Goodbye is last")
+
+        -- 2. Clicking the clue displays response, unlocks parchmentUnlocked, does NOT auto-open LORE_READER,
+        --    and dynamically refreshes chatter options with a separate Read option even though quest completed
+        populatedOptions[2].optionIndex()
+        local savedQuest = RPQuest.QuestRepository:GetQuestById(920)
+        AssertEqual(bodyTextValue, "Here, read this note carefully.", "NPC response displayed")
+        AssertEqual(savedQuest.dialogues[1].parchmentUnlocked, true, "parchmentUnlocked set to true")
+        AssertEqual(savedQuest.completed, true, "Single-dialogue quest is now completed")
+        AssertEqual(#parchmentCalls, 0, "LORE_READER NOT auto-opened on dialogue clue click")
+        AssertEqual(updateCalls, 1, "UpdateChatterOptions called dynamically to add read option")
+
+        local expectedReadLabel = RPQuest.Locale:Get("DIALOGUE_READ_PARCHMENT_OPTION", "Archivist Note")
+        local readOption = nil
+        for _, opt in ipairs(populatedOptions) do
+            if opt.optionText == expectedReadLabel then
+                readOption = opt
+                break
+            end
+        end
+        AssertTrue(readOption ~= nil, "Separate read option appears with localized title")
+        AssertEqual(populatedOptions[#populatedOptions].optionType, CHATTER_GOODBYE, "Goodbye remains last after dynamic refresh")
+
+        -- 3. Selecting the read option opens LORE_READER with allowDuringInteraction = true
+        mockState.loreReaderCalls = {}
+        readOption.optionIndex()
+        AssertEqual(#parchmentCalls, 1, "Read option triggers ShowDialogueParchment once")
+        AssertEqual(parchmentCalls[1].options.autoOpen, true, "Read option respects autoOpen guards")
+        AssertEqual(parchmentCalls[1].options.allowDuringInteraction, true, "Read option allows during interaction")
+        AssertEqual(#mockState.loreReaderCalls, 1, "LORE_READER opened during interaction")
+        AssertEqual(mockState.loreReaderCalls[1].title, "Archivist Note", "LORE_READER title matches parchmentTitle")
+
+        -- 4. Combat guard blocks opening while allowing interaction
+        mockState.playerInCombat = true
+        mockState.loreReaderCalls = {}
+        readOption.optionIndex()
+        AssertEqual(#mockState.loreReaderCalls, 0, "Combat guard still blocks read option")
+        mockState.playerInCombat = false
+
+        -- 5. EVENT_CHATTER_END clears sessionUnlockedParchments for completed quest
+        EVENT_MANAGER:FireEvent(EVENT_CHATTER_END)
+        local afterEndCount = MockInteraction:PopulateChatterOptions(1)
+        AssertEqual(afterEndCount, 2, "After EVENT_CHATTER_END, completed quest no longer injects read option")
+
+        -- 6. MAX_CHATTER_OPTIONS cap: with 8 native + goodbye (9), clue fits at 9 and read option is skipped safely
+        RPQuest.QuestRepository:SetActiveQuest(921)
+        local cappedCount = MockInteraction:PopulateChatterOptions(8)
+        AssertEqual(cappedCount, 10, "At 8 native + goodbye, only clue fits within MAX_CHATTER_OPTIONS=10")
+        AssertEqual(populatedOptions[9].optionText, "Ask about the archive", "Clue option fits at slot 9")
+        AssertEqual(populatedOptions[10].optionType, CHATTER_GOODBYE, "Goodbye stays at slot 10 without overflow")
+
+        -- Restore globals
+        RPQuest.Announcements.ShowDialogueParchment = origShowDialogueParchment
+        _G.GetUnitName = origUnitName
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+        _G.ZO_Interaction = origZOInteraction
+        mockState.isInteracting = false
     end)
 
 end
