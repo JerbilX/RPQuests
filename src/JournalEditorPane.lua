@@ -118,9 +118,7 @@ local function BuildTabBar(tab, pane, panelName)
         btn:SetHandler("OnMouseEnter", function(ctrl)
             local tipKey = GROUP_TOOLTIP_KEYS[groupDef.key]
             if tipKey then
-                local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft() or {}
-                local badge = GetGroupBadge(draft, groupDef)
-                ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get(tipKey) .. badge)
+                ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get(tipKey))
             end
         end)
         btn:SetHandler("OnMouseExit", function()
@@ -162,11 +160,9 @@ local function BuildTabBar(tab, pane, panelName)
                     subBtn._tabDef = tabDef
                     subBtn._groupKey = groupDef.key
                     subBtn:SetHandler("OnMouseEnter", function(ctrl)
-                        local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft() or {}
                         local tipKey = TAB_TOOLTIP_KEYS[secKey]
-                        local badge = EditorPane.GetSectionBadge(draft, secKey)
                         local text = tipKey and Addon.Locale:Get(tipKey) or Addon.Locale:Get(tabDef.localeKey)
-                        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, text .. badge)
+                        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, text)
                     end)
                     subBtn:SetHandler("OnMouseExit", function()
                         ZO_Tooltips_HideTextTooltip()
