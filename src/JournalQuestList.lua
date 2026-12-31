@@ -34,6 +34,20 @@ function JournalQuestList:IsSectionInRoleMode(sectionKey, roleMode)
     return self:GetRoleModeForSection(sectionKey) == (roleMode or ROLE_MODE.PLAY)
 end
 
+local function FindFirstQuestInRole(list, tab, roleMode, allQuests)
+    local buckets = list:PartitionQuestsBySection(allQuests)
+    local openKey = list:GetExpandedSectionKey(tab)
+    if openKey and list:IsSectionInRoleMode(openKey, roleMode) and buckets[openKey] and #buckets[openKey] > 0 then
+        return buckets[openKey][1].id
+    end
+    for _, key in ipairs(QUEST_SECTIONS) do
+        if list:IsSectionInRoleMode(key, roleMode) and buckets[key] and #buckets[key] > 0 then
+            return buckets[key][1].id
+        end
+    end
+    return nil
+end
+
 function JournalQuestList:SetRoleMode(tab, roleMode, skipRefresh)
     local targetMode = (roleMode == ROLE_MODE.MASTER) and ROLE_MODE.MASTER or ROLE_MODE.PLAY
     tab.journalRoleMode = targetMode
@@ -45,9 +59,24 @@ function JournalQuestList:SetRoleMode(tab, roleMode, skipRefresh)
         end
     end
     if not skipRefresh then
+        local currentQuest = tab.selectedQuestId and Addon.QuestRepository and Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
+        local currentKey = currentQuest and self:GetQuestSectionKey(currentQuest) or nil
+        if not (currentKey and self:IsSectionInRoleMode(currentKey, targetMode)) and Addon.QuestRepository then
+            local allQuests = Addon.QuestRepository:GetAllQuests() or {}
+            local nextId = FindFirstQuestInRole(self, tab, targetMode, allQuests)
+            self:SetSelectedQuestId(tab, nextId)
+            if nextId then
+                local nextQuest = Addon.QuestRepository:GetQuestById(nextId)
+                local nextKey = self:GetQuestSectionKey(nextQuest)
+                if nextKey then
+                    self:ExpandOnlySection(tab, nextKey)
+                end
+            end
+        end
+        tab.viewMode = Addon.JournalWidgets.VIEW_MODE.DETAIL
         tab._manualSectionKey = nil
         tab._skipRoleAutoSync = true
-        tab:RefreshQuestList()
+        tab:Refresh()
     end
 end
 
