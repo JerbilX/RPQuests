@@ -1094,7 +1094,7 @@ local DISCOVERY_BASE_COLLAPSED_HEIGHT = 194
 
 local DISCOVERY_ACCORDIONS = {
     parchment = {
-        fullHeight = 322,
+        fullHeight = 262,
         pctKey = "discParchmentOpenPercentage",
         openKey = "discParchmentIsOpen",
         containerKey = "discParchmentBodyContainer",
@@ -1102,7 +1102,13 @@ local DISCOVERY_ACCORDIONS = {
         btnKey = "btnDiscParchmentAccordion",
         localeKey = "LABEL_DISCOVERY_ACCORDION_PARCHMENT",
         followScroll = false,
-        defaultOpen = false,
+        defaultOpen = true,
+        isConfiguredFn = function(tab)
+            local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDiscoveryIndex
+            local point = draft and draft.discoveries and idx and draft.discoveries[idx] or nil
+            return point ~= nil and point.parchmentEnabled == true
+        end,
     },
 }
 
@@ -1148,7 +1154,11 @@ local function RefreshDialogueAccordionHeader(tab, cfg)
     local isOpen = (tab[cfg.openKey] == true)
     local arrowTex = isOpen and "/esoui/art/buttons/tree_open_up.dds" or "/esoui/art/buttons/tree_closed_up.dds"
     local headerColor = isOpen and "|cFFFFFF" or "|cC5C29E"
-    btn:SetText(string.format("|t24:24:%s|t %s%s|r", arrowTex, headerColor, Addon.Locale:Get(cfg.localeKey)))
+    local suffix = ""
+    if cfg.isConfiguredFn and cfg.isConfiguredFn(tab) then
+        suffix = " |t16:16:/esoui/art/cadwell/check.dds|t"
+    end
+    btn:SetText(string.format("|t24:24:%s|t %s%s|r%s", arrowTex, headerColor, Addon.Locale:Get(cfg.localeKey), suffix))
 end
 
 local function UpdateAccordionSectionHeight(tab, sectionKey, baseHeight, accordions)

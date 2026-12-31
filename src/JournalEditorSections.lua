@@ -603,13 +603,14 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
     tab.chkDiscParchmentEnabled:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 2, 6)
 
     local lblDiscParchmentMedium = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentMedium", discParchContainer, CT_LABEL)
+    lblDiscParchmentMedium:SetDimensions(180, 20)
     lblDiscParchmentMedium:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 0, 34)
     if lblDiscParchmentMedium.SetFont then lblDiscParchmentMedium:SetFont("ZoFontGameBold") end
     lblDiscParchmentMedium:SetText(Addon.Locale:Get("LABEL_PARCHMENT_MEDIUM"))
     tab.lblDiscParchmentMedium = lblDiscParchmentMedium
 
     local discParchmentDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_DiscParchmentMediumDropdown", discParchContainer, "ZO_ComboBox")
-    discParchmentDropdown:SetDimensions(510, 28)
+    discParchmentDropdown:SetDimensions(180, 28)
     discParchmentDropdown:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 0, 56)
     tab.discParchmentMediumDropdown = discParchmentDropdown
 
@@ -630,13 +631,14 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
     end
 
     local lblDiscParchmentTitle = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentTitle", discParchContainer, CT_LABEL)
-    lblDiscParchmentTitle:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 0, 92)
+    lblDiscParchmentTitle:SetDimensions(318, 20)
+    lblDiscParchmentTitle:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 192, 34)
     if lblDiscParchmentTitle.SetFont then lblDiscParchmentTitle:SetFont("ZoFontGameBold") end
     lblDiscParchmentTitle:SetText(Addon.Locale:Get("LABEL_DIALOGUE_PARCHMENT_TITLE"))
     tab.lblDiscParchmentTitle = lblDiscParchmentTitle
 
     local discParchmentTitleBg, discParchmentTitleEdit = CreateEditBox(
-        panelName .. "_DiscParchmentTitleEdit", discParchContainer, 510, 30, limits.DIALOGUE_PARCHMENT_TITLE, false,
+        panelName .. "_DiscParchmentTitleEdit", discParchContainer, 318, 30, limits.DIALOGUE_PARCHMENT_TITLE, false,
         function(val)
             local draft = Addon.QuestRepository:GetDraft()
             local idx = tab.selectedDiscoveryIndex
@@ -645,12 +647,12 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
             end
         end
     )
-    discParchmentTitleBg:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 0, 114)
+    discParchmentTitleBg:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 192, 56)
     tab.discParchmentTitleBg = discParchmentTitleBg
     tab.discParchmentTitleEdit = discParchmentTitleEdit
 
     local lblDiscParchmentBody = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentBody", discParchContainer, CT_LABEL)
-    lblDiscParchmentBody:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 0, 152)
+    lblDiscParchmentBody:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 0, 94)
     if lblDiscParchmentBody.SetFont then lblDiscParchmentBody:SetFont("ZoFontGameBold") end
     lblDiscParchmentBody:SetText(Addon.Locale:Get("LABEL_DIALOGUE_PARCHMENT_BODY"))
     tab.lblDiscParchmentBody = lblDiscParchmentBody
@@ -665,7 +667,7 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
             end
         end
     )
-    discParchmentBodyBg:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 0, 174)
+    discParchmentBodyBg:SetAnchor(TOPLEFT, discParchContainer, TOPLEFT, 0, 116)
     tab.discParchmentBodyBg = discParchmentBodyBg
     tab.discParchmentBodyEdit = discParchmentBodyEdit
 end
