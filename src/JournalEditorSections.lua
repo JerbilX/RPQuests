@@ -1023,18 +1023,23 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
     lblFlowHint:SetText(Addon.Locale:Get("LABEL_FLOW_HINT"))
     tab.lblFlowHint = lblFlowHint
 
-    local lblFlowColumns = WINDOW_MANAGER:CreateControl(panelName .. "_LblFlowColumns", flowBody, CT_LABEL)
-    lblFlowColumns:SetDimensions(510, 16)
+    local lblFlowColumns = WINDOW_MANAGER:CreateControl(panelName .. "_LblFlowColumns", flowBody, CT_CONTROL)
+    lblFlowColumns:SetDimensions(510, 18)
     lblFlowColumns:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 56)
-    if lblFlowColumns.SetFont then lblFlowColumns:SetFont("ZoFontGameSmall") end
-    if lblFlowColumns.SetColor then lblFlowColumns:SetColor(0.76, 0.76, 0.76, 1) end
-    lblFlowColumns:SetText(string.format(
-        Addon.Locale:Get("FLOW_COLUMNS_FORMAT"),
-        Addon.Locale:Get("LABEL_FLOW_COL_POSITION"),
-        Addon.Locale:Get("LABEL_FLOW_COL_TYPE"),
-        Addon.Locale:Get("LABEL_FLOW_COL_LOCATION"),
-        Addon.Locale:Get("LABEL_FLOW_COL_SUMMARY")
-    ))
+    local flowColDefs = {
+        { x = 6, w = 28, key = "LABEL_FLOW_COL_POSITION", name = "Pos" },
+        { x = 36, w = 88, key = "LABEL_FLOW_COL_TYPE", name = "Type" },
+        { x = 128, w = 112, key = "LABEL_FLOW_COL_LOCATION", name = "Loc" },
+        { x = 244, w = 162, key = "LABEL_FLOW_COL_SUMMARY", name = "Sum" },
+    }
+    for _, col in ipairs(flowColDefs) do
+        local colLbl = WINDOW_MANAGER:CreateControl(panelName .. "_LblFlowCol_" .. col.name, lblFlowColumns, CT_LABEL)
+        colLbl:SetDimensions(col.w, 18)
+        colLbl:SetAnchor(TOPLEFT, lblFlowColumns, TOPLEFT, col.x, 0)
+        if colLbl.SetFont then colLbl:SetFont("ZoFontGameSmall") end
+        if colLbl.SetColor then colLbl:SetColor(0.76, 0.76, 0.76, 1) end
+        colLbl:SetText(Addon.Locale:Get(col.key))
+    end
     tab.lblFlowColumns = lblFlowColumns
 
     local lblFlowEmpty = WINDOW_MANAGER:CreateControl(panelName .. "_LblFlowEmpty", flowBody, CT_LABEL)

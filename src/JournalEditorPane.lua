@@ -725,6 +725,33 @@ local function FormatFlowStepRow(index, step, draft)
     ), entry, kind
 end
 
+local FLOW_COL_POS_X = 6
+local FLOW_COL_POS_W = 28
+local FLOW_COL_TYPE_X = 36
+local FLOW_COL_TYPE_W = 88
+local FLOW_COL_LOC_X = 128
+local FLOW_COL_LOC_W = 112
+local FLOW_COL_SUM_X = 244
+local FLOW_COL_SUM_W = 162
+
+local FLOW_TYPE_COLORS = {
+    dialogue = { 0.56, 0.79, 0.90, 1.0 },
+    discovery = { 0.79, 0.63, 1.0, 1.0 },
+    target = { 1.0, 0.71, 0.49, 1.0 },
+}
+
+local function CreateFlowLabel(parent, name, x, width, height, font)
+    local lbl = WINDOW_MANAGER:CreateControl(name, parent, CT_LABEL)
+    lbl:SetDimensions(width, height)
+    lbl:SetAnchor(TOPLEFT, parent, TOPLEFT, x, 0)
+    if lbl.SetFont then lbl:SetFont(font) end
+    if lbl.SetHorizontalAlignment then lbl:SetHorizontalAlignment(TEXT_ALIGN_LEFT) end
+    if lbl.SetVerticalAlignment then lbl:SetVerticalAlignment(TEXT_ALIGN_CENTER) end
+    if lbl.SetMaxLineCount then lbl:SetMaxLineCount(1) end
+    if lbl.SetWrapMode then lbl:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS) end
+    return lbl
+end
+
 local function GetOrCreateFlowRow(tab, index)
     tab.flowRows = tab.flowRows or {}
     local row = tab.flowRows[index]
@@ -755,17 +782,16 @@ local function GetOrCreateFlowRow(tab, index)
         divider:SetColor(0.45, 0.39, 0.24, 0.35)
     end
 
-    local label = WINDOW_MANAGER:CreateControl(rowName .. "_Label", row, CT_LABEL)
-    label:SetDimensions(404, FLOW_ROW_HEIGHT)
-    label:SetAnchor(TOPLEFT, row, TOPLEFT, 6, 0)
-    if label.SetFont then label:SetFont("ZoFontGame") end
-    if label.SetHorizontalAlignment then label:SetHorizontalAlignment(TEXT_ALIGN_LEFT) end
-    if label.SetVerticalAlignment then label:SetVerticalAlignment(TEXT_ALIGN_CENTER) end
-    if label.SetMaxLineCount then label:SetMaxLineCount(1) end
-    if label.SetWrapMode then label:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS) end
-    row._label = label
+    row._posLabel = CreateFlowLabel(row, rowName .. "_Pos", FLOW_COL_POS_X, FLOW_COL_POS_W, FLOW_ROW_HEIGHT, "ZoFontGame")
+    if row._posLabel.SetColor then row._posLabel:SetColor(0.95, 0.85, 0.50, 1.0) end
+    row._typeLabel = CreateFlowLabel(row, rowName .. "_Type", FLOW_COL_TYPE_X, FLOW_COL_TYPE_W, FLOW_ROW_HEIGHT, "ZoFontGame")
+    row._locLabel = CreateFlowLabel(row, rowName .. "_Loc", FLOW_COL_LOC_X, FLOW_COL_LOC_W, FLOW_ROW_HEIGHT, "ZoFontGame")
+    if row._locLabel.SetColor then row._locLabel:SetColor(0.77, 0.76, 0.62, 1.0) end
+    row._sumLabel = CreateFlowLabel(row, rowName .. "_Sum", FLOW_COL_SUM_X, FLOW_COL_SUM_W, FLOW_ROW_HEIGHT, "ZoFontGame")
+    if row._sumLabel.SetColor then row._sumLabel:SetColor(1.0, 1.0, 1.0, 1.0) end
+    row._plainText = ""
     row.GetText = function()
-        return label:GetText()
+        return row._plainText
     end
 
     row.btnMap = CreateIconButton(
@@ -862,9 +888,20 @@ function EditorPane.RefreshFlowList(tab, draft)
     for i = 1, total do
         local row = GetOrCreateFlowRow(tab, i)
         if row then
-            local text = FormatFlowStepRow(i, steps[i], draft)
+            local text, entry, kind = FormatFlowStepRow(i, steps[i], draft)
+            local typeLabel = Addon.Locale:Get(FLOW_KIND_LOCALE_KEYS[kind] or kind)
+            local location = entry and ResolveFlowEntryLocation(entry) or Addon.Locale:Get("FLOW_LOCATION_NONE")
+            local summary = entry and ResolveFlowEntrySummary(kind, entry) or Addon.Locale:Get("FLOW_SUMMARY_EMPTY")
+            local typeColor = FLOW_TYPE_COLORS[kind] or { 0.85, 0.85, 0.85, 1.0 }
             row.flowIndex = i
-            row._label:SetText(text)
+            row._plainText = text
+            row._posLabel:SetText("#" .. tostring(i))
+            row._typeLabel:SetText(typeLabel)
+            if row._typeLabel.SetColor then
+                row._typeLabel:SetColor(typeColor[1], typeColor[2], typeColor[3], typeColor[4])
+            end
+            row._locLabel:SetText(location)
+            row._sumLabel:SetText(summary)
             row:SetHidden(false)
             row:ClearAnchors()
             row:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, FLOW_TOP_OFFSET + (i - 1) * (FLOW_ROW_HEIGHT + FLOW_ROW_SPACING))
