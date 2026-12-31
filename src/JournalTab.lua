@@ -50,6 +50,7 @@ BindDelegates(Addon.JournalActions, {
     "RegisterRepositoryListener",
     "SyncEditorInputsToDraft",
     "AutoPreserveDraft",
+    "PopulateEditorInputsFromDraft",
     "SelectQuest",
     "OpenCreateEditor",
     "OpenEditEditor",

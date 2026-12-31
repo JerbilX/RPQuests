@@ -64,11 +64,8 @@ return function(T)
         AssertEqual(flowIndex, dialogueIndex + 1, "flow tab is placed right after dialogue")
         AssertEqual(rulesIndex, flowIndex + 1, "flow tab is placed right before rules")
         AssertEqual(flowDef.localeKey, "LABEL_EDITOR_TAB_FLOW", "flow tab uses LABEL_EDITOR_TAB_FLOW")
-        AssertEqual(flowDef.normal, "/esoui/art/worldmap/map_indexicon_quests_up.dds", "flow tab normal texture")
-        AssertEqual(flowDef.pressed, "/esoui/art/worldmap/map_indexicon_quests_down.dds", "flow tab pressed texture")
-        AssertEqual(flowDef.over, "/esoui/art/worldmap/map_indexicon_quests_over.dds", "flow tab over texture")
         AssertTrue(tab.editorSectionsByKey.flow ~= nil, "Flow section built in JournalEditorPane")
-        AssertTrue(tab.editorTabButtons.flow ~= nil, "Flow tab icon button built")
+        AssertTrue(tab.editorTabButtons.flow ~= nil, "Flow tab button built")
 
         -- Empty draft: no selection, empty state visible, empty badge
         tab:SelectEditorTab("flow")
@@ -84,7 +81,7 @@ return function(T)
         AssertEqual(tab.selectedFlowIndex, 1, "Refresh auto-populates valid selectedFlowIndex")
         AssertEqual(tab.lblFlowEmpty:IsHidden(), true, "Empty state hidden when steps exist")
         AssertTrue(RPQuest.JournalEditorPane.GetSectionBadge(draft, "flow"):find("[3]", 1, true) ~= nil, "Flow badge shows [3]")
-        AssertTrue(tab.editorActiveTabLabel:GetText():find("[3]", 1, true) ~= nil, "Active Flow tab title shows [3] badge")
+        AssertTrue(tab.editorTabButtons.flow:GetText():find("[3]", 1, true) ~= nil, "Flow group button shows [3] badge")
 
         local row1 = tab.flowRows[1]:GetText()
         AssertTrue(row1:find("#1", 1, true) ~= nil, "Row 1 shows position #1")
@@ -92,6 +89,7 @@ return function(T)
         AssertTrue(row1:find("Stonefalls", 1, true) ~= nil, "Row 1 shows resolved map name")
         AssertTrue(row1:find("Observe the crow", 1, true) ~= nil, "Row 1 shows discovery message summary")
         AssertTrue(row1:find("[Required]", 1, true) ~= nil, "Row 1 shows Required badge")
+        AssertTrue(tab.flowRows[1]._sumLabel:GetText():find("[Req]", 1, true) ~= nil, "Row 1 visual summary shows [Req]")
 
         local row2 = tab.flowRows[2]:GetText()
         AssertTrue(row2:find("#2", 1, true) ~= nil, "Row 2 shows position #2")
@@ -100,6 +98,7 @@ return function(T)
         AssertTrue(row2:find("Riften Guard", 1, true) ~= nil, "Row 2 shows dialogue NPC summary")
         AssertTrue(row2:find("Ask about the key", 1, true) == nil, "Row 2 omits dialogue clue text")
         AssertTrue(row2:find("[Required]", 1, true) ~= nil, "Row 2 shows Required badge")
+        AssertTrue(tab.flowRows[2]._sumLabel:GetText():find("[Req]", 1, true) ~= nil, "Row 2 visual summary shows [Req]")
 
         local row3 = tab.flowRows[3]:GetText()
         AssertTrue(row3:find("#3", 1, true) ~= nil, "Row 3 shows position #3")
@@ -107,12 +106,9 @@ return function(T)
         AssertTrue(row3:find("Deshaan", 1, true) ~= nil, "Row 3 shows target map name")
         AssertTrue(row3:find("Deshaan Cultist", 1, true) ~= nil, "Row 3 shows formatted target summary")
         AssertTrue(row3:find("[Required]", 1, true) ~= nil, "Required target shows Required badge")
+        AssertTrue(tab.flowRows[3]._sumLabel:GetText():find("[Req]", 1, true) ~= nil, "Row 3 visual summary shows [Req]")
 
-        -- Inline row controls replace old bottom bar
-        AssertEqual(tab.lblFlowDetail:IsHidden(), true, "Old bottom detail label hidden")
-        AssertEqual(tab.btnMoveFlowUp:IsHidden(), true, "Old bottom Up button hidden")
-        AssertEqual(tab.btnMoveFlowDown:IsHidden(), true, "Old bottom Down button hidden")
-        AssertEqual(tab.btnFlowPreviewMap:IsHidden(), true, "Old bottom Preview button hidden")
+        -- Inline row controls
         AssertEqual(tab.flowRows[1].btnUp:IsEnabled(), false, "Row 1 inline Up disabled")
         AssertEqual(tab.flowRows[1].btnDown:IsEnabled(), true, "Row 1 inline Down enabled")
         AssertEqual(tab.flowRows[2].btnUp:IsEnabled(), true, "Row 2 inline Up enabled")
@@ -131,6 +127,7 @@ return function(T)
         tab:RefreshEditorPane()
         AssertTrue(tab.flowRows[1]:GetText():find("No location", 1, true) ~= nil, "Step without map or zoneId shows no location")
         AssertTrue(tab.flowRows[1]:GetText():find("[Required]", 1, true) == nil, "Optional dialogue omits Required badge")
+        AssertTrue(tab.flowRows[1]._sumLabel:GetText():find("[Req]", 1, true) == nil, "Optional dialogue omits visual [Req] badge")
 
         repo:ResetDraft()
         tab:RefreshEditorPane()
@@ -232,7 +229,6 @@ return function(T)
         local editingQuestId = draft.editingQuestId
         local titleBefore = draft.title
 
-        AssertEqual(tab.btnFlowPreviewMap:IsHidden(), true, "Old bottom preview button hidden")
         AssertEqual(tab.flowRows[1].btnMap:IsEnabled(), true, "Inline map preview enabled for located step 1")
 
         mockState.mapId = 999

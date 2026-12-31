@@ -158,19 +158,25 @@ function JournalActions:SelectQuest(tab, questId)
     tab:Refresh()
 end
 
-local function ApplyDraftToEditor(tab, draft)
+function JournalActions:PopulateEditorInputsFromDraft(tab, draft, preserveTabs)
     tab.selectedDiscoveryIndex = nil
     tab.selectedFlowIndex = nil
     tab.selectedTargetIndex = nil
-    tab.titleEdit:SetText(draft.title or "")
-    tab.descEdit:SetText(draft.description or "")
+    if tab.titleEdit then tab.titleEdit:SetText(draft.title or "") end
+    if tab.descEdit then tab.descEdit:SetText(draft.description or "") end
     if tab.recipientEdit then tab.recipientEdit:SetText(draft.recipientAccount or "") end
     if tab.recipientCharEdit then tab.recipientCharEdit:SetText(draft.recipientCharacterName or "") end
     if tab.clueEdit then tab.clueEdit:SetText("") end
-    tab.completionEdit:SetText(draft.completionMessage or "")
+    if tab.completionEdit then tab.completionEdit:SetText(draft.completionMessage or "") end
     tab.selectedDialogueIndex = (#(draft.dialogues or {}) > 0) and 1 or nil
-    tab.activeDialogueTab = "main"
-    tab.activeEditorTab = "general"
+    if not preserveTabs then
+        tab.activeDialogueTab = "main"
+        tab.activeEditorTab = "general"
+    end
+end
+
+local function ApplyDraftToEditor(tab, draft)
+    JournalActions:PopulateEditorInputsFromDraft(tab, draft, false)
     tab.viewMode = VIEW_MODE.EDITOR
     tab:Refresh()
 end

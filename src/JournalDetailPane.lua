@@ -566,7 +566,9 @@ local function UpdateOfferedActionButtons(tab, canCopy)
     if tab.btnCopy and canCopy then
         tab.btnCopy:ClearAnchors()
         tab.btnCopy:SetAnchor(TOPLEFT, tab.btnAcceptOffered, BOTTOMLEFT, 0, 10)
+        return 2
     end
+    return 1
 end
 
 local function UpdateNeedsMigrationActionButtons(tab)
@@ -574,29 +576,66 @@ local function UpdateNeedsMigrationActionButtons(tab)
     if tab.btnComplete then tab.btnComplete:SetHidden(true) end
     tab.btnEdit:SetHidden(true)
     tab.btnReset:SetHidden(true)
+    return 1
+end
+
+local function HasPreparedTestProgress(quest, isCurrentActive)
+    if isCurrentActive or quest.completed == true or quest.failed == true or quest.wasDetected == true then
+        return true
+    end
+    for _, t in ipairs(quest.targets or {}) do
+        if (tonumber(t.currentCount) or 0) > 0 then
+            return true
+        end
+    end
+    for _, d in ipairs(quest.discoveries or {}) do
+        if d.discovered == true or d.parchmentUnlocked == true then
+            return true
+        end
+    end
+    for _, dlg in ipairs(quest.dialogues or {}) do
+        if dlg.executed == true or dlg.spoken == true or dlg.parchmentUnlocked == true or dlg.vampireAltUnlocked == true then
+            return true
+        end
+    end
+    return false
 end
 
 local function UpdatePreparedActionButtons(tab, selectedQuest, canCopy, canReadParchment)
     local activeQuest = Addon.QuestRepository:GetActiveQuest()
     local isCurrentActive = (activeQuest and activeQuest.id == selectedQuest.id)
     local canManualComplete = isCurrentActive and Addon.QuestRepository:CanManuallyCompleteQuest(selectedQuest)
+    local showReset = HasPreparedTestProgress(selectedQuest, isCurrentActive)
+
     tab.btnActivate:SetHidden(false)
     if tab.btnComplete then tab.btnComplete:SetHidden(not canManualComplete) end
     tab.btnEdit:SetHidden(canManualComplete)
-    tab.btnReset:SetAnchor(TOPLEFT, tab.btnActivate, BOTTOMLEFT, 0, 10)
-    tab.btnReset:SetHidden(false)
-    if tab.btnCopy then
-        tab.btnCopy:ClearAnchors()
-        tab.btnCopy:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
-    end
-    if tab.btnReadParchment and canReadParchment then
-        tab.btnReadParchment:ClearAnchors()
-        if tab.btnCopy and canCopy then
-            tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnCopy, TOPRIGHT, 12, 0)
-        else
-            tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
+    tab.btnReset:SetHidden(not showReset)
+
+    local rowLeftBtn = tab.btnActivate
+    local rowCount = 1
+    local col = 0
+    local followUpButtons = {
+        { btn = tab.btnSendDirect, visible = tab.btnSendDirect and not tab.btnSendDirect:IsHidden() },
+        { btn = tab.btnCopy, visible = tab.btnCopy and canCopy },
+        { btn = tab.btnReadParchment, visible = tab.btnReadParchment and canReadParchment },
+        { btn = tab.btnReset, visible = tab.btnReset and showReset },
+    }
+    for _, entry in ipairs(followUpButtons) do
+        if entry.visible and entry.btn then
+            entry.btn:ClearAnchors()
+            if col == 0 then
+                entry.btn:SetAnchor(TOPLEFT, rowLeftBtn, BOTTOMLEFT, 0, 10)
+                rowLeftBtn = entry.btn
+                rowCount = rowCount + 1
+                col = 1
+            else
+                entry.btn:SetAnchor(TOPLEFT, rowLeftBtn, TOPRIGHT, 12, 0)
+                col = 0
+            end
         end
     end
+    return rowCount
 end
 
 local function UpdatePlayerActionButtons(tab, selectedQuest, canCopy, canReadParchment, isTutorial, anchorControl, offsetX, offsetY)
@@ -688,7 +727,32 @@ local function UpdatePlayerActionButtons(tab, selectedQuest, canCopy, canReadPar
             tab.btnResendReport:SetHidden(true)
         end
     end
-    return showResendReport and 42 or 0
+
+    local rowCount = 0
+    if not (showCompletion or showFailed) then
+        rowCount = 1
+        local hasSecondRow = (canShareCoop and (canManualComplete or tab.btnShareCoopAccounts ~= nil))
+            or showReset
+            or canCopy
+            or canReadParchment
+        if hasSecondRow then
+            rowCount = rowCount + 1
+        end
+        if (showReset and canCopy) or (canShareCoop and canManualComplete and canReadParchment) then
+            rowCount = rowCount + 1
+        end
+    else
+        if showReset or canCopy or canReadParchment then
+            rowCount = 1
+        end
+        if showReset and canCopy then
+            rowCount = rowCount + 1
+        end
+    end
+    if showResendReport then
+        rowCount = rowCount + 1
+    end
+    return rowCount
 end
 
 local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepared, anchorControl, offsetX, offsetY)
@@ -718,15 +782,15 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
     if tab.btnReadParchment then tab.btnReadParchment:SetHidden(not canReadParchment) end
     if tab.btnResendReport then tab.btnResendReport:SetHidden(true) end
 
-    local extraActionHeight = 0
+    local actionRows
     if isOffered then
-        UpdateOfferedActionButtons(tab, canCopy)
+        actionRows = UpdateOfferedActionButtons(tab, canCopy)
     elseif needsMigration then
-        UpdateNeedsMigrationActionButtons(tab)
+        actionRows = UpdateNeedsMigrationActionButtons(tab)
     elseif isPrepared then
-        UpdatePreparedActionButtons(tab, selectedQuest, canCopy, canReadParchment)
+        actionRows = UpdatePreparedActionButtons(tab, selectedQuest, canCopy, canReadParchment)
     else
-        extraActionHeight = UpdatePlayerActionButtons(tab, selectedQuest, canCopy, canReadParchment, isTutorial, anchorControl, offsetX, offsetY)
+        actionRows = UpdatePlayerActionButtons(tab, selectedQuest, canCopy, canReadParchment, isTutorial, anchorControl, offsetX, offsetY)
     end
 
     local primaryButtons = { tab.btnAcceptOffered, tab.btnActivate, tab.btnComplete, tab.btnSendDirect, tab.btnMigrate }
@@ -741,7 +805,7 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
     if tab.keybindStripDescriptor then
         KEYBIND_STRIP:UpdateKeybindButtonGroup(tab.keybindStripDescriptor)
     end
-    return extraActionHeight
+    return (actionRows and actionRows > 0) and (16 + actionRows * 42) or 0
 end
 
 local function RenderEmptyDetailPane(tab)
@@ -752,8 +816,10 @@ local function RenderEmptyDetailPane(tab)
     tab.detailStatus:SetText(Addon.Locale:Get("EMPTY_QUEST_LIST"))
     tab.detailFrom:SetText("")
     tab.detailTo:SetText("")
+    tab.detailTo:SetHidden(true)
     tab.detailLocation:SetText("")
     tab.detailDescBody:SetText("")
+    if tab.detailDivider then tab.detailDivider:SetHidden(true) end
     tab.detailObjHeader:SetHidden(true)
     tab.detailObjText:SetText("")
     if tab.detailMissionHeader then tab.detailMissionHeader:SetHidden(true) end
@@ -798,6 +864,10 @@ local function RenderEmptyDetailPane(tab)
     if tab.btnCopy then tab.btnCopy:SetHidden(true) end
     if tab.btnMigrate then tab.btnMigrate:SetHidden(true) end
     if tab.btnResendReport then tab.btnResendReport:SetHidden(true) end
+    if tab.btnReadParchment then tab.btnReadParchment:SetHidden(true) end
+    if tab.detailScrollChild and tab.detailScrollChild.SetDimensions then
+        tab.detailScrollChild:SetDimensions(526, 120)
+    end
     if tab.keybindStripDescriptor then
         KEYBIND_STRIP:UpdateKeybindButtonGroup(tab.keybindStripDescriptor)
     end
@@ -866,8 +936,18 @@ local function RenderDetailMetadata(tab, selectedQuest, isPrepared)
 
     local toName = (type(selectedQuest.recipientCharacterName) == "string" and selectedQuest.recipientCharacterName ~= "")
         and selectedQuest.recipientCharacterName
-        or Addon.Locale:Get("LABEL_NO_RECIPIENT")
-    tab.detailTo:SetText(Addon.Locale:Get("MAIL_TO_LABEL", toName))
+        or nil
+    if toName then
+        tab.detailTo:SetText(Addon.Locale:Get("MAIL_TO_LABEL", toName))
+        tab.detailTo:SetHidden(false)
+        tab.detailLocation:ClearAnchors()
+        tab.detailLocation:SetAnchor(TOPLEFT, tab.detailTo, BOTTOMLEFT, 0, 10)
+    else
+        tab.detailTo:SetText("")
+        tab.detailTo:SetHidden(true)
+        tab.detailLocation:ClearAnchors()
+        tab.detailLocation:SetAnchor(TOPLEFT, tab.detailFrom, BOTTOMLEFT, 0, 10)
+    end
 
     local locText = (selectedQuest.mapName and selectedQuest.mapName ~= "" and selectedQuest.mapName)
         or Addon.Locale:Get("LABEL_UNKNOWN_LOCATION")
@@ -891,7 +971,7 @@ local function RenderDetailMetadata(tab, selectedQuest, isPrepared)
     end
     tab.detailDescBody:SetDimensions(495, descHeight)
 
-    return statusHeight, descHeight
+    return statusHeight, descHeight, (toName ~= nil)
 end
 
 local function RenderObjectivesSection(tab, selectedQuest, isPrepared, isTutorial, isCurrentActive, missionHeight)
@@ -927,6 +1007,7 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
     end
 
     local DetailSections = Addon.JournalDetailSections
+    if tab.detailDivider then tab.detailDivider:SetHidden(false) end
     tab.detailObjHeader:SetHidden(false)
     local iconTex = Addon.QuestDraftStore and Addon.QuestDraftStore:GetQuestIconTexture(selectedQuest.icon) or nil
     local hasIcon = (iconTex ~= nil and tab.detailIcon ~= nil)
@@ -951,7 +1032,7 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
     tab.detailObjHeader:SetText(Addon.Locale:Get(isPlayerView and "LABEL_OBJECTIVE_HEADER" or "LABEL_MISSION_DETAILS_HEADER"))
 
     DetailSections.ApplyDetailStatusAndActivateLabel(tab, selectedQuest, isOffered, isPrepared, isCurrentActive)
-    local statusHeight, descHeight = RenderDetailMetadata(tab, selectedQuest, isPrepared)
+    local statusHeight, descHeight, hasTo = RenderDetailMetadata(tab, selectedQuest, isPrepared)
     local objAnchor, objOffsetX, objOffsetY, objHeight = RenderObjectivesSection(tab, selectedQuest, isPrepared, isTutorial, isCurrentActive, missionHeight)
 
     local isMasterSummary = isPrepared and (not isTutorial) and (not isCurrentActive)
@@ -968,20 +1049,26 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
         tab, selectedQuest, isOffered, isPrepared, isCurrentActive,
         completionAnchor, completionOffsetX, completionOffsetY
     )
-    local extraActionHeight = UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepared, anchorControl, offsetX, offsetY)
+    local actionHeight = UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepared, anchorControl, offsetX, offsetY)
 
     if tab.detailScrollChild and tab.detailScrollChild.SetDimensions then
-        local totalHeight = 715
-            + math.max(0, titleHeight - DETAIL_TITLE_MIN_HEIGHT)
-            + math.max(0, descHeight - 104)
+        local headerAndDescHeight = titleHeight
+            + 8 + statusHeight
+            + 6 + 22
+            + (hasTo and 28 or 0)
+            + 10 + 24
+            + 12 + descHeight
+            + 14 + 4
+        local objBlockHeight = (objHeight > 0) and (44 + math.max(32, objHeight)) or 0
+        local totalHeight = headerAndDescHeight
             + missionHeight
-            + objHeight
+            + objBlockHeight
             + dialoguesHeight
             + parchmentsHeight
             + completionHeight
-            + math.max(0, statusHeight - 24)
             + extraMapHeight
-            + extraActionHeight
-        tab.detailScrollChild:SetDimensions(526, math.max(650, totalHeight))
+            + actionHeight
+            + 16
+        tab.detailScrollChild:SetDimensions(526, math.max(1, totalHeight))
     end
 end

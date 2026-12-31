@@ -54,11 +54,16 @@ function JournalQuestList:SetRoleMode(tab, roleMode, skipRefresh)
     local VIEW_MODE = Addon.JournalWidgets.VIEW_MODE
 
     if not skipRefresh and prevMode ~= targetMode then
+        if tab.viewMode == VIEW_MODE.EDITOR and tab.AutoPreserveDraft then
+            tab:AutoPreserveDraft()
+        end
         tab.roleUiState = tab.roleUiState or {}
         tab.roleUiState[prevMode] = {
             selectedQuestId = tab.selectedQuestId,
             viewMode = tab.viewMode or VIEW_MODE.DETAIL,
             sectionKey = self:GetExpandedSectionKey(tab),
+            activeEditorTab = tab.activeEditorTab,
+            activeDialogueTab = tab.activeDialogueTab,
         }
     end
 
@@ -91,7 +96,7 @@ function JournalQuestList:SetRoleMode(tab, roleMode, skipRefresh)
                 restoredSectionKey = savedKey
             end
         end
-        if targetMode == ROLE_MODE.MASTER and saved.viewMode == VIEW_MODE.EDITOR then
+        if targetMode == ROLE_MODE.MASTER and saved.viewMode == VIEW_MODE.EDITOR and restoredQuestId ~= nil then
             restoredViewMode = VIEW_MODE.EDITOR
         elseif saved.viewMode == VIEW_MODE.MAIL_SEND and restoredQuestId ~= nil then
             restoredViewMode = VIEW_MODE.MAIL_SEND
@@ -123,6 +128,28 @@ function JournalQuestList:SetRoleMode(tab, roleMode, skipRefresh)
             local nextKey = self:GetQuestSectionKey(nextQuest)
             if nextKey then
                 self:ExpandOnlySection(tab, nextKey)
+            end
+        end
+    end
+
+    if restoredViewMode == VIEW_MODE.EDITOR and restoredQuestId and Addon.QuestRepository then
+        local currentDraft = Addon.QuestRepository:GetDraft()
+        if not currentDraft or currentDraft.editingQuestId ~= restoredQuestId then
+            tab._suppressRepositoryRefresh = true
+            local loadedDraft = Addon.QuestRepository:LoadQuestIntoDraft(restoredQuestId)
+            tab._suppressRepositoryRefresh = false
+            if loadedDraft then
+                if saved and saved.activeEditorTab then
+                    tab.activeEditorTab = saved.activeEditorTab
+                end
+                if saved and saved.activeDialogueTab then
+                    tab.activeDialogueTab = saved.activeDialogueTab
+                end
+                if tab.PopulateEditorInputsFromDraft then
+                    tab:PopulateEditorInputsFromDraft(loadedDraft, true)
+                end
+            else
+                restoredViewMode = VIEW_MODE.DETAIL
             end
         end
     end

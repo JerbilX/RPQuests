@@ -41,6 +41,8 @@ local function GetGroupBadge(draft, groupDef)
             return string.format(" |c33FF33[%d]|r", total)
         end
         return ""
+    elseif groupDef.key == "flow" then
+        return EditorPane.GetSectionBadge(draft, "flow"):gsub("^%s+", " ")
     end
     return ""
 end
@@ -76,14 +78,6 @@ local TAB_TOOLTIP_KEYS = {
 }
 
 local function BuildTabBar(tab, pane, panelName)
-    local activeTabLabel = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabLabel", pane, CT_LABEL)
-    activeTabLabel:SetDimensions(510, 24)
-    activeTabLabel:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 2)
-    if activeTabLabel.SetFont then activeTabLabel:SetFont("ZoFontWinH3") end
-    if activeTabLabel.SetColor then activeTabLabel:SetColor(0.95, 0.88, 0.65, 1) end
-    activeTabLabel:SetHidden(true)
-    tab.editorActiveTabLabel = activeTabLabel
-
     local tabBar = WINDOW_MANAGER:CreateControl(panelName .. "_EditorTabBar", pane, CT_CONTROL)
     tabBar:SetDimensions(516, 30)
     tabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 4)
@@ -199,9 +193,20 @@ function EditorPane.Build(tab, parent)
     tab.editorHeader = header
 
     local worldProfileStatus = WINDOW_MANAGER:CreateControl(panelName .. "_WorldProfileStatus", pane, CT_LABEL)
-    worldProfileStatus:SetDimensions(526, 20)
+    worldProfileStatus:SetDimensions(390, 20)
     worldProfileStatus:SetAnchor(TOPLEFT, header, BOTTOMLEFT, 0, 2)
     if worldProfileStatus.SetFont then worldProfileStatus:SetFont("ZoFontGameSmall") end
+    if worldProfileStatus.SetMaxLineCount then worldProfileStatus:SetMaxLineCount(1) end
+    if worldProfileStatus.SetWrapMode then worldProfileStatus:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS) end
+    if worldProfileStatus.SetMouseEnabled then worldProfileStatus:SetMouseEnabled(true) end
+    worldProfileStatus:SetHandler("OnMouseEnter", function(ctrl)
+        if ctrl._fullText and ctrl._fullText ~= "" then
+            ZO_Tooltips_ShowTextTooltip(ctrl, TOP, ctrl._fullText)
+        end
+    end)
+    worldProfileStatus:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
     worldProfileStatus:SetHidden(true)
     tab.lblWorldProfileStatus = worldProfileStatus
 
@@ -283,6 +288,7 @@ function EditorPane.Build(tab, parent)
         tab.recipientEdit,
         tab.recipientCharEdit,
         tab.targetCustomEdit,
+        tab.targetInLocEdit,
         tab.discoveryMsgEdit,
         tab.discParchmentTitleEdit,
         tab.discParchmentBodyEdit,
@@ -395,11 +401,6 @@ function EditorPane.LayoutSections(tab)
         end
     end
 
-    if tab.editorActiveTabLabel and activeSec then
-        local badge = EditorPane.GetSectionBadge(draft, activeKey)
-        tab.editorActiveTabLabel:SetText(Addon.Locale:Get(activeSec.localeKey) .. badge)
-    end
-
     if tab.editorScrollChild and activeSec then
         tab.editorScrollChild:SetDimensions(526, math.max(scrollHeight, (activeSec.bodyHeight or 0) + 8))
     end
@@ -507,14 +508,16 @@ local function RefreshTargetDropdown(tab, targets, hasTargets)
 end
 
 local function RefreshTargetMessageControls(tab, selTarget, hasTargets, isLocRequired)
-    if tab.lblTargetCustomMsg then tab.lblTargetCustomMsg:SetHidden(isLocRequired) end
-    if tab.targetCustomBg then tab.targetCustomBg:SetHidden(isLocRequired) end
-    Addon.JournalWidgets.SetEditBoxEnabled(tab.targetCustomBg, tab.targetCustomEdit, hasTargets and not isLocRequired)
+    local showGeneralMsg = hasTargets and (not isLocRequired)
+    local showInLocMsg = hasTargets and isLocRequired
+    if tab.lblTargetCustomMsg then tab.lblTargetCustomMsg:SetHidden(not showGeneralMsg) end
+    if tab.targetCustomBg then tab.targetCustomBg:SetHidden(not showGeneralMsg) end
+    Addon.JournalWidgets.SetEditBoxEnabled(tab.targetCustomBg, tab.targetCustomEdit, showGeneralMsg)
     SyncUnfocusedEdit(tab.targetCustomEdit, selTarget and selTarget.customMessage or "")
 
-    if tab.lblTargetInLocMsg then tab.lblTargetInLocMsg:SetHidden(not isLocRequired) end
-    if tab.targetInLocBg then tab.targetInLocBg:SetHidden(not isLocRequired) end
-    Addon.JournalWidgets.SetEditBoxEnabled(tab.targetInLocBg, tab.targetInLocEdit, hasTargets and isLocRequired)
+    if tab.lblTargetInLocMsg then tab.lblTargetInLocMsg:SetHidden(not showInLocMsg) end
+    if tab.targetInLocBg then tab.targetInLocBg:SetHidden(not showInLocMsg) end
+    Addon.JournalWidgets.SetEditBoxEnabled(tab.targetInLocBg, tab.targetInLocEdit, showInLocMsg)
     SyncUnfocusedEdit(tab.targetInLocEdit, selTarget and selTarget.customMessageInLocation or "")
 end
 
@@ -538,7 +541,10 @@ local function RefreshEditorTargetConfig(tab, draft)
     SetButtonEnabled(tab.btnRemoveTarget, hasTargets)
     SetButtonEnabled(tab.btnClearTargets, hasTargets)
 
+    if tab.lblAreaSize then tab.lblAreaSize:SetHidden(not hasTargets) end
+    if tab.areaSizeDropdown then tab.areaSizeDropdown:SetHidden(not hasTargets) end
     if tab.chkTargetOptional then
+        tab.chkTargetOptional:SetHidden(not hasTargets)
         ZO_CheckButton_SetCheckState(tab.chkTargetOptional, selTarget and selTarget.optional == true or false)
         ZO_CheckButton_SetEnableState(tab.chkTargetOptional, hasTargets)
     end
@@ -552,17 +558,21 @@ local function RefreshEditorTargetConfig(tab, draft)
         end, true)
     end
 
+    if tab.targetLocDivider then tab.targetLocDivider:SetHidden(not hasTargets) end
+    if tab.lblTargetLocHeader then tab.lblTargetLocHeader:SetHidden(not hasTargets) end
     if tab.chkTargetLocRequired then
+        tab.chkTargetLocRequired:SetHidden(not hasTargets)
         ZO_CheckButton_SetCheckState(tab.chkTargetLocRequired, isLocRequired)
         ZO_CheckButton_SetEnableState(tab.chkTargetLocRequired, hasTargetLoc)
     end
 
+    if tab.btnCaptureTargetLoc then tab.btnCaptureTargetLoc:SetHidden(not hasTargets) end
     SetButtonEnabled(tab.btnCaptureTargetLoc, hasTargets)
-    if tab.btnClearTargetLoc then tab.btnClearTargetLoc:SetHidden(not hasTargetLoc) end
+    if tab.btnClearTargetLoc then tab.btnClearTargetLoc:SetHidden(not (hasTargets and hasTargetLoc)) end
     SetButtonEnabled(tab.btnClearTargetLoc, hasTargetLoc)
 
     if tab.targetLocRadDropdown then
-        tab.targetLocRadDropdown:SetHidden(not hasTargetLoc)
+        tab.targetLocRadDropdown:SetHidden(not (hasTargets and hasTargetLoc))
     end
     if tab.targetLocRadComboBox then
         local discRadii = Addon.Constants.DISCOVERY_RADIUS
@@ -574,6 +584,17 @@ local function RefreshEditorTargetConfig(tab, draft)
     end
 
     RefreshTargetMessageControls(tab, selTarget, hasTargets, isLocRequired)
+
+    local targetSec = tab.editorSectionsByKey and tab.editorSectionsByKey.target
+    if targetSec then
+        local targetHeight = hasTargets and 260 or 48
+        if targetSec.bodyHeight ~= targetHeight then
+            targetSec.bodyHeight = targetHeight
+            if targetSec.body and targetSec.body.SetDimensions then
+                targetSec.body:SetDimensions(510, targetHeight)
+            end
+        end
+    end
 end
 
 function EditorPane.RefreshDiscoveryMessageIndicator(tab, draft)
@@ -928,6 +949,9 @@ function EditorPane.RefreshFlowList(tab, draft)
             local location = entry and ResolveFlowEntryLocation(entry) or Addon.Locale:Get("FLOW_LOCATION_NONE")
             local summary = entry and ResolveFlowEntrySummary(kind, entry) or Addon.Locale:Get("FLOW_SUMMARY_EMPTY")
             local typeColor = FLOW_TYPE_COLORS[kind] or { 0.85, 0.85, 0.85, 1.0 }
+            local reqPrefix = (entry and IsFlowStepRequired(kind, entry))
+                and ("|cE8D5A0" .. Addon.Locale:Get("TAG_REQUIRED_SHORT") .. "|r ")
+                or ""
             row.flowIndex = i
             row._plainText = text
             row._posLabel:SetText("#" .. tostring(i))
@@ -936,7 +960,7 @@ function EditorPane.RefreshFlowList(tab, draft)
                 row._typeLabel:SetColor(typeColor[1], typeColor[2], typeColor[3], typeColor[4])
             end
             row._locLabel:SetText(location)
-            row._sumLabel:SetText(summary)
+            row._sumLabel:SetText(reqPrefix .. summary)
             row:SetHidden(false)
             row:ClearAnchors()
             row:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, FLOW_TOP_OFFSET + (i - 1) * (FLOW_ROW_HEIGHT + FLOW_ROW_SPACING))
@@ -963,18 +987,6 @@ function EditorPane.RefreshFlowList(tab, draft)
     end
     if tab.lblFlowEmpty then
         tab.lblFlowEmpty:SetHidden(total > 0)
-    end
-    if tab.lblFlowDetail then
-        tab.lblFlowDetail:SetHidden(true)
-    end
-    if tab.btnMoveFlowUp then
-        tab.btnMoveFlowUp:SetHidden(true)
-    end
-    if tab.btnMoveFlowDown then
-        tab.btnMoveFlowDown:SetHidden(true)
-    end
-    if tab.btnFlowPreviewMap then
-        tab.btnFlowPreviewMap:SetHidden(true)
     end
 
     local bodyHeight = FLOW_TOP_OFFSET + ((total > 0) and (total * (FLOW_ROW_HEIGHT + FLOW_ROW_SPACING) + 12) or 56)
@@ -1164,7 +1176,7 @@ local DIALOGUE_ACCORDIONS = {
         localeKey = "LABEL_DIALOGUE_ACCORDION_VAMPIRE",
     },
     parchment = {
-        fullHeight = 322,
+        fullHeight = 264,
         openKey = "dlgParchmentIsOpen",
         containerKey = "dlgParchmentBodyContainer",
         btnKey = "btnDlgParchmentAccordion",
@@ -1255,6 +1267,12 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
 
     local selectedDlg = tab.selectedDialogueIndex and dialogues[tab.selectedDialogueIndex] or nil
+    if tab.clueBg and tab.clueEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.clueBg, tab.clueEdit, selectedDlg ~= nil)
+    end
+    if tab.dlgResponseBg and tab.dlgResponseEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgResponseBg, tab.dlgResponseEdit, selectedDlg ~= nil)
+    end
     SyncUnfocusedEdit(tab.clueEdit, selectedDlg and (selectedDlg.clue or "") or "")
     SyncUnfocusedEdit(tab.dlgResponseEdit, selectedDlg and (selectedDlg.response or "") or "")
     if tab.dlgAnnouncementBg and tab.dlgAnnouncementEdit then
@@ -1306,6 +1324,13 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         tab.lblDlgParchmentMedium,
         dlgParchEnabled
     )
+    local hideDlgParchFields = not (selectedDlg ~= nil and dlgParchEnabled)
+    if tab.lblDlgParchmentMedium then tab.lblDlgParchmentMedium:SetHidden(hideDlgParchFields) end
+    if tab.dlgParchmentMediumDropdown then tab.dlgParchmentMediumDropdown:SetHidden(hideDlgParchFields) end
+    if tab.lblDlgParchmentTitle then tab.lblDlgParchmentTitle:SetHidden(hideDlgParchFields) end
+    if tab.dlgParchmentTitleBg then tab.dlgParchmentTitleBg:SetHidden(hideDlgParchFields) end
+    if tab.lblDlgParchmentBody then tab.lblDlgParchmentBody:SetHidden(hideDlgParchFields) end
+    if tab.dlgParchmentBodyBg then tab.dlgParchmentBodyBg:SetHidden(hideDlgParchFields) end
     if tab.lblInputClue then
         tab.lblInputClue:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_OPTION_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_INPUT_CLUE"))
     end
@@ -1327,6 +1352,9 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     if tab.dlgVampireAltTextBg and tab.dlgVampireAltTextEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgVampireAltTextBg, tab.dlgVampireAltTextEdit, dlgVampireEnabled)
     end
+    local hideDlgVampireFields = not (selectedDlg ~= nil and dlgVampireEnabled)
+    if tab.lblDlgVampireAltText then tab.lblDlgVampireAltText:SetHidden(hideDlgVampireFields) end
+    if tab.dlgVampireAltTextBg then tab.dlgVampireAltTextBg:SetHidden(hideDlgVampireFields) end
     SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, selectedDlg and (selectedDlg.vampireAltText or "") or "")
 
     ApplyDialogueSubTab(tab, tab.activeDialogueTab or "main", selectedDlg)
@@ -1367,22 +1395,27 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         tab.lblParchmentMedium,
         questParchEnabled
     )
+    if tab.lblParchmentMedium then tab.lblParchmentMedium:SetHidden(not questParchEnabled) end
+    if tab.parchmentMediumDropdown then tab.parchmentMediumDropdown:SetHidden(not questParchEnabled) end
 end
 
 function EditorPane.RefreshWorldProfileStatus(tab, draft)
     if not tab or not tab.lblWorldProfileStatus then return end
     if not Addon.WorldProfile or not Addon.WorldProfile.ValidateQuestForMaster then
+        tab.lblWorldProfileStatus._fullText = ""
         tab.lblWorldProfileStatus:SetHidden(true)
         return
     end
     draft = draft or (Addon.QuestRepository and Addon.QuestRepository:GetDraft())
     if not draft then
+        tab.lblWorldProfileStatus._fullText = ""
         tab.lblWorldProfileStatus:SetHidden(true)
         return
     end
 
     local res = Addon.WorldProfile:ValidateQuestForMaster(draft, draft.recipientAccount, draft.recipientCharacterName)
     if not res or res.status == "none" then
+        tab.lblWorldProfileStatus._fullText = ""
         tab.lblWorldProfileStatus:SetText("")
         tab.lblWorldProfileStatus:SetHidden(true)
         return
@@ -1401,6 +1434,7 @@ function EditorPane.RefreshWorldProfileStatus(tab, draft)
         text = "|cFFD700" .. Addon.Locale:Get("WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE", res.accountName or "") .. "|r"
     end
 
+    tab.lblWorldProfileStatus._fullText = text
     tab.lblWorldProfileStatus:SetText(text)
     tab.lblWorldProfileStatus:SetHidden(false)
 end
