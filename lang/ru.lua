@@ -342,7 +342,7 @@ RPQuest.Locales["ru"] = {
 
     -- Sequential Discoveries, Required Objectives & Dialogue Progress
     CHK_OBJECTIVE_REQUIRED = "Обязательно",
-    CHK_DISCOVERY_SEQUENTIAL = "Последовательный порядок (открывать точки по очереди)",
+    CHK_DISCOVERY_SEQUENTIAL = "Последовательный порядок (открывать точки по порядку)",
     TAG_REQUIRED_SHORT = "[Req]",
     TOOLTIP_MOVE_DISCOVERY_UP = "Переместить выбранную точку вверх",
     TOOLTIP_MOVE_DISCOVERY_DOWN = "Переместить выбранную точку вниз",

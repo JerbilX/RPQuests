@@ -342,7 +342,7 @@ RPQuest.Locales["fr"] = {
 
     -- Sequential Discoveries, Required Objectives & Dialogue Progress
     CHK_OBJECTIVE_REQUIRED = "Requis",
-    CHK_DISCOVERY_SEQUENTIAL = "Ordre séquentiel (débloquer les points un par un)",
+    CHK_DISCOVERY_SEQUENTIAL = "Ordre séquentiel (débloquer les points dans l'ordre)",
     TAG_REQUIRED_SHORT = "[Req]",
     TOOLTIP_MOVE_DISCOVERY_UP = "Monter le point de découverte sélectionné",
     TOOLTIP_MOVE_DISCOVERY_DOWN = "Descendre le point de découverte sélectionné",

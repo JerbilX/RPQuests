@@ -342,7 +342,7 @@ RPQuest.Locales["jp"] = {
 
     -- Sequential Discoveries, Required Objectives & Dialogue Progress
     CHK_OBJECTIVE_REQUIRED = "必須",
-    CHK_DISCOVERY_SEQUENTIAL = "順番通り（ポイントを1つずつ解放）",
+    CHK_DISCOVERY_SEQUENTIAL = "順番通り（ポイントを順番に解放）",
     TAG_REQUIRED_SHORT = "[Req]",
     TOOLTIP_MOVE_DISCOVERY_UP = "選択した発見ポイントを上に移動",
     TOOLTIP_MOVE_DISCOVERY_DOWN = "選択した発見ポイントを下に移動",
