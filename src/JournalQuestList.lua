@@ -50,34 +50,87 @@ end
 
 function JournalQuestList:SetRoleMode(tab, roleMode, skipRefresh)
     local targetMode = (roleMode == ROLE_MODE.MASTER) and ROLE_MODE.MASTER or ROLE_MODE.PLAY
+    local prevMode = tab.journalRoleMode or ROLE_MODE.PLAY
+    local VIEW_MODE = Addon.JournalWidgets.VIEW_MODE
+
+    if not skipRefresh and prevMode ~= targetMode then
+        tab.roleUiState = tab.roleUiState or {}
+        tab.roleUiState[prevMode] = {
+            selectedQuestId = tab.selectedQuestId,
+            viewMode = tab.viewMode or VIEW_MODE.DETAIL,
+            sectionKey = self:GetExpandedSectionKey(tab),
+        }
+    end
+
     tab.journalRoleMode = targetMode
-    if tab.collapsedSections then
+    if skipRefresh then
+        if tab.collapsedSections then
+            local currentOpen = self:GetExpandedSectionKey(tab)
+            if not currentOpen or not self:IsSectionInRoleMode(currentOpen, targetMode) then
+                local fallbackSection = (targetMode == ROLE_MODE.MASTER) and "preparing" or "missions"
+                self:ExpandOnlySection(tab, fallbackSection)
+            end
+        end
+        return
+    end
+
+    local saved = (prevMode ~= targetMode and tab.roleUiState) and tab.roleUiState[targetMode] or nil
+    local restoredViewMode = VIEW_MODE.DETAIL
+    local restoredQuestId = nil
+    local restoredSectionKey = nil
+
+    if saved then
+        if saved.sectionKey and self:IsValidSectionKey(saved.sectionKey) and self:IsSectionInRoleMode(saved.sectionKey, targetMode) then
+            restoredSectionKey = saved.sectionKey
+        end
+        if saved.selectedQuestId and Addon.QuestRepository then
+            local savedQuest = Addon.QuestRepository:GetQuestById(saved.selectedQuestId)
+            local savedKey = savedQuest and self:GetQuestSectionKey(savedQuest) or nil
+            if savedKey and self:IsSectionInRoleMode(savedKey, targetMode) then
+                restoredQuestId = savedQuest.id
+                restoredSectionKey = savedKey
+            end
+        end
+        if targetMode == ROLE_MODE.MASTER and saved.viewMode == VIEW_MODE.EDITOR then
+            restoredViewMode = VIEW_MODE.EDITOR
+        elseif saved.viewMode == VIEW_MODE.MAIL_SEND and restoredQuestId ~= nil then
+            restoredViewMode = VIEW_MODE.MAIL_SEND
+        end
+    end
+
+    if restoredSectionKey and tab.collapsedSections then
+        self:ExpandOnlySection(tab, restoredSectionKey)
+    elseif tab.collapsedSections then
         local currentOpen = self:GetExpandedSectionKey(tab)
         if not currentOpen or not self:IsSectionInRoleMode(currentOpen, targetMode) then
             local fallbackSection = (targetMode == ROLE_MODE.MASTER) and "preparing" or "missions"
             self:ExpandOnlySection(tab, fallbackSection)
         end
     end
-    if not skipRefresh then
-        local currentQuest = tab.selectedQuestId and Addon.QuestRepository and Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
-        local currentKey = currentQuest and self:GetQuestSectionKey(currentQuest) or nil
-        if not (currentKey and self:IsSectionInRoleMode(currentKey, targetMode)) and Addon.QuestRepository then
-            local allQuests = Addon.QuestRepository:GetAllQuests() or {}
-            local nextId = FindFirstQuestInRole(self, tab, targetMode, allQuests)
-            self:SetSelectedQuestId(tab, nextId)
-            if nextId then
-                local nextQuest = Addon.QuestRepository:GetQuestById(nextId)
-                local nextKey = self:GetQuestSectionKey(nextQuest)
-                if nextKey then
-                    self:ExpandOnlySection(tab, nextKey)
-                end
+
+    local currentQuest = (restoredQuestId or tab.selectedQuestId)
+        and Addon.QuestRepository
+        and Addon.QuestRepository:GetQuestById(restoredQuestId or tab.selectedQuestId)
+    local currentKey = currentQuest and self:GetQuestSectionKey(currentQuest) or nil
+    if restoredQuestId then
+        self:SetSelectedQuestId(tab, restoredQuestId)
+    elseif not (currentKey and self:IsSectionInRoleMode(currentKey, targetMode)) and Addon.QuestRepository then
+        local allQuests = Addon.QuestRepository:GetAllQuests() or {}
+        local nextId = FindFirstQuestInRole(self, tab, targetMode, allQuests)
+        self:SetSelectedQuestId(tab, nextId)
+        if nextId then
+            local nextQuest = Addon.QuestRepository:GetQuestById(nextId)
+            local nextKey = self:GetQuestSectionKey(nextQuest)
+            if nextKey then
+                self:ExpandOnlySection(tab, nextKey)
             end
         end
-        tab.viewMode = Addon.JournalWidgets.VIEW_MODE.DETAIL
-        tab._manualSectionKey = nil
-        tab._skipRoleAutoSync = true
-        tab:Refresh()
     end
+
+    tab.viewMode = restoredViewMode
+    tab._manualSectionKey = nil
+    tab._skipRoleAutoSync = true
+    tab:Refresh()
 end
 
 function JournalQuestList:IsValidSectionKey(sectionKey)
@@ -222,6 +275,7 @@ end
 
 function JournalQuestList:RestoreUiState(tab)
     tab._manualSectionKey = nil
+    tab.roleUiState = {}
     local uiState = Addon.QuestRepository and Addon.QuestRepository.GetJournalUiState and Addon.QuestRepository:GetJournalUiState() or {}
     local savedQuestId = uiState.lastSelectedQuestId
     local savedQuest = (savedQuestId and Addon.QuestRepository and Addon.QuestRepository.GetQuestById)

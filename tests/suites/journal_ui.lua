@@ -3487,6 +3487,16 @@ return function(T)
             AssertTrue(y > prevY, key .. " header Y (" .. tostring(y) .. ") is below previous section (" .. tostring(prevY) .. ")")
             prevY = y
         end
+
+        -- 5. Switching Master (editing) -> Play -> Master restores editing state and selected quest
+        tab:OpenEditEditor(3)
+        AssertEqual(tab.viewMode, tab.VIEW_MODE.EDITOR, "Entered editor for quest #3")
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY)
+        AssertEqual(tab.viewMode, tab.VIEW_MODE.DETAIL, "Switching to Play shows detail pane")
+        AssertEqual(tab.selectedQuestId, 1, "Switching to Play restores previously selected Play quest")
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
+        AssertEqual(tab.viewMode, tab.VIEW_MODE.EDITOR, "Returning to Create restores editor mode")
+        AssertEqual(tab.selectedQuestId, 3, "Returning to Create restores quest #3 being edited")
     end)
 
     RunTest("Issue #401: Parchment editor controls, JournalDetailPane button, and LORE_READER auto-open guards", function()
