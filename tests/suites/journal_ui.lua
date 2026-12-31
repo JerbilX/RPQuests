@@ -1828,7 +1828,7 @@ return function(T)
         AssertEqual(tab.btnClearDiscoveries:GetWidth(), 28, "btnClearDiscoveries is 28x28 icon")
         AssertTrue(tab.discoveryDropdown:GetWidth() >= 400, "discoveryDropdown widened to ~404px")
         local discSec = tab.editorSectionsByKey and tab.editorSectionsByKey["discovery"]
-        AssertTrue(discSec ~= nil and discSec.bodyHeight >= 304, "discovery section bodyHeight accommodates 6-line discoveryMsgEdit")
+        AssertTrue(discSec ~= nil and discSec.bodyHeight >= 194, "discovery section bodyHeight accommodates single-line discoveryMsgEdit")
         local prevRight = -1
         for i, ctrl in ipairs(discRow) do
             local _, _, _, _, x = ctrl:GetAnchor(1)
@@ -1847,7 +1847,7 @@ return function(T)
         local tab = RPQuest.JournalTab
         local expectedHeight = RPQuest.JournalWidgets.MULTILINE_EDIT_HEIGHT
         AssertEqual(expectedHeight, 140, "Shared MULTILINE_EDIT_HEIGHT is 140px")
-        AssertEqual(tab.discoveryMsgBg:GetHeight(), expectedHeight, "discoveryMsgBg height is 140px")
+        AssertEqual(tab.discoveryMsgBg:GetHeight(), 30, "discoveryMsgBg height is single-line 30px")
         AssertEqual(tab.dlgResponseBg:GetHeight(), expectedHeight, "dlgResponseBg height is 140px")
         AssertEqual(tab.dlgVampireAltTextBg:GetHeight(), expectedHeight, "dlgVampireAltTextBg height is 140px")
         AssertEqual(tab.discParchmentBodyBg:GetHeight(), expectedHeight, "discParchmentBodyBg height is 140px")
@@ -1861,7 +1861,7 @@ return function(T)
         AssertTrue(tab.dlgMainBodyContainer:GetHeight() >= annY + tab.dlgAnnouncementBg:GetHeight(), "dlgMainBodyContainer fits expanded response and announcement")
 
         local _, _, _, _, _, discMsgY = tab.discoveryMsgBg:GetAnchor(1)
-        AssertTrue(tab.editorSectionsByKey["discovery"].bodyHeight >= discMsgY + expectedHeight + 30, "discovery section fits expanded discoveryMsgBg and accordion header")
+        AssertTrue(tab.editorSectionsByKey["discovery"].bodyHeight >= discMsgY + tab.discoveryMsgBg:GetHeight() + 30, "discovery section fits single-line discoveryMsgBg and accordion header")
 
         tab.btnDlgVampireAccordion:GetHandler("OnClicked")()
         local _, _, _, _, _, vampY = tab.dlgVampireAltTextBg:GetAnchor(1)
@@ -2279,7 +2279,7 @@ return function(T)
         tab:OpenCreateEditor()
 
         -- Multiline fields have vertical scrollbars hidden when no overflow and shown on overflow
-        for _, edit in ipairs({ tab.descEdit, tab.discoveryMsgEdit, tab.dlgResponseEdit }) do
+        for _, edit in ipairs({ tab.descEdit, tab.dlgResponseEdit }) do
             AssertTrue(edit._scrollbar ~= nil, "Multiline edit has vertical scrollbar")
             AssertEqual(edit._scrollbar:IsHidden(), true, "Scrollbar hidden when content does not overflow")
             edit._scrollExtents = 3

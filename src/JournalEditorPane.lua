@@ -214,7 +214,7 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildTargetAreaControls(tab, targetSec.body, panelName)
     EditorSections.BuildTargetConfigControls(tab, targetSec.body, panelName)
 
-    local discoverySec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.discovery, 304)
+    local discoverySec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.discovery, 194)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
@@ -1090,7 +1090,7 @@ function EditorPane.RefreshDialogueDropdown(tab, draft)
     end
 end
 
-local DISCOVERY_BASE_COLLAPSED_HEIGHT = 304
+local DISCOVERY_BASE_COLLAPSED_HEIGHT = 194
 
 local DISCOVERY_ACCORDIONS = {
     parchment = {

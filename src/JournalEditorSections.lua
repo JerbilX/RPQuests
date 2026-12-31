@@ -535,7 +535,7 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
     tab.lblDiscoveryMsg = lblDiscoveryMsg
 
     local discMsgBg, discMsgEdit = CreateEditBox(
-        panelName .. "_DiscoveryMsgEdit", discBody, 510, Addon.JournalWidgets.MULTILINE_EDIT_HEIGHT, Addon.Constants.TEXT_LIMITS.SHORT_MESSAGE, true,
+        panelName .. "_DiscoveryMsgEdit", discBody, 510, 30, Addon.Constants.TEXT_LIMITS.SHORT_MESSAGE, false,
         function(val)
             local draft = Addon.QuestRepository:GetDraft()
             local idx = tab.selectedDiscoveryIndex
