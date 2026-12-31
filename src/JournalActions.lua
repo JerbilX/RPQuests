@@ -21,24 +21,30 @@ function JournalActions:RegisterRepositoryListener(tab)
     Addon.QuestRepository:RegisterListener(function(eventType, quest)
         if eventType == "QUEST_CREATED" or eventType == "QUEST_UPDATED" or eventType == "QUEST_SENT" then
             if quest and quest.id then
-                QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(quest))
+                local sectionKey = QuestList:GetQuestSectionKey(quest)
+                QuestList:SetRoleMode(tab, QuestList:GetRoleModeForSection(sectionKey), true)
+                QuestList:ExpandOnlySection(tab, sectionKey)
                 QuestList:SetSelectedQuestId(tab, quest.id)
             end
             tab.viewMode = VIEW_MODE.DETAIL
         elseif eventType == "QUEST_DRAFT_CREATED" then
             if quest and quest.id then
-                QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(quest))
+                local sectionKey = QuestList:GetQuestSectionKey(quest)
+                QuestList:SetRoleMode(tab, QuestList:GetRoleModeForSection(sectionKey), true)
+                QuestList:ExpandOnlySection(tab, sectionKey)
                 QuestList:SetSelectedQuestId(tab, quest.id)
             end
             tab.viewMode = VIEW_MODE.EDITOR
         elseif eventType == "QUEST_IMPORTED" or eventType == "QUEST_ACCEPTED" then
             if quest and quest.id then
+                QuestList:SetRoleMode(tab, QuestList:GetRoleModeForSection("missions"), true)
                 QuestList:ExpandOnlySection(tab, "missions")
                 QuestList:SetSelectedQuestId(tab, quest.id)
             end
             tab.viewMode = VIEW_MODE.DETAIL
         elseif eventType == "QUEST_OFFERED" then
             if quest and quest.id then
+                QuestList:SetRoleMode(tab, QuestList:GetRoleModeForSection("pending"), true)
                 QuestList:ExpandOnlySection(tab, "pending")
                 if not tab.selectedQuestId then
                     QuestList:SetSelectedQuestId(tab, quest.id)
@@ -140,7 +146,9 @@ function JournalActions:SelectQuest(tab, questId)
     tab._suppressRepositoryRefresh = false
     local quest = questId and Addon.QuestRepository:GetQuestById(questId) or nil
     if quest then
-        QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(quest))
+        local sectionKey = QuestList:GetQuestSectionKey(quest)
+        QuestList:SetRoleMode(tab, QuestList:GetRoleModeForSection(sectionKey), true)
+        QuestList:ExpandOnlySection(tab, sectionKey)
     end
     QuestList:SetSelectedQuestId(tab, questId)
     tab.viewMode = VIEW_MODE.DETAIL
@@ -172,7 +180,9 @@ function JournalActions:OpenCreateEditor(tab)
     local newQuest = Addon.QuestRepository:CreateNewPreparedDraft()
     tab._suppressRepositoryRefresh = false
     if newQuest then
-        QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(newQuest))
+        local sectionKey = QuestList:GetQuestSectionKey(newQuest)
+        QuestList:SetRoleMode(tab, QuestList:GetRoleModeForSection(sectionKey), true)
+        QuestList:ExpandOnlySection(tab, sectionKey)
         QuestList:SetSelectedQuestId(tab, newQuest.id)
     end
     local draft = Addon.QuestRepository:GetDraft()
@@ -191,7 +201,9 @@ function JournalActions:OpenEditEditor(tab, questId)
         return
     end
     if quest then
-        QuestList:ExpandOnlySection(tab, QuestList:GetQuestSectionKey(quest))
+        local sectionKey = QuestList:GetQuestSectionKey(quest)
+        QuestList:SetRoleMode(tab, QuestList:GetRoleModeForSection(sectionKey), true)
+        QuestList:ExpandOnlySection(tab, sectionKey)
         QuestList:SetSelectedQuestId(tab, quest.id)
     end
     ApplyDraftToEditor(tab, draft)

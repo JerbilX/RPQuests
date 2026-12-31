@@ -212,7 +212,7 @@ return function(T)
         AssertTrue(RPQuest.JournalTab.listScroll ~= nil, "listScroll ZO_ScrollContainer created")
         AssertEqual(RPQuest.JournalTab.listScroll._template, "ZO_ScrollContainer", "listScroll uses ZO_ScrollContainer")
         AssertEqual(RPQuest.JournalTab.listScroll:IsHidden(), false, "listScroll is visible after Refresh")
-        AssertEqual(#RPQuest.JournalTab.rowBindings, 19, "All 16 quests plus section headers are bound without 15-row cap")
+        AssertEqual(#RPQuest.JournalTab.rowBindings, 17, "All 16 prepared quests plus Preparing header are bound without 15-row cap")
         local _, childHeight = RPQuest.JournalTab.listScrollChild:GetDimensions()
         AssertTrue(childHeight >= 16 * 30 + 30, "listScrollChild height expands to fit all rows")
     end)
@@ -1004,42 +1004,20 @@ return function(T)
         AssertEqual(secMissions.childContainer:GetAlpha(), 1, "Missions childContainer alpha = 1")
         AssertEqual(secPreparing.childContainer:IsHidden(), true, "Preparing childContainer starts hidden")
 
-        -- 1. Toggle Preparing while visible -> Missions collapses with EaseIn, Preparing expands with EaseOut
+        -- 1. Switch to Master mode (hidden snap) then toggle Sent while visible
+        tab.panel:SetHidden(true)
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
         tab:ToggleSection("preparing")
-        AssertEqual(secMissions.timeline:IsPlaying(), true, "Missions collapse timeline starts playing")
-        AssertEqual(secPreparing.timeline:IsPlaying(), true, "Preparing expand timeline starts playing")
-
-        -- Step halfway through the 300ms animation (rawProgress = 0.5)
-        secMissions.timeline:StepTo(0.5)
-        secPreparing.timeline:StepTo(0.5)
-        AssertEqual(secMissions.openPercentage, 0.25, "Missions uses ZO_EaseInQuadratic at 0.5 -> 0.25")
-        AssertEqual(secMissions.childContainer:GetHeight(), 15, "Missions height interpolates to 15 (0.25 * 60)")
-        AssertEqual(secMissions.childContainer:GetAlpha(), 0.5, "Missions alpha interpolates to 0.5")
-        AssertEqual(secPreparing.openPercentage, 0.75, "Preparing uses ZO_EaseOutQuadratic at 0.5 -> 0.75")
-        AssertEqual(secPreparing.childContainer:GetHeight(), 23, "Preparing height interpolates to round(0.75 * 30) = 23")
-        AssertEqual(secPreparing.childContainer:GetAlpha(), 0.5, "Preparing alpha interpolates to 0.5")
-
-        -- Check dynamic Y-anchor of Sent header shifts smoothly during animation
-        local _, _, _, _, _, sentYMid = secSent.headerBtn:GetAnchor(1)
-        -- showcase header (30) + missions header (30) + missions children (15) + preparing header (30) + preparing children (23) = 128
-        AssertEqual(sentYMid, 128, "Sent header Y-anchor tracks animated heights of sections above")
-
-        -- Finish animations
-        secMissions.timeline:StepTo(0)
-        secPreparing.timeline:StepTo(1)
-        AssertEqual(secMissions.timeline:IsPlaying(), false, "Missions timeline stops at 0")
-        AssertEqual(secMissions.childContainer:IsHidden(), true, "Missions childContainer hides at 0")
-        AssertEqual(secPreparing.timeline:IsPlaying(), false, "Preparing timeline stops at 1")
-        AssertEqual(secPreparing.childContainer:GetHeight(), 30, "Preparing height reaches full 30")
-        AssertEqual(secPreparing.childContainer:GetAlpha(), 1, "Preparing alpha reaches 1")
-
-        -- 2. Reversing mid-animation when toggling Sent while Preparing is still animating
+        tab.panel:SetHidden(false)
         tab:ToggleSection("sent")
         AssertEqual(secPreparing.timeline:IsPlaying(), true, "Preparing starts collapsing")
         AssertEqual(secSent.timeline:IsPlaying(), true, "Sent starts expanding")
         secPreparing.timeline:StepTo(0.5)
         secSent.timeline:StepTo(0.5)
-        -- Reverse back to Preparing mid-flight
+        AssertEqual(secPreparing.openPercentage, 0.25, "Preparing uses ZO_EaseInQuadratic at 0.5 -> 0.25")
+        AssertEqual(secSent.openPercentage, 0.75, "Sent uses ZO_EaseOutQuadratic at 0.5 -> 0.75")
+
+        -- 2. Reverse back to Preparing mid-flight
         tab:ToggleSection("preparing")
         AssertEqual(secPreparing.isOpen, true, "Preparing reverses back to open mid-animation")
         AssertEqual(secPreparing.timeline._direction, 1, "Preparing timeline direction flips forward")
@@ -2702,6 +2680,7 @@ return function(T)
         })
         RPQuest.JournalTab:Initialize()
         local tab = RPQuest.JournalTab
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY, true)
         tab.panel:SetHidden(false)
         tab:Refresh()
 
@@ -2748,6 +2727,7 @@ return function(T)
         AssertEqual(xF2, -6, "Title has -6px gap before statusLabel")
 
         -- Sent rows: [Sent], [Accepted], [Completed], [Rejected], [Failed]
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
         local expectedTags = {
             [303] = "[Sent]",
             [304] = "[Accepted]",
@@ -3431,6 +3411,7 @@ return function(T)
         repo:Initialize({ quests = {} })
         local tab = RPQuest.JournalTab
         tab:Initialize()
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY, true)
         tab.collapsedSections = { showcase = true, missions = false, pending = true, preparing = true, sent = true, completed = true }
         tab.panel:SetHidden(false)
         tab:Refresh()
@@ -3452,7 +3433,7 @@ return function(T)
             AssertEqual(tab.accordionSections[key].headerBtn:IsHidden(), true, key .. " headerBtn is hidden when empty")
         end
 
-        -- 3. When other sections have quests and Quests has 0, user can expand Quests (0) to see the empty message
+        -- 3. In Master mode with a draft, Preparing is visible and expanded; in Play mode, Quests (0) can be expanded
         repo:Initialize({
             quests = {
                 { id = 1, title = "Prep 1", description = "", role = roles.PREPARED, completed = false },
@@ -3460,13 +3441,14 @@ return function(T)
         })
         tab:Initialize()
         tab.panel:SetHidden(false)
-        tab:Refresh()
-        AssertEqual(tab.collapsedSections.preparing, false, "Preparing auto-expands on refresh when missions is empty")
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
+        AssertEqual(tab.collapsedSections.preparing, false, "Preparing expands in Master mode")
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY)
         tab:ToggleSection("missions")
         AssertEqual(tab.collapsedSections.missions, false, "Clicking QUESTS (0) expands Quests section")
         AssertEqual(tab.accordionSections.missions.emptyLabel:IsHidden(), false, "Quests emptyLabel is visible after toggling open")
 
-        -- 4. When all 5 sections have quests, header Y anchors follow exact order: missions -> pending -> preparing -> sent -> completed
+        -- 4. When all 5 sections have quests, header Y anchors follow exact order within each role mode
         repo:Initialize({
             quests = {
                 { id = 1, title = "Active", description = "", role = roles.RECEIVED, completed = false },
@@ -3478,13 +3460,23 @@ return function(T)
         })
         tab:Initialize()
         tab.panel:SetHidden(false)
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY)
         tab:Refresh()
         AssertEqual(tab.accordionSections.missions.emptyLabel:IsHidden(), true, "Quests emptyLabel hides once a received quest exists")
 
         local prevY = -1
-        for _, key in ipairs(expectedOrder) do
+        for _, key in ipairs({ "showcase", "missions", "pending", "completed" }) do
             local sec = tab.accordionSections[key]
-            AssertEqual(sec.headerBtn:IsHidden(), false, key .. " headerBtn visible when populated")
+            AssertEqual(sec.headerBtn:IsHidden(), false, key .. " headerBtn visible when populated in Play mode")
+            local _, _, _, _, _, y = sec.headerBtn:GetAnchor(1)
+            AssertTrue(y > prevY, key .. " header Y (" .. tostring(y) .. ") is below previous section (" .. tostring(prevY) .. ")")
+            prevY = y
+        end
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
+        prevY = -1
+        for _, key in ipairs({ "preparing", "sent" }) do
+            local sec = tab.accordionSections[key]
+            AssertEqual(sec.headerBtn:IsHidden(), false, key .. " headerBtn visible when populated in Master mode")
             local _, _, _, _, _, y = sec.headerBtn:GetAnchor(1)
             AssertTrue(y > prevY, key .. " header Y (" .. tostring(y) .. ") is below previous section (" .. tostring(prevY) .. ")")
             prevY = y

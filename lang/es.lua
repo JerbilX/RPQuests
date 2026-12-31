@@ -20,8 +20,13 @@ RPQuest.Locales["es"] = {
     SECTION_PREPARED_QUESTS = "PREPARANDO (%d)",
     SECTION_SENT_QUESTS = "ENVIADAS (%d)",
     SECTION_COMPLETED_QUESTS = "COMPLETADAS (%d)",
+    BTN_ROLE_PLAY = "Jugar",
+    BTN_ROLE_PLAY_COUNT = "Jugar (%d)",
+    BTN_ROLE_MASTER = "Master",
+    BTN_ROLE_MASTER_COUNT = "Master (%d)",
     EMPTY_QUEST_LIST = "No hay misiones aún. Recibe una por correo o pulsa '+ Nueva' para crearla.",
     EMPTY_ACTIVE_QUESTS = "No hay misiones recibidas aún. Recibe una por correo del juego para empezar.",
+    EMPTY_PREPARED_QUESTS = "Aún no tienes borradores. Pulsa + Nueva para crear una misión.",
 
     -- Buttons
     BTN_NEW_QUEST = "+ Nueva",
@@ -102,6 +107,9 @@ RPQuest.Locales["es"] = {
     LABEL_EDITOR_TAB_FLOW = "Flujo",
     LABEL_EDITOR_TAB_RULES = "Reglas y Juego",
     LABEL_EDITOR_TAB_PRESENTATION = "Presentación",
+    LABEL_EDITOR_GROUP_GENERAL = "General",
+    LABEL_EDITOR_GROUP_OBJECTIVES = "Objetivos",
+    LABEL_EDITOR_GROUP_RULES = "Reglas",
     LABEL_FLOW_SECTION = "Flujo de la misión (pasos ordenados):",
     LABEL_FLOW_EMPTY = "Aún no hay pasos. Captura un objetivo, un punto de descubrimiento o un NPC de diálogo para construir el flujo.",
     LABEL_FLOW_COL_POSITION = "#",

@@ -41,6 +41,7 @@ BindDelegates(Addon.JournalAccordion, {
 BindDelegates(Addon.JournalQuestList, {
     "RestoreUiState",
     "BuildLeftColumn",
+    "SetRoleMode",
     "ToggleSection",
     "RefreshQuestList",
 })

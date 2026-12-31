@@ -391,7 +391,8 @@ return function(h)
         AssertEqual(tab.collapsedSections.missions, true, "QUESTS starts collapsed when empty and SHOWCASE has quests")
         AssertEqual(#svOnlyShowcase.quests, 3, "3 showcase quests present")
 
-        -- 2. Quests exist in another category (preparing) and none active/selected -> first non-showcase category expands
+        -- 2. In Play/Master split, when only a Master draft exists and no active/selected quest,
+        --    Play stays default with Showcase expanded; switching to Master expands Preparing.
         local svWithOther = Addon.QuestRepository:GetDefaults()
         svWithOther.quests = {
             { id = 500, title = "My Draft", description = "D", role = roles.PREPARED, lifecycle = Addon.Constants.QUEST_LIFECYCLE.DRAFT, completed = false },
@@ -401,8 +402,10 @@ return function(h)
         Addon.QuestRepository:Initialize(svWithOther)
         tab:RestoreUiState()
         tab:Refresh()
-        AssertEqual(tab.collapsedSections.showcase, true, "SHOWCASE stays collapsed when other categories have quests")
-        AssertEqual(tab.collapsedSections.preparing, false, "First non-showcase non-empty category (preparing) expands")
+        AssertEqual(tab.journalRoleMode, Addon.Constants.JOURNAL_ROLE_MODE.PLAY, "Defaults to Play mode when no quest is selected")
+        AssertEqual(tab.collapsedSections.showcase, false, "SHOWCASE starts expanded in Play mode when no Play quests exist")
+        tab:SetRoleMode(Addon.Constants.JOURNAL_ROLE_MODE.MASTER)
+        AssertEqual(tab.collapsedSections.preparing, false, "Master mode expands preparing drafts")
 
         -- 3. Active quest in completed/missions -> active quest's category expands
         table.insert(svWithOther.quests, { id = 502, title = "My Active", description = "D2", role = roles.RECEIVED, resolution = Addon.Constants.QUEST_RESOLUTION.ACCEPTED, completed = false })

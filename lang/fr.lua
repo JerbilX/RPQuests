@@ -20,8 +20,13 @@ RPQuest.Locales["fr"] = {
     SECTION_PREPARED_QUESTS = "EN PRÉPARATION (%d)",
     SECTION_SENT_QUESTS = "ENVOYÉES (%d)",
     SECTION_COMPLETED_QUESTS = "TERMINÉES (%d)",
+    BTN_ROLE_PLAY = "Jouer",
+    BTN_ROLE_PLAY_COUNT = "Jouer (%d)",
+    BTN_ROLE_MASTER = "Maître",
+    BTN_ROLE_MASTER_COUNT = "Maître (%d)",
     EMPTY_QUEST_LIST = "Aucune quête personnalisée pour le moment. Recevez-en une par courrier en jeu ou cliquez sur '+ Nouvelle' pour en créer une.",
     EMPTY_ACTIVE_QUESTS = "Aucune quête reçue pour le moment. Recevez-en une par courrier en jeu pour commencer.",
+    EMPTY_PREPARED_QUESTS = "Aucun brouillon pour le moment. Cliquez sur + Nouvelle pour créer une quête.",
 
     -- Buttons
     BTN_NEW_QUEST = "+ Nouvelle",
@@ -102,6 +107,9 @@ RPQuest.Locales["fr"] = {
     LABEL_EDITOR_TAB_FLOW = "Flux",
     LABEL_EDITOR_TAB_RULES = "Règles & Jeu",
     LABEL_EDITOR_TAB_PRESENTATION = "Présentation",
+    LABEL_EDITOR_GROUP_GENERAL = "Général",
+    LABEL_EDITOR_GROUP_OBJECTIVES = "Objectifs",
+    LABEL_EDITOR_GROUP_RULES = "Règles",
     LABEL_FLOW_SECTION = "Flux de la quête (étapes ordonnées) :",
     LABEL_FLOW_EMPTY = "Aucune étape pour l'instant. Capturez une cible, un point de découverte ou un PNJ de dialogue pour construire le flux.",
     LABEL_FLOW_COL_POSITION = "#",

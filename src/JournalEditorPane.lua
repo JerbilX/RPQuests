@@ -14,10 +14,42 @@ local Addon = RPQuest
 Addon.JournalEditorPane = {}
 local EditorPane = Addon.JournalEditorPane
 
-local EDITOR_SCROLL_HEIGHT = 410
+local EDITOR_SCROLL_HEIGHT = 406
 local SIZE_COUNTER_DEBOUNCE_NAME = "RPQuest_EditorSizeDebounce"
 local SIZE_COUNTER_DEBOUNCE_MS = 250
 local SIZE_COUNTER_WARN_RATIO = 0.85
+
+local function FindGroupForSection(sectionKey)
+    for _, groupDef in ipairs(Addon.Constants.UI.EDITOR_GROUPS or {}) do
+        for _, key in ipairs(groupDef.sections or {}) do
+            if key == sectionKey then
+                return groupDef
+            end
+        end
+    end
+    return nil
+end
+
+local function GetGroupBadge(draft, groupDef)
+    if not groupDef then return "" end
+    if groupDef.key == "objectives" then
+        local total = #(draft.targets or {}) + #(draft.discoveries or {}) + #(draft.dialogues or {})
+        if total > 0 then
+            if Addon.QuestRepository:HasMissingDiscoveryMessage(draft) then
+                return string.format(" |cFF5555[%d!]|r", total)
+            end
+            return string.format(" |c33FF33[%d]|r", total)
+        end
+        return ""
+    elseif groupDef.key == "flow" then
+        return EditorPane.GetSectionBadge(draft, "flow")
+    elseif groupDef.key == "rules" then
+        return EditorPane.GetSectionBadge(draft, "rules")
+    elseif groupDef.key == "general" then
+        return EditorPane.GetSectionBadge(draft, "presentation")
+    end
+    return ""
+end
 
 local function HookSizeCounterOnEdits(tab, edits)
     for _, edit in ipairs(edits) do
@@ -35,55 +67,96 @@ end
 
 local function BuildTabBar(tab, pane, panelName)
     local activeTabLabel = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabLabel", pane, CT_LABEL)
-    activeTabLabel:SetDimensions(510, 26)
-    activeTabLabel:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 4)
+    activeTabLabel:SetDimensions(510, 24)
+    activeTabLabel:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 2)
     if activeTabLabel.SetFont then activeTabLabel:SetFont("ZoFontWinH3") end
     if activeTabLabel.SetColor then activeTabLabel:SetColor(0.95, 0.88, 0.65, 1) end
     tab.editorActiveTabLabel = activeTabLabel
 
     local tabBar = WINDOW_MANAGER:CreateControl(panelName .. "_EditorTabBar", pane, CT_CONTROL)
-    tabBar:SetDimensions(510, 38)
-    tabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 34)
+    tabBar:SetDimensions(516, 30)
+    tabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 30)
     tab.editorTabBar = tabBar
     tab.editorTabButtons = {}
+    tab.editorGroupButtons = {}
+    tab.editorLastSectionByGroup = {}
 
-    local tabDefs = Addon.Constants.UI.EDITOR_TABS or {}
-    for i, tabDef in ipairs(tabDefs) do
-        local btn = WINDOW_MANAGER:CreateControl(panelName .. "_EdTabBtn_" .. tabDef.key, tabBar, CT_BUTTON)
-        btn:SetDimensions(36, 36)
-        btn:SetAnchor(TOPLEFT, tabBar, TOPLEFT, (i - 1) * 44, 1)
-        btn:SetMouseEnabled(true)
-        if btn.SetNormalTexture then btn:SetNormalTexture(tabDef.normal) end
-        if btn.SetPressedTexture then btn:SetPressedTexture(tabDef.pressed or tabDef.normal) end
-        if btn.SetMouseOverTexture then btn:SetMouseOverTexture(tabDef.over or tabDef.normal) end
+    local tabDefsByKey = {}
+    for _, tabDef in ipairs(Addon.Constants.UI.EDITOR_TABS or {}) do
+        tabDefsByKey[tabDef.key] = tabDef
+    end
 
-        local bg = WINDOW_MANAGER:CreateControl(panelName .. "_EdTabBg_" .. tabDef.key, btn, CT_BACKDROP)
-        bg:SetDimensions(36, 36)
-        bg:SetAnchor(TOPLEFT, btn, TOPLEFT, 0, 0)
-        bg:SetCenterColor(0.06, 0.06, 0.08, 0.65)
-        bg:SetEdgeColor(0.45, 0.39, 0.24, 0.45)
-        btn._bg = bg
-        btn._tabDef = tabDef
+    local groupDefs = Addon.Constants.UI.EDITOR_GROUPS or {}
+    local groupWidths = { 116, 152, 114, 114 }
+    local groupX = 0
+    for i, groupDef in ipairs(groupDefs) do
+        local width = groupWidths[i] or 124
+        local btn = Addon.JournalWidgets.CreateStyledButton(
+            panelName .. "_EdGroupBtn_" .. groupDef.key,
+            tabBar,
+            width,
+            28,
+            Addon.Locale:Get(groupDef.localeKey),
+            function()
+                local targetKey = tab.editorLastSectionByGroup[groupDef.key] or groupDef.sections[1]
+                tab:SelectEditorTab(targetKey)
+            end
+        )
+        btn:SetAnchor(TOPLEFT, tabBar, TOPLEFT, groupX, 0)
+        btn._groupDef = groupDef
+        tab.editorGroupButtons[groupDef.key] = btn
+        if #(groupDef.sections or {}) == 1 then
+            local onlyKey = groupDef.sections[1]
+            btn._tabDef = tabDefsByKey[onlyKey]
+            tab.editorTabButtons[onlyKey] = btn
+        end
+        groupX = groupX + width + 6
+    end
 
-        btn:SetHandler("OnMouseEnter", function(ctrl)
-            local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft() or {}
-            local badge = EditorPane.GetSectionBadge(draft, tabDef.key)
-            ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get(tabDef.localeKey) .. badge)
-        end)
-        btn:SetHandler("OnMouseExit", function()
-            ZO_Tooltips_HideTextTooltip()
-        end)
-        btn:SetHandler("OnClicked", function()
-            PlaySound(SOUNDS.DEFAULT_CLICK)
-            tab:SelectEditorTab(tabDef.key)
-        end)
+    local subTabBar = WINDOW_MANAGER:CreateControl(panelName .. "_EditorSubTabBar", pane, CT_CONTROL)
+    subTabBar:SetDimensions(516, 26)
+    subTabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 62)
+    tab.editorSubTabBar = subTabBar
 
-        tab.editorTabButtons[tabDef.key] = btn
+    for _, groupDef in ipairs(groupDefs) do
+        if #(groupDef.sections or {}) > 1 then
+            local subX = 0
+            local count = #groupDef.sections
+            local subWidth = (count == 2) and 170 or 166
+            for _, secKey in ipairs(groupDef.sections) do
+                local tabDef = tabDefsByKey[secKey]
+                if tabDef then
+                    local subBtn = Addon.JournalWidgets.CreateStyledButton(
+                        panelName .. "_EdTabBtn_" .. secKey,
+                        subTabBar,
+                        subWidth,
+                        24,
+                        Addon.Locale:Get(tabDef.localeKey),
+                        function()
+                            tab:SelectEditorTab(secKey)
+                        end
+                    )
+                    subBtn:SetAnchor(TOPLEFT, subTabBar, TOPLEFT, subX, 0)
+                    subBtn._tabDef = tabDef
+                    subBtn._groupKey = groupDef.key
+                    subBtn:SetHandler("OnMouseEnter", function(ctrl)
+                        local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft() or {}
+                        local badge = EditorPane.GetSectionBadge(draft, secKey)
+                        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get(tabDef.localeKey) .. badge)
+                    end)
+                    subBtn:SetHandler("OnMouseExit", function()
+                        ZO_Tooltips_HideTextTooltip()
+                    end)
+                    tab.editorTabButtons[secKey] = subBtn
+                    subX = subX + subWidth + 6
+                end
+            end
+        end
     end
 
     local activeTabDivider = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabDivider", pane, CT_TEXTURE)
     activeTabDivider:SetDimensions(512, 4)
-    activeTabDivider:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 82)
+    activeTabDivider:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 92)
     activeTabDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
     tab.editorActiveTabDivider = activeTabDivider
 end
@@ -119,7 +192,7 @@ function EditorPane.Build(tab, parent)
     local scrollContainer = WINDOW_MANAGER.CreateControlFromVirtual
         and WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_EditorScroll", pane, "ZO_ScrollContainer")
     if scrollContainer then
-        scrollContainer:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 96)
+        scrollContainer:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 100)
         scrollContainer:SetDimensions(550, EDITOR_SCROLL_HEIGHT)
         local scrollChild = scrollContainer.GetNamedChild and scrollContainer:GetNamedChild("ScrollChild")
         if scrollChild then
@@ -264,29 +337,41 @@ function EditorPane.LayoutSections(tab)
         activeSec = tab.editorSectionsByKey and tab.editorSectionsByKey[activeKey]
     end
 
+    local activeGroup = FindGroupForSection(activeKey)
+    local activeGroupKey = activeGroup and activeGroup.key or "general"
+    if tab.editorLastSectionByGroup then
+        tab.editorLastSectionByGroup[activeGroupKey] = activeKey
+    end
+
+    for _, groupDef in ipairs(Addon.Constants.UI.EDITOR_GROUPS or {}) do
+        local groupBtn = tab.editorGroupButtons and tab.editorGroupButtons[groupDef.key]
+        if groupBtn then
+            local isGroupActive = (groupDef.key == activeGroupKey)
+            local label = Addon.Locale:Get(groupDef.localeKey) .. GetGroupBadge(draft, groupDef)
+            groupBtn:SetText(isGroupActive and ("|cFFD878" .. label .. "|r") or label)
+            if groupBtn.SetAlpha then
+                groupBtn:SetAlpha(isGroupActive and 1.0 or 0.72)
+            end
+        end
+    end
+
+    local hasSubTabs = activeGroup and #(activeGroup.sections or {}) > 1
+    if tab.editorSubTabBar then
+        tab.editorSubTabBar:SetHidden(not hasSubTabs)
+    end
+
     for _, sec in ipairs(tab.editorSections) do
         local isActive = (sec.key == activeKey)
         sec.body:SetHidden(not isActive)
         local btn = tab.editorTabButtons and tab.editorTabButtons[sec.key]
-        if btn then
-            local tabDef = btn._tabDef
-            if isActive then
-                if btn.SetNormalTexture and tabDef then
-                    btn:SetNormalTexture(tabDef.pressed or tabDef.normal)
-                end
-                if btn.SetAlpha then btn:SetAlpha(1) end
-                if btn._bg then
-                    btn._bg:SetCenterColor(0.18, 0.14, 0.06, 0.90)
-                    btn._bg:SetEdgeColor(0.95, 0.85, 0.50, 1.0)
-                end
-            else
-                if btn.SetNormalTexture and tabDef then
-                    btn:SetNormalTexture(tabDef.normal)
-                end
-                if btn.SetAlpha then btn:SetAlpha(0.75) end
-                if btn._bg then
-                    btn._bg:SetCenterColor(0.06, 0.06, 0.08, 0.65)
-                    btn._bg:SetEdgeColor(0.45, 0.39, 0.24, 0.45)
+        if btn and btn._groupKey then
+            local inActiveGroup = (btn._groupKey == activeGroupKey)
+            btn:SetHidden(not inActiveGroup)
+            if inActiveGroup then
+                local subLabel = Addon.Locale:Get(sec.localeKey) .. EditorPane.GetSectionBadge(draft, sec.key)
+                btn:SetText(isActive and ("|cFFD878" .. subLabel .. "|r") or subLabel)
+                if btn.SetAlpha then
+                    btn:SetAlpha(isActive and 1.0 or 0.72)
                 end
             end
         end

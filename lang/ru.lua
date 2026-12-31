@@ -20,8 +20,13 @@ RPQuest.Locales["ru"] = {
     SECTION_PREPARED_QUESTS = "ПОДГОТОВКА (%d)",
     SECTION_SENT_QUESTS = "ОТПРАВЛЕННЫЕ (%d)",
     SECTION_COMPLETED_QUESTS = "ЗАВЕРШЕННЫЕ (%d)",
+    BTN_ROLE_PLAY = "Играть",
+    BTN_ROLE_PLAY_COUNT = "Играть (%d)",
+    BTN_ROLE_MASTER = "Мастер",
+    BTN_ROLE_MASTER_COUNT = "Мастер (%d)",
     EMPTY_QUEST_LIST = "Пока нет пользовательских заданий. Получите задание по игровой почте или нажмите «+ Новое», чтобы создать его.",
     EMPTY_ACTIVE_QUESTS = "Пока нет полученных заданий. Получите задание по игровой почте, чтобы начать.",
+    EMPTY_PREPARED_QUESTS = "Черновиков пока нет. Нажмите + Новое, чтобы создать задание.",
 
     -- Buttons
     BTN_NEW_QUEST = "+ Новое",
@@ -102,6 +107,9 @@ RPQuest.Locales["ru"] = {
     LABEL_EDITOR_TAB_FLOW = "Поток",
     LABEL_EDITOR_TAB_RULES = "Правила и геймплей",
     LABEL_EDITOR_TAB_PRESENTATION = "Оформление",
+    LABEL_EDITOR_GROUP_GENERAL = "Общее",
+    LABEL_EDITOR_GROUP_OBJECTIVES = "Цели",
+    LABEL_EDITOR_GROUP_RULES = "Правила",
     LABEL_FLOW_SECTION = "Поток квеста (упорядоченные шаги):",
     LABEL_FLOW_EMPTY = "Шагов пока нет. Захватите цель, точку обнаружения или NPC для диалога, чтобы построить поток.",
     LABEL_FLOW_COL_POSITION = "#",

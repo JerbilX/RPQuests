@@ -20,8 +20,13 @@ RPQuest.Locales["de"] = {
     SECTION_PREPARED_QUESTS = "IN VORBEREITUNG (%d)",
     SECTION_SENT_QUESTS = "GESENDET (%d)",
     SECTION_COMPLETED_QUESTS = "ABGESCHLOSSEN (%d)",
+    BTN_ROLE_PLAY = "Spielen",
+    BTN_ROLE_PLAY_COUNT = "Spielen (%d)",
+    BTN_ROLE_MASTER = "Master",
+    BTN_ROLE_MASTER_COUNT = "Master (%d)",
     EMPTY_QUEST_LIST = "Noch keine eigenen Quests. Erhaltet eine per Post im Spiel oder klickt auf '+ Neu', um eine zu erstellen.",
     EMPTY_ACTIVE_QUESTS = "Noch keine Quests erhalten. Erhaltet eine per Post im Spiel, um zu beginnen.",
+    EMPTY_PREPARED_QUESTS = "Noch keine Entwürfe. Klickt auf + Neu, um eine Quest zu erstellen.",
 
     -- Buttons
     BTN_NEW_QUEST = "+ Neu",
@@ -102,6 +107,9 @@ RPQuest.Locales["de"] = {
     LABEL_EDITOR_TAB_FLOW = "Ablauf",
     LABEL_EDITOR_TAB_RULES = "Regeln & Gameplay",
     LABEL_EDITOR_TAB_PRESENTATION = "Präsentation",
+    LABEL_EDITOR_GROUP_GENERAL = "Allgemein",
+    LABEL_EDITOR_GROUP_OBJECTIVES = "Ziele",
+    LABEL_EDITOR_GROUP_RULES = "Regeln",
     LABEL_FLOW_SECTION = "Quest-Ablauf (geordnete Schritte):",
     LABEL_FLOW_EMPTY = "Noch keine Schritte. Erfasse ein Ziel, einen Entdeckungspunkt oder einen Dialog-NSC, um den Ablauf zu erstellen.",
     LABEL_FLOW_COL_POSITION = "#",

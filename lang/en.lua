@@ -20,8 +20,13 @@ RPQuest.Locales["en"] = {
     SECTION_PREPARED_QUESTS = "PREPARING (%d)",
     SECTION_SENT_QUESTS = "SENT (%d)",
     SECTION_COMPLETED_QUESTS = "COMPLETED (%d)",
+    BTN_ROLE_PLAY = "Play",
+    BTN_ROLE_PLAY_COUNT = "Play (%d)",
+    BTN_ROLE_MASTER = "Master",
+    BTN_ROLE_MASTER_COUNT = "Master (%d)",
     EMPTY_QUEST_LIST = "No custom quests yet. Receive one via in-game mail or click '+ New' to create one.",
     EMPTY_ACTIVE_QUESTS = "No quests received yet. Receive one via in-game mail to get started.",
+    EMPTY_PREPARED_QUESTS = "No drafts yet. Click + New to create a quest.",
 
     -- Buttons
     BTN_NEW_QUEST = "+ New",
@@ -102,6 +107,9 @@ RPQuest.Locales["en"] = {
     LABEL_EDITOR_TAB_FLOW = "Flow",
     LABEL_EDITOR_TAB_RULES = "Rules & Gameplay",
     LABEL_EDITOR_TAB_PRESENTATION = "Presentation",
+    LABEL_EDITOR_GROUP_GENERAL = "General",
+    LABEL_EDITOR_GROUP_OBJECTIVES = "Objectives",
+    LABEL_EDITOR_GROUP_RULES = "Rules",
     LABEL_FLOW_SECTION = "Quest Flow (ordered steps):",
     LABEL_FLOW_EMPTY = "No steps yet. Capture a target, discovery point, or dialogue NPC to build the flow.",
     LABEL_FLOW_COL_POSITION = "#",

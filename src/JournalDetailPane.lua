@@ -729,6 +729,15 @@ local function UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepar
         extraActionHeight = UpdatePlayerActionButtons(tab, selectedQuest, canCopy, canReadParchment, isTutorial, anchorControl, offsetX, offsetY)
     end
 
+    local primaryButtons = { tab.btnAcceptOffered, tab.btnActivate, tab.btnComplete, tab.btnSendDirect, tab.btnMigrate }
+    local secondaryButtons = { tab.btnRejectOffered, tab.btnEdit, tab.btnReset, tab.btnCopy, tab.btnReadParchment, tab.btnShareCoop, tab.btnShareCoopAccounts, tab.btnResendReport }
+    for _, btn in ipairs(primaryButtons) do
+        if btn and btn.SetAlpha then btn:SetAlpha(1.0) end
+    end
+    for _, btn in ipairs(secondaryButtons) do
+        if btn and btn.SetAlpha then btn:SetAlpha(0.84) end
+    end
+
     if tab.keybindStripDescriptor then
         KEYBIND_STRIP:UpdateKeybindButtonGroup(tab.keybindStripDescriptor)
     end

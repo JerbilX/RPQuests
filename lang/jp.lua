@@ -20,8 +20,13 @@ RPQuest.Locales["jp"] = {
     SECTION_PREPARED_QUESTS = "準備中 (%d)",
     SECTION_SENT_QUESTS = "送信済み (%d)",
     SECTION_COMPLETED_QUESTS = "完了済み (%d)",
+    BTN_ROLE_PLAY = "プレイ",
+    BTN_ROLE_PLAY_COUNT = "プレイ (%d)",
+    BTN_ROLE_MASTER = "マスター",
+    BTN_ROLE_MASTER_COUNT = "マスター (%d)",
     EMPTY_QUEST_LIST = "カスタムクエストはまだありません。ゲーム内メールで受け取るか、「+ 新規」をクリックして作成してください。",
     EMPTY_ACTIVE_QUESTS = "まだクエストを受け取っていません。ゲーム内メールで受け取って始めましょう。",
+    EMPTY_PREPARED_QUESTS = "下書きはまだありません。+ 新規を押してクエストを作成してください。",
 
     -- Buttons
     BTN_NEW_QUEST = "+ 新規",
@@ -102,6 +107,9 @@ RPQuest.Locales["jp"] = {
     LABEL_EDITOR_TAB_FLOW = "フロー",
     LABEL_EDITOR_TAB_RULES = "ルールと設定",
     LABEL_EDITOR_TAB_PRESENTATION = "演出・書簡",
+    LABEL_EDITOR_GROUP_GENERAL = "基本",
+    LABEL_EDITOR_GROUP_OBJECTIVES = "目標",
+    LABEL_EDITOR_GROUP_RULES = "ルール",
     LABEL_FLOW_SECTION = "クエストフロー（順序付きステップ）:",
     LABEL_FLOW_EMPTY = "ステップはまだありません。目標、発見ポイント、または会話NPCをキャプチャしてフローを作成してください。",
     LABEL_FLOW_COL_POSITION = "#",

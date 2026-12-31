@@ -111,6 +111,10 @@ Addon.Constants = {
         PREPARED = "prepared",
         RECEIVED = "received",
     },
+    JOURNAL_ROLE_MODE = {
+        PLAY = "play",
+        MASTER = "master",
+    },
     QUEST_STATUS = {
         OFFERED = "offered",
         ACTIVE = "active",
@@ -167,6 +171,28 @@ Addon.Constants = {
         ICON_TAB_DISABLED = "EsoUI/Art/Journal/journal_quests_tabIcon_disabled.dds",
         ICON_QUEST = "EsoUI/Art/Compass/quest_icon_assisted.dds",
         DIVIDER_TEXTURE = "EsoUI/Art/Quest/questJournal_divider.dds",
+        EDITOR_GROUPS = {
+            {
+                key = "general",
+                localeKey = "LABEL_EDITOR_GROUP_GENERAL",
+                sections = { "general", "presentation" },
+            },
+            {
+                key = "objectives",
+                localeKey = "LABEL_EDITOR_GROUP_OBJECTIVES",
+                sections = { "target", "discovery", "dialogue" },
+            },
+            {
+                key = "flow",
+                localeKey = "LABEL_EDITOR_TAB_FLOW",
+                sections = { "flow" },
+            },
+            {
+                key = "rules",
+                localeKey = "LABEL_EDITOR_GROUP_RULES",
+                sections = { "rules" },
+            },
+        },
         EDITOR_TABS = {
             {
                 key = "general",

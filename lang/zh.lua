@@ -20,8 +20,13 @@ RPQuest.Locales["zh"] = {
     SECTION_PREPARED_QUESTS = "准备中 (%d)",
     SECTION_SENT_QUESTS = "已发送 (%d)",
     SECTION_COMPLETED_QUESTS = "已完成 (%d)",
+    BTN_ROLE_PLAY = "游玩",
+    BTN_ROLE_PLAY_COUNT = "游玩 (%d)",
+    BTN_ROLE_MASTER = "主持",
+    BTN_ROLE_MASTER_COUNT = "主持 (%d)",
     EMPTY_QUEST_LIST = "暂无自定义任务。请通过游戏内邮件接收任务，或点击“+ 新建”创建一个。",
     EMPTY_ACTIVE_QUESTS = "尚未收到任何任务。请通过游戏内邮件接收任务以开始。",
+    EMPTY_PREPARED_QUESTS = "暂无草稿。点击 + 新建 创建任务。",
 
     -- Buttons
     BTN_NEW_QUEST = "+ 新建",
@@ -102,6 +107,9 @@ RPQuest.Locales["zh"] = {
     LABEL_EDITOR_TAB_FLOW = "流程",
     LABEL_EDITOR_TAB_RULES = "规则与玩法",
     LABEL_EDITOR_TAB_PRESENTATION = "展示与卷轴",
+    LABEL_EDITOR_GROUP_GENERAL = "常规",
+    LABEL_EDITOR_GROUP_OBJECTIVES = "目标",
+    LABEL_EDITOR_GROUP_RULES = "规则",
     LABEL_FLOW_SECTION = "任务流程（有序步骤）：",
     LABEL_FLOW_EMPTY = "尚无步骤。捕获目标、发现点或对话NPC以构建流程。",
     LABEL_FLOW_COL_POSITION = "#",
