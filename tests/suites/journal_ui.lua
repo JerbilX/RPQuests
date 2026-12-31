@@ -1917,21 +1917,21 @@ return function(T)
 
         RPQuest.QuestRepository:UpdateDraftFields({ recommendHideMapAreas = false })
         tab:RefreshEditorPane()
-        AssertEqual(HasRulesBadge(), true, "Rules tab shows [*] badge when recommendHideMapAreas is false")
+        AssertEqual(HasRulesBadge(), false, "Rules tab never shows [*] badge")
         AssertEqual(HasPresentationBadge(), false, "Presentation tab stays clean when only Rules changed")
 
         RPQuest.QuestRepository:UpdateDraftFields({ recommendHideMapAreas = true, stealthMode = "optional" })
         tab:RefreshEditorPane()
-        AssertEqual(HasRulesBadge(), true, "Rules tab shows [*] badge when stealthMode is non-disabled")
+        AssertEqual(HasRulesBadge(), false, "Rules tab never shows [*] badge even when stealthMode is non-disabled")
 
         RPQuest.QuestRepository:UpdateDraftFields({ stealthMode = "disabled", completionMessage = "Well done!" })
         tab:RefreshEditorPane()
-        AssertEqual(HasRulesBadge(), false, "Rules tab clears [*] badge when restored to defaults")
-        AssertEqual(HasPresentationBadge(), true, "Presentation tab shows [*] badge when completionMessage is non-empty")
+        AssertEqual(HasRulesBadge(), false, "Rules tab has no [*] badge")
+        AssertEqual(HasPresentationBadge(), false, "Presentation tab never shows [*] badge even when completionMessage is non-empty")
 
         RPQuest.QuestRepository:UpdateDraftFields({ completionMessage = "" })
         tab:RefreshEditorPane()
-        AssertEqual(HasPresentationBadge(), false, "Presentation tab clears [*] badge when restored to defaults")
+        AssertEqual(HasPresentationBadge(), false, "Presentation tab has no [*] badge")
     end)
 
     RunTest("Issue #293: Detail header padding, MISSION DETAILS vs TASKS, stealth & map markers in Master view", function()

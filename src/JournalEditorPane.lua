@@ -43,8 +43,6 @@ local function GetGroupBadge(draft, groupDef)
         return ""
     elseif groupDef.key == "flow" then
         return EditorPane.GetSectionBadge(draft, "flow")
-    elseif groupDef.key == "rules" then
-        return EditorPane.GetSectionBadge(draft, "rules")
     end
     return ""
 end
@@ -294,8 +292,6 @@ function EditorPane.GetSectionBadge(draft, key)
         local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
         if count > 0 then
             return string.format("  |c33FF33[%d/%d]|r", count, maxNpcs)
-        elseif (draft.clue or "") ~= "" then
-            return "  |c33FF33[*]|r"
         end
         return ""
     elseif key == "flow" then
@@ -307,18 +303,6 @@ function EditorPane.GetSectionBadge(draft, key)
         end
         if count > 0 then
             return string.format("  |c33FF33[%d]|r", count)
-        end
-        return ""
-    elseif key == "rules" then
-        local modes = Addon.Constants.STEALTH_MODE
-        local stealthMode = draft.stealthMode or modes.DISABLED
-        if stealthMode ~= modes.DISABLED or draft.recommendHideMapAreas == false or draft.allowCoop == true then
-            return "  |c33FF33[*]|r"
-        end
-        return ""
-    elseif key == "presentation" then
-        if (draft.completionMessage or "") ~= "" or draft.parchmentEnabled == true then
-            return "  |c33FF33[*]|r"
         end
         return ""
     end
