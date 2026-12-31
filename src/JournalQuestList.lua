@@ -256,6 +256,12 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
         end
     )
     tab.btnRolePlay:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 4, 4)
+    tab.btnRolePlay:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_ROLE_PLAY"))
+    end)
+    tab.btnRolePlay:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.btnRoleMaster = CreateStyledButton(
         PANEL_NAME .. "_RoleMasterBtn",
@@ -268,6 +274,12 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
         end
     )
     tab.btnRoleMaster:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 168, 4)
+    tab.btnRoleMaster:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_ROLE_MASTER"))
+    end)
+    tab.btnRoleMaster:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.newBtn = CreateStyledButton(
         PANEL_NAME .. "_NewBtn",
