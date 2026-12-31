@@ -283,7 +283,7 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
             end
         end
     )
-    tab.chkTargetLocRequired:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 110, 117)
+    tab.chkTargetLocRequired:SetAnchor(LEFT, lblLocHeader, RIGHT, 16, 0)
     tab.chkTargetLocRequired:SetMouseEnabled(true)
     tab.chkTargetLocRequired:SetHandler("OnMouseEnter", function(ctrl)
         ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("NOTE_TARGET_LOC_REQUIRED"))
@@ -555,11 +555,11 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
 
     local limits = Addon.Constants.TEXT_LIMITS
 
-    local discDivider = WINDOW_MANAGER:CreateControl(panelName .. "_DiscParchmentDivider", discBody, CT_BACKDROP)
-    discDivider:SetDimensions(510, 1)
+    local discDivider = WINDOW_MANAGER:CreateControl(panelName .. "_DiscParchmentDivider", discBody, CT_TEXTURE)
+    discDivider:SetDimensions(510, 4)
     discDivider:SetAnchor(TOPLEFT, discMsgBg, BOTTOMLEFT, 0, 12)
-    discDivider:SetCenterColor(0.65, 0.54, 0.28, 0.55)
-    discDivider:SetEdgeColor(0, 0, 0, 0)
+    discDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
+    if discDivider.SetAlpha then discDivider:SetAlpha(0.5) end
 
     local lblDiscParchHeader = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentHeader", discBody, CT_LABEL)
     lblDiscParchHeader:SetDimensions(510, 22)
@@ -582,14 +582,14 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
 
     local lblDiscParchmentMedium = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentMedium", discBody, CT_LABEL)
     lblDiscParchmentMedium:SetDimensions(180, 20)
-    lblDiscParchmentMedium:SetAnchor(TOPLEFT, discBody, TOPLEFT, 0, 224)
+    lblDiscParchmentMedium:SetAnchor(TOPLEFT, tab.chkDiscParchmentEnabled, BOTTOMLEFT, -2, 10)
     if lblDiscParchmentMedium.SetFont then lblDiscParchmentMedium:SetFont("ZoFontGameBold") end
     lblDiscParchmentMedium:SetText(Addon.Locale:Get("LABEL_PARCHMENT_MEDIUM"))
     tab.lblDiscParchmentMedium = lblDiscParchmentMedium
 
     local discParchmentDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_DiscParchmentMediumDropdown", discBody, "ZO_ComboBox")
     discParchmentDropdown:SetDimensions(180, 28)
-    discParchmentDropdown:SetAnchor(TOPLEFT, discBody, TOPLEFT, 0, 246)
+    discParchmentDropdown:SetAnchor(TOPLEFT, lblDiscParchmentMedium, BOTTOMLEFT, 0, 2)
     tab.discParchmentMediumDropdown = discParchmentDropdown
 
     local discParchmentCombo = ZO_ComboBox_ObjectFromContainer(discParchmentDropdown)
@@ -610,7 +610,7 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
 
     local lblDiscParchmentTitle = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentTitle", discBody, CT_LABEL)
     lblDiscParchmentTitle:SetDimensions(318, 20)
-    lblDiscParchmentTitle:SetAnchor(TOPLEFT, discBody, TOPLEFT, 192, 224)
+    lblDiscParchmentTitle:SetAnchor(TOPLEFT, lblDiscParchmentMedium, TOPRIGHT, 12, 0)
     if lblDiscParchmentTitle.SetFont then lblDiscParchmentTitle:SetFont("ZoFontGameBold") end
     lblDiscParchmentTitle:SetText(Addon.Locale:Get("LABEL_DIALOGUE_PARCHMENT_TITLE"))
     tab.lblDiscParchmentTitle = lblDiscParchmentTitle
@@ -625,12 +625,12 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
             end
         end
     )
-    discParchmentTitleBg:SetAnchor(TOPLEFT, discBody, TOPLEFT, 192, 246)
+    discParchmentTitleBg:SetAnchor(TOPLEFT, lblDiscParchmentTitle, BOTTOMLEFT, 0, 2)
     tab.discParchmentTitleBg = discParchmentTitleBg
     tab.discParchmentTitleEdit = discParchmentTitleEdit
 
     local lblDiscParchmentBody = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentBody", discBody, CT_LABEL)
-    lblDiscParchmentBody:SetAnchor(TOPLEFT, discBody, TOPLEFT, 0, 284)
+    lblDiscParchmentBody:SetAnchor(TOPLEFT, discParchmentDropdown, BOTTOMLEFT, 0, 10)
     if lblDiscParchmentBody.SetFont then lblDiscParchmentBody:SetFont("ZoFontGameBold") end
     lblDiscParchmentBody:SetText(Addon.Locale:Get("LABEL_DIALOGUE_PARCHMENT_BODY"))
     tab.lblDiscParchmentBody = lblDiscParchmentBody
@@ -645,7 +645,7 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
             end
         end
     )
-    discParchmentBodyBg:SetAnchor(TOPLEFT, discBody, TOPLEFT, 0, 306)
+    discParchmentBodyBg:SetAnchor(TOPLEFT, lblDiscParchmentBody, BOTTOMLEFT, 0, 2)
     tab.discParchmentBodyBg = discParchmentBodyBg
     tab.discParchmentBodyEdit = discParchmentBodyEdit
 end
@@ -743,7 +743,7 @@ local function CreateDialogueTab(dlgBody, panelName, suffix, buttonX, onSelect)
     container:SetAlpha(0)
     container:SetHidden(true)
 
-    return btn, btn, container, nil
+    return btn, container
 end
 
 function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
@@ -751,7 +751,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     local CreateCheckButton = Addon.JournalWidgets.CreateCheckButton
     local limits = Addon.Constants.TEXT_LIMITS
 
-    local mainHeaderBg, mainHeaderBtn, mainContainer, mainTimeline = CreateDialogueTab(
+    local mainHeaderBtn, mainContainer = CreateDialogueTab(
         dlgBody, panelName, "Main", 0,
         function()
             if Addon.JournalEditorPane and Addon.JournalEditorPane.ToggleDialogueAccordion then
@@ -761,11 +761,9 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     )
     mainContainer:SetAlpha(1)
     mainContainer:SetHidden(false)
-    tab.dlgMainHeaderBg = mainHeaderBg
+    tab.dlgMainHeaderBg = mainHeaderBtn
     tab.btnDlgMainAccordion = mainHeaderBtn
     tab.dlgMainBodyContainer = mainContainer
-    tab.dlgMainTimeline = mainTimeline
-    tab.dlgMainOpenPercentage = 1
     tab.dlgMainIsOpen = true
 
     tab.chkDialogueRequired = CreateCheckButton(
@@ -841,7 +839,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgAnnouncementBg = dlgAnnouncementBg
     tab.dlgAnnouncementEdit = dlgAnnouncementEdit
 
-    local vampireHeaderBg, vampireHeaderBtn, vampireContainer, vampireTimeline = CreateDialogueTab(
+    local vampireHeaderBtn, vampireContainer = CreateDialogueTab(
         dlgBody, panelName, "Vampire", 172,
         function()
             if Addon.JournalEditorPane and Addon.JournalEditorPane.ToggleDialogueAccordion then
@@ -849,11 +847,9 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             end
         end
     )
-    tab.dlgVampireHeaderBg = vampireHeaderBg
+    tab.dlgVampireHeaderBg = vampireHeaderBtn
     tab.btnDlgVampireAccordion = vampireHeaderBtn
     tab.dlgVampireBodyContainer = vampireContainer
-    tab.dlgVampireTimeline = vampireTimeline
-    tab.dlgVampireOpenPercentage = 0
     tab.dlgVampireIsOpen = false
 
     tab.chkDlgVampireAltEnabled = CreateCheckButton(
@@ -890,7 +886,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgVampireAltTextBg = dlgVampireAltTextBg
     tab.dlgVampireAltTextEdit = dlgVampireAltTextEdit
 
-    local parchmentHeaderBg, parchmentHeaderBtn, parchmentContainer, parchmentTimeline = CreateDialogueTab(
+    local parchmentHeaderBtn, parchmentContainer = CreateDialogueTab(
         dlgBody, panelName, "Parchment", 344,
         function()
             if Addon.JournalEditorPane and Addon.JournalEditorPane.ToggleDialogueAccordion then
@@ -898,11 +894,9 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             end
         end
     )
-    tab.dlgParchmentHeaderBg = parchmentHeaderBg
+    tab.dlgParchmentHeaderBg = parchmentHeaderBtn
     tab.btnDlgParchmentAccordion = parchmentHeaderBtn
     tab.dlgParchmentBodyContainer = parchmentContainer
-    tab.dlgParchmentTimeline = parchmentTimeline
-    tab.dlgParchmentOpenPercentage = 0
     tab.dlgParchmentIsOpen = false
 
     tab.chkDlgParchmentEnabled = CreateCheckButton(
@@ -1053,7 +1047,7 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
         "/esoui/art/buttons/large_uparrow_down.dds",
         "/esoui/art/buttons/large_uparrow_over.dds",
         "/esoui/art/buttons/large_uparrow_disabled.dds",
-        string.format(Addon.Locale:Get("TOOLTIP_MOVE_FLOW_UP"), Addon.Locale:Get("BTN_FLOW_MOVE_UP")),
+        Addon.Locale:Get("TOOLTIP_MOVE_FLOW_UP"),
         function() MoveSelectedFlow(-1) end
     )
     tab.btnMoveFlowUp:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 76)
@@ -1064,7 +1058,7 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
         "/esoui/art/buttons/large_downarrow_down.dds",
         "/esoui/art/buttons/large_downarrow_over.dds",
         "/esoui/art/buttons/large_downarrow_disabled.dds",
-        string.format(Addon.Locale:Get("TOOLTIP_MOVE_FLOW_DOWN"), Addon.Locale:Get("BTN_FLOW_MOVE_DOWN")),
+        Addon.Locale:Get("TOOLTIP_MOVE_FLOW_DOWN"),
         function() MoveSelectedFlow(1) end
     )
     tab.btnMoveFlowDown:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 38, 76)

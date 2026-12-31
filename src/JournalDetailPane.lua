@@ -343,7 +343,7 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
     tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
     tab.btnReadParchment:SetHidden(true)
 
-    tab.btnResendReport = CreateStyledButton(panelName .. "_BtnResendReport", contentParent, 180, 32, Addon.Locale:Get("BTN_RESEND_REPORT"), function()
+    tab.btnResendReport = CreateStyledButton(panelName .. "_BtnResendReport", contentParent, 160, 32, Addon.Locale:Get("BTN_RESEND_REPORT"), function()
         tab:ResendSelectedQuestReport()
     end)
     tab.btnResendReport:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
@@ -765,6 +765,15 @@ local function RenderEmptyDetailPane(tab)
     if tab.detailDialoguesText then
         tab.detailDialoguesText:SetText("")
         tab.detailDialoguesText:SetHidden(true)
+    end
+    if tab.detailDlgParchmentsHeader then tab.detailDlgParchmentsHeader:SetHidden(true) end
+    if type(tab.detailDlgParchmentButtons) == "table" then
+        for _, btn in ipairs(tab.detailDlgParchmentButtons) do
+            btn._rpqDialogueIndex = nil
+            btn._rpqParchmentIndex = nil
+            btn._rpqParchmentKind = nil
+            btn:SetHidden(true)
+        end
     end
     if tab.detailCompletionHeader then tab.detailCompletionHeader:SetHidden(true) end
     if tab.detailCompletionText then

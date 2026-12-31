@@ -403,7 +403,7 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
 
     local listScroll = WINDOW_MANAGER:CreateControlFromVirtual(PANEL_NAME .. "_ListScroll", leftCol, "ZO_ScrollContainer")
     listScroll:SetDimensions(328, 560)
-    listScroll:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 0, 42)
+    listScroll:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 0, 72)
     listScroll:SetAnchor(BOTTOMRIGHT, leftCol, BOTTOMRIGHT, -12, -44)
     listScroll:SetHidden(true)
     tab.listScroll = listScroll

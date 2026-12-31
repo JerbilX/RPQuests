@@ -340,6 +340,18 @@ function EditorPane.LayoutSections(tab)
     if tab.editorSubTabBar then
         tab.editorSubTabBar:SetHidden(not hasSubTabs)
     end
+    local dividerY = hasSubTabs and 66 or 38
+    local scrollY = hasSubTabs and 74 or 46
+    local scrollHeight = hasSubTabs and EDITOR_SCROLL_HEIGHT or (EDITOR_SCROLL_HEIGHT + 28)
+    if tab.editorActiveTabDivider then
+        tab.editorActiveTabDivider:ClearAnchors()
+        tab.editorActiveTabDivider:SetAnchor(TOPLEFT, tab.editorPane, TOPLEFT, 0, dividerY)
+    end
+    if tab.editorScroll then
+        tab.editorScroll:ClearAnchors()
+        tab.editorScroll:SetAnchor(TOPLEFT, tab.editorPane, TOPLEFT, 0, scrollY)
+        tab.editorScroll:SetDimensions(550, scrollHeight)
+    end
 
     for _, sec in ipairs(tab.editorSections) do
         local isActive = (sec.key == activeKey)
@@ -364,7 +376,7 @@ function EditorPane.LayoutSections(tab)
     end
 
     if tab.editorScrollChild and activeSec then
-        tab.editorScrollChild:SetDimensions(526, math.max(EDITOR_SCROLL_HEIGHT, (activeSec.bodyHeight or 0) + 8))
+        tab.editorScrollChild:SetDimensions(526, math.max(scrollHeight, (activeSec.bodyHeight or 0) + 8))
     end
 end
 
@@ -818,7 +830,7 @@ local function GetOrCreateFlowRow(tab, index)
         "/esoui/art/buttons/large_uparrow_down.dds",
         "/esoui/art/buttons/large_uparrow_over.dds",
         "/esoui/art/buttons/large_uparrow_disabled.dds",
-        string.format(Addon.Locale:Get("TOOLTIP_MOVE_FLOW_UP"), Addon.Locale:Get("BTN_FLOW_MOVE_UP")),
+        Addon.Locale:Get("TOOLTIP_MOVE_FLOW_UP"),
         function()
             local idx = row.flowIndex
             if not idx then return end
@@ -837,7 +849,7 @@ local function GetOrCreateFlowRow(tab, index)
         "/esoui/art/buttons/large_downarrow_down.dds",
         "/esoui/art/buttons/large_downarrow_over.dds",
         "/esoui/art/buttons/large_downarrow_disabled.dds",
-        string.format(Addon.Locale:Get("TOOLTIP_MOVE_FLOW_DOWN"), Addon.Locale:Get("BTN_FLOW_MOVE_DOWN")),
+        Addon.Locale:Get("TOOLTIP_MOVE_FLOW_DOWN"),
         function()
             local idx = row.flowIndex
             if not idx then return end
@@ -1114,36 +1126,24 @@ end
 local DIALOGUE_ACCORDIONS = {
     main = {
         fullHeight = 328,
-        pctKey = "dlgMainOpenPercentage",
         openKey = "dlgMainIsOpen",
         containerKey = "dlgMainBodyContainer",
-        timelineKey = "dlgMainTimeline",
         btnKey = "btnDlgMainAccordion",
         localeKey = "LABEL_DIALOGUE_ACCORDION_DIALOGUE",
-        followScroll = false,
-        defaultOpen = true,
     },
     vampire = {
         fullHeight = 204,
-        pctKey = "dlgVampireOpenPercentage",
         openKey = "dlgVampireIsOpen",
         containerKey = "dlgVampireBodyContainer",
-        timelineKey = "dlgVampireTimeline",
         btnKey = "btnDlgVampireAccordion",
         localeKey = "LABEL_DIALOGUE_ACCORDION_VAMPIRE",
-        followScroll = false,
-        defaultOpen = false,
     },
     parchment = {
         fullHeight = 322,
-        pctKey = "dlgParchmentOpenPercentage",
         openKey = "dlgParchmentIsOpen",
         containerKey = "dlgParchmentBodyContainer",
-        timelineKey = "dlgParchmentTimeline",
         btnKey = "btnDlgParchmentAccordion",
         localeKey = "LABEL_DIALOGUE_ACCORDION_PARCHMENT",
-        followScroll = true,
-        defaultOpen = false,
     },
 }
 
@@ -1174,7 +1174,6 @@ local function ApplyDialogueSubTab(tab, activeKey, selectedDlg)
     for key, cfg in pairs(DIALOGUE_ACCORDIONS) do
         local isActive = (key == activeKey)
         tab[cfg.openKey] = isActive
-        tab[cfg.pctKey] = isActive and 1 or 0
         local container = tab[cfg.containerKey]
         if container then
             container:SetDimensions(510, isActive and cfg.fullHeight or 0)
