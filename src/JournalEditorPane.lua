@@ -214,7 +214,7 @@ function EditorPane.Build(tab, parent)
     EditorSections.BuildTargetAreaControls(tab, targetSec.body, panelName)
     EditorSections.BuildTargetConfigControls(tab, targetSec.body, panelName)
 
-    local discoverySec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.discovery, 452)
+    local discoverySec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.discovery, 226)
     EditorSections.BuildDiscoveryControls(tab, discoverySec.body, panelName)
     EditorSections.BuildDiscoveryInputs(tab, discoverySec.body, panelName)
 
@@ -1053,6 +1053,24 @@ local function RefreshEditorDiscoveries(tab, draft)
         tab.lblDiscParchmentMedium,
         discParchEnabled
     )
+    local hideDiscParchFields = not (hasDiscoveries and discParchEnabled)
+    if tab.lblDiscParchmentMedium then tab.lblDiscParchmentMedium:SetHidden(hideDiscParchFields) end
+    if tab.discParchmentMediumDropdown then tab.discParchmentMediumDropdown:SetHidden(hideDiscParchFields) end
+    if tab.lblDiscParchmentTitle then tab.lblDiscParchmentTitle:SetHidden(hideDiscParchFields) end
+    if tab.discParchmentTitleBg then tab.discParchmentTitleBg:SetHidden(hideDiscParchFields) end
+    if tab.lblDiscParchmentBody then tab.lblDiscParchmentBody:SetHidden(hideDiscParchFields) end
+    if tab.discParchmentBodyBg then tab.discParchmentBodyBg:SetHidden(hideDiscParchFields) end
+    local discSec = tab.editorSectionsByKey and tab.editorSectionsByKey["discovery"]
+    if discSec then
+        local targetHeight = hideDiscParchFields and 226 or 452
+        if discSec.bodyHeight ~= targetHeight then
+            discSec.bodyHeight = targetHeight
+            if discSec.body and discSec.body.SetDimensions then
+                discSec.body:SetDimensions(510, targetHeight)
+            end
+            EditorPane.LayoutSections(tab)
+        end
+    end
     if tab.lblDiscParchmentHeader then
         local suffix = discParchEnabled and " |t16:16:/esoui/art/cadwell/check.dds|t" or ""
         tab.lblDiscParchmentHeader:SetText(string.format("|cE8D5A0%s|r%s", Addon.Locale:Get("LABEL_DISCOVERY_ACCORDION_PARCHMENT"), suffix))
