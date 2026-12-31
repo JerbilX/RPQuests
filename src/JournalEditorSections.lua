@@ -746,45 +746,33 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
     tab.btnClearDialogues:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 478, 24)
 end
 
-local function CreateDialogueAccordion(dlgBody, panelName, suffix, anchorTarget, anchorPoint, anchorOffsetY, centerColor, edgeColor, onToggle)
-    local headerBg = WINDOW_MANAGER:CreateControl(panelName .. "_Dlg" .. suffix .. "HeaderBg", dlgBody, CT_BACKDROP)
-    headerBg:SetDimensions(510, 30)
-    headerBg:SetAnchor(TOPLEFT, anchorTarget, anchorPoint, 0, anchorOffsetY)
-    headerBg:SetCenterColor(centerColor[1], centerColor[2], centerColor[3], centerColor[4])
-    headerBg:SetEdgeColor(edgeColor[1], edgeColor[2], edgeColor[3], edgeColor[4])
-
-    local headerBtn = WINDOW_MANAGER:CreateControl(panelName .. "_BtnDlg" .. suffix .. "Accordion", headerBg, CT_BUTTON)
-    headerBtn:SetDimensions(510, 30)
-    headerBtn:SetAnchor(TOPLEFT, headerBg, TOPLEFT, 8, 0)
-    if headerBtn.SetFont then headerBtn:SetFont("ZoFontGameBold") end
-    if headerBtn.SetHorizontalAlignment then headerBtn:SetHorizontalAlignment(TEXT_ALIGN_LEFT) end
-    if headerBtn.SetVerticalAlignment then headerBtn:SetVerticalAlignment(TEXT_ALIGN_CENTER) end
-    headerBtn:SetHandler("OnClicked", function()
-        PlaySound(SOUNDS.DEFAULT_CLICK)
-        onToggle()
-    end)
+local function CreateDialogueTab(dlgBody, panelName, suffix, buttonX, onSelect)
+    local btn = Addon.JournalWidgets.CreateStyledButton(
+        panelName .. "_BtnDlg" .. suffix .. "Accordion",
+        dlgBody,
+        166,
+        28,
+        "",
+        onSelect
+    )
+    btn:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, buttonX, 60)
 
     local container = WINDOW_MANAGER:CreateControl(panelName .. "_Dlg" .. suffix .. "BodyContainer", dlgBody, CT_SCROLL)
     container:SetDimensions(510, 0)
-    container:SetAnchor(TOPLEFT, headerBg, BOTTOMLEFT, 0, 2)
+    container:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 94)
     container:SetAlpha(0)
     container:SetHidden(true)
-    local timeline = ANIMATION_MANAGER:CreateTimelineFromVirtual("ZO_TreeOpenAnimation", container)
 
-    return headerBg, headerBtn, container, timeline
+    return btn, btn, container, nil
 end
 
 function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     local CreateEditBox = Addon.JournalWidgets.CreateEditBoxWithBackdrop
     local CreateCheckButton = Addon.JournalWidgets.CreateCheckButton
     local limits = Addon.Constants.TEXT_LIMITS
-    local neutralCenter = { 0.08, 0.08, 0.11, 0.78 }
-    local neutralEdge = { 0.42, 0.36, 0.22, 0.65 }
-    local vampireCenter = { 0.10, 0.06, 0.08, 0.78 }
-    local vampireEdge = { 0.48, 0.24, 0.28, 0.65 }
 
-    local mainHeaderBg, mainHeaderBtn, mainContainer, mainTimeline = CreateDialogueAccordion(
-        dlgBody, panelName, "Main", dlgBody, TOPLEFT, 60, neutralCenter, neutralEdge,
+    local mainHeaderBg, mainHeaderBtn, mainContainer, mainTimeline = CreateDialogueTab(
+        dlgBody, panelName, "Main", 0,
         function()
             if Addon.JournalEditorPane and Addon.JournalEditorPane.ToggleDialogueAccordion then
                 Addon.JournalEditorPane.ToggleDialogueAccordion(tab, "main")
@@ -873,8 +861,8 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgAnnouncementBg = dlgAnnouncementBg
     tab.dlgAnnouncementEdit = dlgAnnouncementEdit
 
-    local vampireHeaderBg, vampireHeaderBtn, vampireContainer, vampireTimeline = CreateDialogueAccordion(
-        dlgBody, panelName, "Vampire", mainContainer, BOTTOMLEFT, 8, vampireCenter, vampireEdge,
+    local vampireHeaderBg, vampireHeaderBtn, vampireContainer, vampireTimeline = CreateDialogueTab(
+        dlgBody, panelName, "Vampire", 172,
         function()
             if Addon.JournalEditorPane and Addon.JournalEditorPane.ToggleDialogueAccordion then
                 Addon.JournalEditorPane.ToggleDialogueAccordion(tab, "vampire")
@@ -922,8 +910,8 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgVampireAltTextBg = dlgVampireAltTextBg
     tab.dlgVampireAltTextEdit = dlgVampireAltTextEdit
 
-    local parchmentHeaderBg, parchmentHeaderBtn, parchmentContainer, parchmentTimeline = CreateDialogueAccordion(
-        dlgBody, panelName, "Parchment", vampireContainer, BOTTOMLEFT, 8, neutralCenter, neutralEdge,
+    local parchmentHeaderBg, parchmentHeaderBtn, parchmentContainer, parchmentTimeline = CreateDialogueTab(
+        dlgBody, panelName, "Parchment", 344,
         function()
             if Addon.JournalEditorPane and Addon.JournalEditorPane.ToggleDialogueAccordion then
                 Addon.JournalEditorPane.ToggleDialogueAccordion(tab, "parchment")

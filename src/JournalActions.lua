@@ -169,6 +169,7 @@ local function ApplyDraftToEditor(tab, draft)
     if tab.clueEdit then tab.clueEdit:SetText("") end
     tab.completionEdit:SetText(draft.completionMessage or "")
     tab.selectedDialogueIndex = (#(draft.dialogues or {}) > 0) and 1 or nil
+    tab.activeDialogueTab = "main"
     tab.activeEditorTab = "general"
     tab.viewMode = VIEW_MODE.EDITOR
     tab:Refresh()

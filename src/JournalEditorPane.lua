@@ -14,7 +14,7 @@ local Addon = RPQuest
 Addon.JournalEditorPane = {}
 local EditorPane = Addon.JournalEditorPane
 
-local EDITOR_SCROLL_HEIGHT = 406
+local EDITOR_SCROLL_HEIGHT = 432
 local SIZE_COUNTER_DEBOUNCE_NAME = "RPQuest_EditorSizeDebounce"
 local SIZE_COUNTER_DEBOUNCE_MS = 250
 local SIZE_COUNTER_WARN_RATIO = 0.85
@@ -67,11 +67,12 @@ local function BuildTabBar(tab, pane, panelName)
     activeTabLabel:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 2)
     if activeTabLabel.SetFont then activeTabLabel:SetFont("ZoFontWinH3") end
     if activeTabLabel.SetColor then activeTabLabel:SetColor(0.95, 0.88, 0.65, 1) end
+    activeTabLabel:SetHidden(true)
     tab.editorActiveTabLabel = activeTabLabel
 
     local tabBar = WINDOW_MANAGER:CreateControl(panelName .. "_EditorTabBar", pane, CT_CONTROL)
     tabBar:SetDimensions(516, 30)
-    tabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 30)
+    tabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 4)
     tab.editorTabBar = tabBar
     tab.editorTabButtons = {}
     tab.editorGroupButtons = {}
@@ -111,7 +112,7 @@ local function BuildTabBar(tab, pane, panelName)
 
     local subTabBar = WINDOW_MANAGER:CreateControl(panelName .. "_EditorSubTabBar", pane, CT_CONTROL)
     subTabBar:SetDimensions(516, 26)
-    subTabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 62)
+    subTabBar:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 36)
     tab.editorSubTabBar = subTabBar
 
     for _, groupDef in ipairs(groupDefs) do
@@ -152,7 +153,7 @@ local function BuildTabBar(tab, pane, panelName)
 
     local activeTabDivider = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabDivider", pane, CT_TEXTURE)
     activeTabDivider:SetDimensions(512, 4)
-    activeTabDivider:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 92)
+    activeTabDivider:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 66)
     activeTabDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
     tab.editorActiveTabDivider = activeTabDivider
 end
@@ -188,7 +189,7 @@ function EditorPane.Build(tab, parent)
     local scrollContainer = WINDOW_MANAGER.CreateControlFromVirtual
         and WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_EditorScroll", pane, "ZO_ScrollContainer")
     if scrollContainer then
-        scrollContainer:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 100)
+        scrollContainer:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 74)
         scrollContainer:SetDimensions(550, EDITOR_SCROLL_HEIGHT)
         local scrollChild = scrollContainer.GetNamedChild and scrollContainer:GetNamedChild("ScrollChild")
         if scrollChild then
@@ -1026,8 +1027,6 @@ local DISCOVERY_ACCORDIONS = {
     },
 }
 
-local DIALOGUE_BASE_COLLAPSED_HEIGHT = 180
-
 local DIALOGUE_ACCORDIONS = {
     main = {
         fullHeight = 328,
@@ -1162,14 +1161,6 @@ local function SetSubAccordionState(tab, cfg, targetOpen, immediate, sectionKey,
     end
 end
 
-local function ApplyDialogueAccordionProgress(tab, cfg, progress, followScroll)
-    ApplySubAccordionProgress(tab, cfg, progress, followScroll, "dialogue", DIALOGUE_BASE_COLLAPSED_HEIGHT, DIALOGUE_ACCORDIONS)
-end
-
-local function SetDialogueAccordionState(tab, cfg, targetOpen, immediate)
-    SetSubAccordionState(tab, cfg, targetOpen, immediate, "dialogue", DIALOGUE_BASE_COLLAPSED_HEIGHT, DIALOGUE_ACCORDIONS)
-end
-
 function EditorPane.RefreshDiscoveryAccordions(tab)
     for _, cfg in pairs(DISCOVERY_ACCORDIONS) do
         if tab[cfg.openKey] == nil then
@@ -1190,10 +1181,47 @@ function EditorPane.ToggleDiscoveryAccordion(tab, key)
     SetSubAccordionState(tab, cfg, tab[cfg.openKey] ~= true, false, "discovery", DISCOVERY_BASE_COLLAPSED_HEIGHT, DISCOVERY_ACCORDIONS)
 end
 
+local function ApplyDialogueSubTab(tab, activeKey)
+    if not DIALOGUE_ACCORDIONS[activeKey] then
+        activeKey = "main"
+    end
+    tab.activeDialogueTab = activeKey
+    local activeCfg = DIALOGUE_ACCORDIONS[activeKey]
+    for key, cfg in pairs(DIALOGUE_ACCORDIONS) do
+        local isActive = (key == activeKey)
+        tab[cfg.openKey] = isActive
+        tab[cfg.pctKey] = isActive and 1 or 0
+        local container = tab[cfg.containerKey]
+        if container then
+            container:SetDimensions(510, isActive and cfg.fullHeight or 0)
+            container:SetAlpha(isActive and 1 or 0)
+            container:SetHidden(not isActive)
+        end
+        local btn = tab[cfg.btnKey]
+        if btn then
+            local label = Addon.Locale:Get(cfg.localeKey)
+            btn:SetText(isActive and ("|cFFD878" .. label .. "|r") or label)
+            if btn.SetAlpha then
+                btn:SetAlpha(isActive and 1.0 or 0.72)
+            end
+        end
+    end
+    local sec = tab.editorSectionsByKey and tab.editorSectionsByKey.dialogue
+    if sec and activeCfg then
+        local targetHeight = 98 + activeCfg.fullHeight
+        if sec.bodyHeight ~= targetHeight then
+            sec.bodyHeight = targetHeight
+            if sec.body and sec.body.SetDimensions then
+                sec.body:SetDimensions(510, targetHeight)
+            end
+            EditorPane.LayoutSections(tab)
+        end
+    end
+end
+
 function EditorPane.ToggleDialogueAccordion(tab, key)
-    local cfg = DIALOGUE_ACCORDIONS[key]
-    if not cfg then return end
-    SetDialogueAccordionState(tab, cfg, tab[cfg.openKey] ~= true, false)
+    if not DIALOGUE_ACCORDIONS[key] then return end
+    ApplyDialogueSubTab(tab, key)
 end
 
 local function RefreshEditorDialoguesAndOptions(tab, draft)
@@ -1290,14 +1318,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, selectedDlg and (selectedDlg.vampireAltText or "") or "")
 
-    for _, cfg in pairs(DIALOGUE_ACCORDIONS) do
-        if tab[cfg.openKey] == nil then
-            SetDialogueAccordionState(tab, cfg, cfg.defaultOpen, true)
-        else
-            RefreshDialogueAccordionHeader(tab, cfg)
-            ApplyDialogueAccordionProgress(tab, cfg, tab[cfg.pctKey] or (tab[cfg.openKey] and 1 or 0), false)
-        end
-    end
+    ApplyDialogueSubTab(tab, tab.activeDialogueTab or "main")
 
     if tab.stealthComboBox then
         local targetMode = Addon.QuestDraftStore:NormalizeStealthMode(draft.stealthMode, draft.requireUndetected)
