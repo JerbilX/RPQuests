@@ -1015,9 +1015,17 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
     lblFlowHeader:SetText(Addon.Locale:Get("LABEL_FLOW_SECTION"))
     tab.lblFlowHeader = lblFlowHeader
 
+    local lblFlowHint = WINDOW_MANAGER:CreateControl(panelName .. "_LblFlowHint", flowBody, CT_LABEL)
+    lblFlowHint:SetDimensions(510, 34)
+    lblFlowHint:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 20)
+    if lblFlowHint.SetFont then lblFlowHint:SetFont("ZoFontGameSmall") end
+    if lblFlowHint.SetColor then lblFlowHint:SetColor(0.76, 0.76, 0.76, 1) end
+    lblFlowHint:SetText(Addon.Locale:Get("LABEL_FLOW_HINT"))
+    tab.lblFlowHint = lblFlowHint
+
     local lblFlowColumns = WINDOW_MANAGER:CreateControl(panelName .. "_LblFlowColumns", flowBody, CT_LABEL)
     lblFlowColumns:SetDimensions(510, 16)
-    lblFlowColumns:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 20)
+    lblFlowColumns:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 56)
     if lblFlowColumns.SetFont then lblFlowColumns:SetFont("ZoFontGameSmall") end
     if lblFlowColumns.SetColor then lblFlowColumns:SetColor(0.76, 0.76, 0.76, 1) end
     lblFlowColumns:SetText(string.format(
@@ -1030,16 +1038,16 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
     tab.lblFlowColumns = lblFlowColumns
 
     local lblFlowEmpty = WINDOW_MANAGER:CreateControl(panelName .. "_LblFlowEmpty", flowBody, CT_LABEL)
-    lblFlowEmpty:SetDimensions(510, 40)
-    lblFlowEmpty:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 40)
-    if lblFlowEmpty.SetFont then lblFlowEmpty:SetFont("ZoFontGameSmall") end
+    lblFlowEmpty:SetDimensions(510, 44)
+    lblFlowEmpty:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 76)
+    if lblFlowEmpty.SetFont then lblFlowEmpty:SetFont("ZoFontGame") end
     lblFlowEmpty:SetText(Addon.Locale:Get("LABEL_FLOW_EMPTY"))
     tab.lblFlowEmpty = lblFlowEmpty
 
     local lblFlowDetail = WINDOW_MANAGER:CreateControl(panelName .. "_LblFlowDetail", flowBody, CT_LABEL)
-    lblFlowDetail:SetDimensions(510, 22)
-    lblFlowDetail:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 40)
-    if lblFlowDetail.SetFont then lblFlowDetail:SetFont("ZoFontGameSmall") end
+    lblFlowDetail:SetDimensions(510, 24)
+    lblFlowDetail:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 76)
+    if lblFlowDetail.SetFont then lblFlowDetail:SetFont("ZoFontGame") end
     if lblFlowDetail.SetMaxLineCount then lblFlowDetail:SetMaxLineCount(1) end
     if lblFlowDetail.SetWrapMode then lblFlowDetail:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS) end
     tab.lblFlowDetail = lblFlowDetail
@@ -1055,7 +1063,7 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
     end
 
     tab.btnMoveFlowUp = CreateIconButton(
-        panelName .. "_BtnMoveFlowUp", flowBody, 28,
+        panelName .. "_BtnMoveFlowUp", flowBody, 32,
         "/esoui/art/buttons/large_uparrow_up.dds",
         "/esoui/art/buttons/large_uparrow_down.dds",
         "/esoui/art/buttons/large_uparrow_over.dds",
@@ -1063,10 +1071,10 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
         string.format(Addon.Locale:Get("TOOLTIP_MOVE_FLOW_UP"), Addon.Locale:Get("BTN_FLOW_MOVE_UP")),
         function() MoveSelectedFlow(-1) end
     )
-    tab.btnMoveFlowUp:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 40)
+    tab.btnMoveFlowUp:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, 76)
 
     tab.btnMoveFlowDown = CreateIconButton(
-        panelName .. "_BtnMoveFlowDown", flowBody, 28,
+        panelName .. "_BtnMoveFlowDown", flowBody, 32,
         "/esoui/art/buttons/large_downarrow_up.dds",
         "/esoui/art/buttons/large_downarrow_down.dds",
         "/esoui/art/buttons/large_downarrow_over.dds",
@@ -1074,10 +1082,10 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
         string.format(Addon.Locale:Get("TOOLTIP_MOVE_FLOW_DOWN"), Addon.Locale:Get("BTN_FLOW_MOVE_DOWN")),
         function() MoveSelectedFlow(1) end
     )
-    tab.btnMoveFlowDown:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 34, 40)
+    tab.btnMoveFlowDown:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 38, 76)
 
     tab.btnFlowPreviewMap = CreateStyledButton(
-        panelName .. "_BtnFlowPreviewMap", flowBody, 190, 28,
+        panelName .. "_BtnFlowPreviewMap", flowBody, 220, 32,
         Addon.Locale:Get("BTN_FLOW_PREVIEW_MAP"),
         function()
             local idx = tab.selectedFlowIndex
@@ -1090,7 +1098,7 @@ function EditorSections.BuildFlowSection(tab, flowBody, panelName)
             Addon.WorldMapArea:ShowQuestOnMap(draft, { mode = "editor", flowIndex = idx })
         end
     )
-    tab.btnFlowPreviewMap:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 68, 40)
+    tab.btnFlowPreviewMap:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 76, 76)
     tab.btnFlowPreviewMap:SetHandler("OnMouseEnter", function(ctrl)
         ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_FLOW_PREVIEW_MAP"))
     end)

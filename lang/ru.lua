@@ -111,6 +111,7 @@ RPQuest.Locales["ru"] = {
     LABEL_EDITOR_GROUP_OBJECTIVES = "Цели",
     LABEL_EDITOR_GROUP_RULES = "Правила",
     LABEL_FLOW_SECTION = "Поток квеста (упорядоченные шаги):",
+    LABEL_FLOW_HINT = "Упорядочите шаги квеста по порядку. Выберите шаг, чтобы переместить его выше/ниже или показать на карте.",
     LABEL_FLOW_EMPTY = "Шагов пока нет. Захватите цель, точку обнаружения или NPC для диалога, чтобы построить поток.",
     LABEL_FLOW_COL_POSITION = "#",
     LABEL_FLOW_COL_TYPE = "Тип",

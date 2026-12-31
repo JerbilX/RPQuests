@@ -592,9 +592,9 @@ local function TruncateDiscoveryText(text, maxChars)
 end
 
 local FLOW_ROW_WIDTH = 510
-local FLOW_ROW_HEIGHT = 28
-local FLOW_ROW_SPACING = 2
-local FLOW_TOP_OFFSET = 40
+local FLOW_ROW_HEIGHT = 36
+local FLOW_ROW_SPACING = 4
+local FLOW_TOP_OFFSET = 76
 local FLOW_MAX_SUMMARY_CHARS = 72
 
 local FLOW_KIND_LOCALE_KEYS = {
@@ -754,7 +754,7 @@ local function GetOrCreateFlowRow(tab, index)
             tab:RefreshEditorPane()
         end
     )
-    if row.SetFont then row:SetFont("ZoFontGameSmall") end
+    if row.SetFont then row:SetFont("ZoFontGame") end
     if row.SetHorizontalAlignment then row:SetHorizontalAlignment(TEXT_ALIGN_LEFT) end
     if row.SetVerticalAlignment then row:SetVerticalAlignment(TEXT_ALIGN_CENTER) end
     row.flowIndex = nil

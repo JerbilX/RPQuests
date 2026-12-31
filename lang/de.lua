@@ -111,6 +111,7 @@ RPQuest.Locales["de"] = {
     LABEL_EDITOR_GROUP_OBJECTIVES = "Ziele",
     LABEL_EDITOR_GROUP_RULES = "Regeln",
     LABEL_FLOW_SECTION = "Quest-Ablauf (geordnete Schritte):",
+    LABEL_FLOW_HINT = "Ordnet die Quest-Schritte von Anfang bis Ende. Wählt einen Schritt, um ihn zu verschieben oder auf der Karte anzuzeigen.",
     LABEL_FLOW_EMPTY = "Noch keine Schritte. Erfasse ein Ziel, einen Entdeckungspunkt oder einen Dialog-NSC, um den Ablauf zu erstellen.",
     LABEL_FLOW_COL_POSITION = "#",
     LABEL_FLOW_COL_TYPE = "Typ",

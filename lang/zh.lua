@@ -111,6 +111,7 @@ RPQuest.Locales["zh"] = {
     LABEL_EDITOR_GROUP_OBJECTIVES = "目标",
     LABEL_EDITOR_GROUP_RULES = "规则",
     LABEL_FLOW_SECTION = "任务流程（有序步骤）：",
+    LABEL_FLOW_HINT = "按先后顺序排列任务步骤。选中某个步骤可上下移动或在地图上预览其位置。",
     LABEL_FLOW_EMPTY = "尚无步骤。捕获目标、发现点或对话NPC以构建流程。",
     LABEL_FLOW_COL_POSITION = "#",
     LABEL_FLOW_COL_TYPE = "类型",

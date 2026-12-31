@@ -111,6 +111,7 @@ RPQuest.Locales["jp"] = {
     LABEL_EDITOR_GROUP_OBJECTIVES = "目標",
     LABEL_EDITOR_GROUP_RULES = "ルール",
     LABEL_FLOW_SECTION = "クエストフロー（順序付きステップ）:",
+    LABEL_FLOW_HINT = "クエストのステップを順番に並べます。ステップを選択して上下に移動したり、マップ上で場所を確認できます。",
     LABEL_FLOW_EMPTY = "ステップはまだありません。目標、発見ポイント、または会話NPCをキャプチャしてフローを作成してください。",
     LABEL_FLOW_COL_POSITION = "#",
     LABEL_FLOW_COL_TYPE = "種類",

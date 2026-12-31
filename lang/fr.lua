@@ -111,6 +111,7 @@ RPQuest.Locales["fr"] = {
     LABEL_EDITOR_GROUP_OBJECTIVES = "Objectifs",
     LABEL_EDITOR_GROUP_RULES = "Règles",
     LABEL_FLOW_SECTION = "Flux de la quête (étapes ordonnées) :",
+    LABEL_FLOW_HINT = "Ordonnez les étapes de la quête du début à la fin. Sélectionnez une étape pour la déplacer ou la voir sur la carte.",
     LABEL_FLOW_EMPTY = "Aucune étape pour l'instant. Capturez une cible, un point de découverte ou un PNJ de dialogue pour construire le flux.",
     LABEL_FLOW_COL_POSITION = "#",
     LABEL_FLOW_COL_TYPE = "Type",

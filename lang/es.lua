@@ -111,6 +111,7 @@ RPQuest.Locales["es"] = {
     LABEL_EDITOR_GROUP_OBJECTIVES = "Objetivos",
     LABEL_EDITOR_GROUP_RULES = "Reglas",
     LABEL_FLOW_SECTION = "Flujo de la misión (pasos ordenados):",
+    LABEL_FLOW_HINT = "Ordena los pasos de tu misión de principio a fin. Selecciona un paso para subirlo, bajarlo o ver su ubicación en el mapa.",
     LABEL_FLOW_EMPTY = "Aún no hay pasos. Captura un objetivo, un punto de descubrimiento o un NPC de diálogo para construir el flujo.",
     LABEL_FLOW_COL_POSITION = "#",
     LABEL_FLOW_COL_TYPE = "Tipo",

@@ -111,6 +111,7 @@ RPQuest.Locales["en"] = {
     LABEL_EDITOR_GROUP_OBJECTIVES = "Objectives",
     LABEL_EDITOR_GROUP_RULES = "Rules",
     LABEL_FLOW_SECTION = "Quest Flow (ordered steps):",
+    LABEL_FLOW_HINT = "Order your quest steps from first to last. Select a step to move it up or down, or preview its location on the map.",
     LABEL_FLOW_EMPTY = "No steps yet. Capture a target, discovery point, or dialogue NPC to build the flow.",
     LABEL_FLOW_COL_POSITION = "#",
     LABEL_FLOW_COL_TYPE = "Type",
