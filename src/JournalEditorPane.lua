@@ -83,7 +83,7 @@ local function BuildTabBar(tab, pane, panelName)
     end
 
     local groupDefs = Addon.Constants.UI.EDITOR_GROUPS or {}
-    local groupWidths = { 116, 152, 114, 114 }
+    local groupWidths = { 168, 180, 156 }
     local groupX = 0
     for i, groupDef in ipairs(groupDefs) do
         local width = groupWidths[i] or 124

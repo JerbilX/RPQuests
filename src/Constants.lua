@@ -175,7 +175,7 @@ Addon.Constants = {
             {
                 key = "general",
                 localeKey = "LABEL_EDITOR_GROUP_GENERAL",
-                sections = { "general", "presentation" },
+                sections = { "general", "presentation", "rules" },
             },
             {
                 key = "objectives",
@@ -186,11 +186,6 @@ Addon.Constants = {
                 key = "flow",
                 localeKey = "LABEL_EDITOR_TAB_FLOW",
                 sections = { "flow" },
-            },
-            {
-                key = "rules",
-                localeKey = "LABEL_EDITOR_GROUP_RULES",
-                sections = { "rules" },
             },
         },
         EDITOR_TABS = {
