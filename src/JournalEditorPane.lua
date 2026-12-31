@@ -211,7 +211,7 @@ function EditorPane.Build(tab, parent)
     local generalSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.general, 360)
     EditorSections.BuildBaseFields(tab, generalSec.body, panelName)
 
-    local targetSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.target, 364)
+    local targetSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.target, 260)
     EditorSections.BuildTargetAreaControls(tab, targetSec.body, panelName)
     EditorSections.BuildTargetConfigControls(tab, targetSec.body, panelName)
 
@@ -470,11 +470,15 @@ local function RefreshTargetDropdown(tab, targets, hasTargets)
     end
 end
 
-local function RefreshTargetMessageControls(tab, selTarget, hasTargets)
-    Addon.JournalWidgets.SetEditBoxEnabled(tab.targetCustomBg, tab.targetCustomEdit, hasTargets)
+local function RefreshTargetMessageControls(tab, selTarget, hasTargets, isLocRequired)
+    if tab.lblTargetCustomMsg then tab.lblTargetCustomMsg:SetHidden(isLocRequired) end
+    if tab.targetCustomBg then tab.targetCustomBg:SetHidden(isLocRequired) end
+    Addon.JournalWidgets.SetEditBoxEnabled(tab.targetCustomBg, tab.targetCustomEdit, hasTargets and not isLocRequired)
     SyncUnfocusedEdit(tab.targetCustomEdit, selTarget and selTarget.customMessage or "")
 
-    Addon.JournalWidgets.SetEditBoxEnabled(tab.targetInLocBg, tab.targetInLocEdit, hasTargets)
+    if tab.lblTargetInLocMsg then tab.lblTargetInLocMsg:SetHidden(not isLocRequired) end
+    if tab.targetInLocBg then tab.targetInLocBg:SetHidden(not isLocRequired) end
+    Addon.JournalWidgets.SetEditBoxEnabled(tab.targetInLocBg, tab.targetInLocEdit, hasTargets and isLocRequired)
     SyncUnfocusedEdit(tab.targetInLocEdit, selTarget and selTarget.customMessageInLocation or "")
 end
 
@@ -518,8 +522,12 @@ local function RefreshEditorTargetConfig(tab, draft)
     end
 
     SetButtonEnabled(tab.btnCaptureTargetLoc, hasTargets)
+    if tab.btnClearTargetLoc then tab.btnClearTargetLoc:SetHidden(not hasTargetLoc) end
     SetButtonEnabled(tab.btnClearTargetLoc, hasTargetLoc)
 
+    if tab.targetLocRadDropdown then
+        tab.targetLocRadDropdown:SetHidden(not hasTargetLoc)
+    end
     if tab.targetLocRadComboBox then
         local discRadii = Addon.Constants.DISCOVERY_RADIUS
         local curTargetRad = (selTarget and selTarget.radius) or discRadii.MEDIUM
@@ -529,7 +537,7 @@ local function RefreshEditorTargetConfig(tab, draft)
         end, true)
     end
 
-    RefreshTargetMessageControls(tab, selTarget, hasTargets)
+    RefreshTargetMessageControls(tab, selTarget, hasTargets, isLocRequired)
 end
 
 function EditorPane.RefreshDiscoveryMessageIndicator(tab, draft)

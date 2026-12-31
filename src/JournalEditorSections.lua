@@ -224,6 +224,24 @@ function EditorSections.BuildTargetAreaControls(tab, targetBody, panelName)
     )
     tab.btnClearTargets:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 478, 0)
 
+    local lblAreaSize = WINDOW_MANAGER:CreateControl(panelName .. "_LblAreaSize", targetBody, CT_LABEL)
+    lblAreaSize:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 40)
+    if lblAreaSize.SetFont then lblAreaSize:SetFont("ZoFontGameBold") end
+    lblAreaSize:SetText(Addon.Locale:Get("LABEL_AREA_SIZE"))
+    tab.lblAreaSize = lblAreaSize
+
+    local areaSizeDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_AreaSizeDropdown", targetBody, "ZO_ComboBox")
+    areaSizeDropdown:SetDimensions(220, 28)
+    areaSizeDropdown:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 62)
+    tab.areaSizeDropdown = areaSizeDropdown
+
+    tab.areaSizeComboBox = PopulateRadiusComboBox(areaSizeDropdown, Addon.Constants.AREA_RADIUS, "areaRadius", function(radiusVal)
+        local idx = tab.selectedTargetIndex
+        if idx then
+            Addon.QuestRepository:UpdateDraftTarget(idx, { areaRadius = radiusVal })
+        end
+    end)
+
     tab.chkTargetOptional = CreateCheckButton(
         panelName .. "_ChkTargetOptional", targetBody,
         Addon.Locale:Get("CHK_TARGET_OPTIONAL"),
@@ -234,25 +252,7 @@ function EditorSections.BuildTargetAreaControls(tab, targetBody, panelName)
             end
         end
     )
-    tab.chkTargetOptional:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 2, 36)
-
-    local lblAreaSize = WINDOW_MANAGER:CreateControl(panelName .. "_LblAreaSize", targetBody, CT_LABEL)
-    lblAreaSize:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 66)
-    if lblAreaSize.SetFont then lblAreaSize:SetFont("ZoFontGameBold") end
-    lblAreaSize:SetText(Addon.Locale:Get("LABEL_AREA_SIZE"))
-    tab.lblAreaSize = lblAreaSize
-
-    local areaSizeDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_AreaSizeDropdown", targetBody, "ZO_ComboBox")
-    areaSizeDropdown:SetDimensions(220, 28)
-    areaSizeDropdown:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 88)
-    tab.areaSizeDropdown = areaSizeDropdown
-
-    tab.areaSizeComboBox = PopulateRadiusComboBox(areaSizeDropdown, Addon.Constants.AREA_RADIUS, "areaRadius", function(radiusVal)
-        local idx = tab.selectedTargetIndex
-        if idx then
-            Addon.QuestRepository:UpdateDraftTarget(idx, { areaRadius = radiusVal })
-        end
-    end)
+    tab.chkTargetOptional:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 248, 66)
 end
 
 local function BuildTargetLocationControls(tab, targetBody, panelName)
@@ -263,12 +263,12 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
 
     local locDivider = WINDOW_MANAGER:CreateControl(panelName .. "_TargetLocDivider", targetBody, CT_TEXTURE)
     locDivider:SetDimensions(510, 4)
-    locDivider:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 128)
+    locDivider:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 104)
     locDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
     tab.targetLocDivider = locDivider
 
     local lblLocHeader = WINDOW_MANAGER:CreateControl(panelName .. "_LblTargetLocHeader", targetBody, CT_LABEL)
-    lblLocHeader:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 140)
+    lblLocHeader:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 116)
     if lblLocHeader.SetFont then lblLocHeader:SetFont("ZoFontGameBold") end
     lblLocHeader:SetText(Addon.Locale:Get("LABEL_TARGET_LOC_SECTION"))
     tab.lblTargetLocHeader = lblLocHeader
@@ -283,15 +283,14 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
             end
         end
     )
-    tab.chkTargetLocRequired:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 110, 141)
-
-    local lblLocNote = WINDOW_MANAGER:CreateControl(panelName .. "_LblTargetLocNote", targetBody, CT_LABEL)
-    lblLocNote:SetDimensions(510, 34)
-    lblLocNote:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 166)
-    if lblLocNote.SetFont then lblLocNote:SetFont("ZoFontGameSmall") end
-    if lblLocNote.SetColor then lblLocNote:SetColor(0.76, 0.76, 0.76, 1) end
-    lblLocNote:SetText(Addon.Locale:Get("NOTE_TARGET_LOC_REQUIRED"))
-    tab.lblTargetLocNote = lblLocNote
+    tab.chkTargetLocRequired:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 110, 117)
+    tab.chkTargetLocRequired:SetMouseEnabled(true)
+    tab.chkTargetLocRequired:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("NOTE_TARGET_LOC_REQUIRED"))
+    end)
+    tab.chkTargetLocRequired:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.btnCaptureTargetLoc = CreateStyledButton(panelName .. "_BtnCaptureTargetLoc", targetBody, 140, 28, Addon.Locale:Get("BTN_CAPTURE_TARGET_LOC"), function()
         local idx = tab.selectedTargetIndex
@@ -308,7 +307,7 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
             Addon.Announcements:ShowAlert(Addon.Locale:Get("ALERT_TARGET_LOC_CAPTURED", updated.name or "", meters), false)
         end
     end)
-    tab.btnCaptureTargetLoc:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 206)
+    tab.btnCaptureTargetLoc:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 148)
 
     tab.btnClearTargetLoc = CreateIconButton(
         panelName .. "_BtnClearTargetLoc", targetBody, 28,
@@ -323,11 +322,11 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
             end
         end
     )
-    tab.btnClearTargetLoc:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 148, 206)
+    tab.btnClearTargetLoc:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 148, 148)
 
     local locRadDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_TargetLocRadDropdown", targetBody, "ZO_ComboBox")
     locRadDropdown:SetDimensions(180, 28)
-    locRadDropdown:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 184, 206)
+    locRadDropdown:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 184, 148)
     tab.targetLocRadDropdown = locRadDropdown
 
     tab.targetLocRadComboBox = PopulateRadiusComboBox(locRadDropdown, Addon.Constants.DISCOVERY_RADIUS, "locRadius", function(radiusVal)
@@ -337,7 +336,7 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
     end)
 
     local lblTargetCustomMsg = WINDOW_MANAGER:CreateControl(panelName .. "_LblTargetCustomMsg", targetBody, CT_LABEL)
-    lblTargetCustomMsg:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 246)
+    lblTargetCustomMsg:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 192)
     if lblTargetCustomMsg.SetFont then lblTargetCustomMsg:SetFont("ZoFontGameBold") end
     lblTargetCustomMsg:SetText(Addon.Locale:Get("OPT_TARGET_MSG_ELIMINATION"))
     tab.lblTargetCustomMsg = lblTargetCustomMsg
@@ -351,14 +350,15 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
             end
         end
     )
-    targetCustomBg:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 266)
+    targetCustomBg:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 212)
     tab.targetCustomBg = targetCustomBg
     tab.targetCustomEdit = targetCustomEdit
 
     local lblTargetInLocMsg = WINDOW_MANAGER:CreateControl(panelName .. "_LblTargetInLocMsg", targetBody, CT_LABEL)
-    lblTargetInLocMsg:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 304)
+    lblTargetInLocMsg:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 192)
     if lblTargetInLocMsg.SetFont then lblTargetInLocMsg:SetFont("ZoFontGameBold") end
     lblTargetInLocMsg:SetText(Addon.Locale:Get("OPT_TARGET_MSG_IN_LOCATION"))
+    lblTargetInLocMsg:SetHidden(true)
     tab.lblTargetInLocMsg = lblTargetInLocMsg
 
     local targetInLocBg, targetInLocEdit = CreateEditBox(
@@ -370,7 +370,8 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
             end
         end
     )
-    targetInLocBg:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 324)
+    targetInLocBg:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 212)
+    targetInLocBg:SetHidden(true)
     tab.targetInLocBg = targetInLocBg
     tab.targetInLocEdit = targetInLocEdit
 end
