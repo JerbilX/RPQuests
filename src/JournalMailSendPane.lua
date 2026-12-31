@@ -70,12 +70,24 @@ function MailSendPane.Build(tab, parent)
         tab:OnConfirmSendMailClicked()
     end)
     tab.btnConfirmMailSend:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 340)
+    tab.btnConfirmMailSend:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_MAIL_SEND_CONFIRM"))
+    end)
+    tab.btnConfirmMailSend:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.btnCancelMailSend = CreateStyledButton(panelName .. "_BtnCancelMailSend", pane, 155, 36, Addon.Locale:Get("BTN_CANCEL"), function()
         tab.viewMode = tab.VIEW_MODE.DETAIL
         tab:Refresh()
     end)
     tab.btnCancelMailSend:SetAnchor(TOPLEFT, pane, TOPLEFT, 175, 340)
+    tab.btnCancelMailSend:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_MAIL_SEND_CANCEL"))
+    end)
+    tab.btnCancelMailSend:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     Addon.JournalWidgets.RegisterTabChain({
         tab.mailRecEdit,

@@ -33,12 +33,8 @@ end
 local function GetGroupBadge(draft, groupDef)
     if not groupDef then return "" end
     if groupDef.key == "objectives" then
-        local total = #(draft.targets or {}) + #(draft.discoveries or {}) + #(draft.dialogues or {})
-        if total > 0 then
-            if Addon.QuestRepository:HasMissingDiscoveryMessage(draft) then
-                return string.format(" |cFF5555[%d!]|r", total)
-            end
-            return string.format(" |c33FF33[%d]|r", total)
+        if Addon.QuestRepository:HasMissingDiscoveryMessage(draft) then
+            return " |cFF5555[!]|r"
         end
         return ""
     end

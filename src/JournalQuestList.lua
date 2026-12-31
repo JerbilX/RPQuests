@@ -402,6 +402,12 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
         end
     )
     tab.newBtn:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 4, 38)
+    tab.newBtn:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_NEW_QUEST"))
+    end)
+    tab.newBtn:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.shareProfileBtn = CreateStyledButton(
         PANEL_NAME .. "_ShareProfileBtn",
@@ -452,6 +458,12 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
         end
     )
     chkAutoOpen:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -10)
+    chkAutoOpen:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_AUTO_OPEN_ON_RECEIVE"))
+    end)
+    chkAutoOpen:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
     local chkLabel = chkAutoOpen.GetNamedChild and chkAutoOpen:GetNamedChild("Label")
     if chkLabel and chkLabel.SetWidth then
         chkLabel:SetWidth(280)
