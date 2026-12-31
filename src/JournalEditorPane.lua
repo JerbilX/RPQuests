@@ -1181,9 +1181,27 @@ function EditorPane.ToggleDiscoveryAccordion(tab, key)
     SetSubAccordionState(tab, cfg, tab[cfg.openKey] ~= true, false, "discovery", DISCOVERY_BASE_COLLAPSED_HEIGHT, DISCOVERY_ACCORDIONS)
 end
 
-local function ApplyDialogueSubTab(tab, activeKey)
+local function IsDialogueSubTabConfigured(selectedDlg, key)
+    if not selectedDlg then return false end
+    if key == "main" then
+        local clue = (selectedDlg.clue or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local resp = (selectedDlg.response or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        return clue ~= "" or resp ~= ""
+    elseif key == "vampire" then
+        return selectedDlg.vampireAltEnabled == true
+    elseif key == "parchment" then
+        return selectedDlg.parchmentEnabled == true
+    end
+    return false
+end
+
+local function ApplyDialogueSubTab(tab, activeKey, selectedDlg)
     if not DIALOGUE_ACCORDIONS[activeKey] then
         activeKey = "main"
+    end
+    if selectedDlg == nil and tab.selectedDialogueIndex then
+        local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft()
+        selectedDlg = draft and draft.dialogues and draft.dialogues[tab.selectedDialogueIndex] or nil
     end
     tab.activeDialogueTab = activeKey
     local activeCfg = DIALOGUE_ACCORDIONS[activeKey]
@@ -1199,8 +1217,11 @@ local function ApplyDialogueSubTab(tab, activeKey)
         end
         local btn = tab[cfg.btnKey]
         if btn then
+            local checkMarkup = IsDialogueSubTabConfigured(selectedDlg, key)
+                and " |t16:16:/esoui/art/cadwell/check.dds|t"
+                or ""
             local label = Addon.Locale:Get(cfg.localeKey)
-            btn:SetText(isActive and ("|cFFD878" .. label .. "|r") or label)
+            btn:SetText((isActive and ("|cFFD878" .. label .. "|r") or label) .. checkMarkup)
             if btn.SetAlpha then
                 btn:SetAlpha(isActive and 1.0 or 0.72)
             end
@@ -1318,7 +1339,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, selectedDlg and (selectedDlg.vampireAltText or "") or "")
 
-    ApplyDialogueSubTab(tab, tab.activeDialogueTab or "main")
+    ApplyDialogueSubTab(tab, tab.activeDialogueTab or "main", selectedDlg)
 
     if tab.stealthComboBox then
         local targetMode = Addon.QuestDraftStore:NormalizeStealthMode(draft.stealthMode, draft.requireUndetected)
