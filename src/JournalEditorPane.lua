@@ -45,8 +45,6 @@ local function GetGroupBadge(draft, groupDef)
         return EditorPane.GetSectionBadge(draft, "flow")
     elseif groupDef.key == "rules" then
         return EditorPane.GetSectionBadge(draft, "rules")
-    elseif groupDef.key == "general" then
-        return EditorPane.GetSectionBadge(draft, "presentation")
     end
     return ""
 end
