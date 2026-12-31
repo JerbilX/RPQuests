@@ -32,7 +32,8 @@ RPQuest.Locales["de"] = {
 
     -- Buttons
     BTN_NEW_QUEST = "+ Neu",
-    BTN_SHARE_WORLD_PROFILE = "Weltprofil teilen",
+    BTN_SHARE_WORLD_PROFILE = "DLC- & Kartenprofil senden",
+    TOOLTIP_SHARE_WORLD_PROFILE = "Sendet deinen DLC-Zugang und Kartenstand an einen Spielleiter zur Kompatibilitätsprüfung.",
     DLG_SHARE_WORLD_PROFILE_TITLE = "Weltprofil teilen",
     DLG_SHARE_WORLD_PROFILE_TEXT = "Gib den @Konto-Namen des Masters ein, um dein DLC- & POI-Profil zu senden:",
     BTN_ACTIVATE = "Aktivieren",
@@ -398,8 +399,8 @@ RPQuest.Locales["de"] = {
     WORLD_PROFILE_STATUS_GREEN = "Weltprofil (%s): Kompatibel (DLC & Phasing OK).",
     WORLD_PROFILE_STATUS_RED_DLC = "Weltprofil (%s): Fehlender DLC-/Kapitel-Zugang!",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "Weltprofil (%s): Abweichendes Karten-Phasing/POI-Status erkannt.",
-    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "Weltprofil: Kein POI-Snapshot für Charakter %s gespeichert.",
-    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "Weltprofil: Noch kein Profil für %s gespeichert.",
+    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "Kein POI-Snapshot für %s. Bitte den Spieler, sein Profil unter Quests zu senden.",
+    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "Kein DLC-/Kartenprofil für %s. Bitte den Spieler, es unter Quests zu senden.",
     ALERT_CAPTURE_WARN_MISSING_DLC = "RPQuest-Warnung: %s fehlt der DLC-Zugang für diese Zone.",
     ALERT_CAPTURE_WARN_PHASING = "RPQuest-Warnung: %s hat an diesem POI ein anderes Phasing.",
     PREFLIGHT_WARN_MISSING_DLC = "Warnung: Deinem Konto fehlt der DLC-/Kapitel-Zugang für eine Quest-Zone.",

@@ -32,7 +32,8 @@ RPQuest.Locales["en"] = {
 
     -- Buttons
     BTN_NEW_QUEST = "+ New",
-    BTN_SHARE_WORLD_PROFILE = "Share World Profile",
+    BTN_SHARE_WORLD_PROFILE = "Send DLC & Map Profile",
+    TOOLTIP_SHARE_WORLD_PROFILE = "Send your DLC access and map phasing snapshot to a Quest Master so they can check quest compatibility.",
     DLG_SHARE_WORLD_PROFILE_TITLE = "Share World Profile",
     DLG_SHARE_WORLD_PROFILE_TEXT = "Enter the @Master account name to send your DLC & POI profile:",
     BTN_ACTIVATE = "Set Active",
@@ -398,8 +399,8 @@ RPQuest.Locales["en"] = {
     WORLD_PROFILE_STATUS_GREEN = "World Profile (%s): Compatible (DLC & phasing OK).",
     WORLD_PROFILE_STATUS_RED_DLC = "World Profile (%s): Missing required DLC/Chapter access!",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "World Profile (%s): Different map phasing/POI state detected.",
-    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "World Profile: No POI snapshot cached for character %s.",
-    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "World Profile: No cached profile for %s yet.",
+    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "No POI snapshot for %s yet. Ask them to send their DLC & Map Profile from Quests.",
+    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "No DLC & Map Profile for %s yet. Ask them to send it from Quests.",
     ALERT_CAPTURE_WARN_MISSING_DLC = "RPQuest Warning: %s lacks DLC access for this zone.",
     ALERT_CAPTURE_WARN_PHASING = "RPQuest Warning: %s has different map phasing at this POI.",
     PREFLIGHT_WARN_MISSING_DLC = "Warning: Your account lacks DLC/Chapter access for a quest zone.",

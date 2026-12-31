@@ -32,7 +32,8 @@ RPQuest.Locales["zh"] = {
 
     -- Buttons
     BTN_NEW_QUEST = "+ 新建",
-    BTN_SHARE_WORLD_PROFILE = "分享世界档案",
+    BTN_SHARE_WORLD_PROFILE = "发送 DLC 与地图档案",
+    TOOLTIP_SHARE_WORLD_PROFILE = "向主持人发送你的 DLC 权限与地图进度快照，以便检查任务兼容性。",
     DLG_SHARE_WORLD_PROFILE_TITLE = "分享世界档案",
     DLG_SHARE_WORLD_PROFILE_TEXT = "输入要发送 DLC 与 POI 档案的 @Master 账号名：",
     BTN_ACTIVATE = "设为追踪",
@@ -398,8 +399,8 @@ RPQuest.Locales["zh"] = {
     WORLD_PROFILE_STATUS_GREEN = "世界档案 (%s)：兼容（DLC 与位面状态正常）。",
     WORLD_PROFILE_STATUS_RED_DLC = "世界档案 (%s)：缺少所需 DLC/章节访问权限！",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "世界档案 (%s)：检测到地图位面/POI 状态不一致。",
-    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "世界档案：尚未缓存角色 %s 的 POI 快照。",
-    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "世界档案：尚未收到 %s 的档案。",
+    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "尚未收到 %s 的 POI 快照。请对方从「任务」页发送。",
+    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "尚未收到 %s 的 DLC/地图档案。请对方从「任务」页发送。",
     ALERT_CAPTURE_WARN_MISSING_DLC = "RPQuest 警告：%s 缺少此区域的 DLC 访问权限。",
     ALERT_CAPTURE_WARN_PHASING = "RPQuest 警告：%s 在此 POI 的位面状态不同。",
     PREFLIGHT_WARN_MISSING_DLC = "警告：您的账号缺少任务所在区域的 DLC/章节访问权限。",

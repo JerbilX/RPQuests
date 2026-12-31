@@ -32,7 +32,8 @@ RPQuest.Locales["ru"] = {
 
     -- Buttons
     BTN_NEW_QUEST = "+ Новое",
-    BTN_SHARE_WORLD_PROFILE = "Отправить профиль мира",
+    BTN_SHARE_WORLD_PROFILE = "Отправить профиль DLC и карты",
+    TOOLTIP_SHARE_WORLD_PROFILE = "Отправляет доступ к DLC и состояние карты мастеру для проверки совместимости квестов.",
     DLG_SHARE_WORLD_PROFILE_TITLE = "Отправить профиль мира",
     DLG_SHARE_WORLD_PROFILE_TEXT = "Введите имя аккаунта @Master для отправки профиля DLC и POI:",
     BTN_ACTIVATE = "Отслеживать",
@@ -398,8 +399,8 @@ RPQuest.Locales["ru"] = {
     WORLD_PROFILE_STATUS_GREEN = "Профиль мира (%s): Совместимо (DLC и фазирование ОК).",
     WORLD_PROFILE_STATUS_RED_DLC = "Профиль мира (%s): Нет доступа к требуемому DLC/главе!",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "Профиль мира (%s): Обнаружено отличие фазирования/статуса POI.",
-    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "Профиль мира: Нет снимка POI для персонажа %s.",
-    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "Профиль мира: Профиль для %s ещё не сохранён.",
+    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "Нет снимка POI для %s. Попросите отправить профиль из вкладки Квесты.",
+    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "Нет профиля DLC/карты для %s. Попросите отправить его из вкладки Квесты.",
     ALERT_CAPTURE_WARN_MISSING_DLC = "Предупреждение RPQuest: у %s нет доступа к DLC этой зоны.",
     ALERT_CAPTURE_WARN_PHASING = "Предупреждение RPQuest: у %s другое фазирование в этой точке POI.",
     PREFLIGHT_WARN_MISSING_DLC = "Предупреждение: У вашей учётной записи нет доступа к DLC/главе зоны задания.",

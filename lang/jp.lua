@@ -32,7 +32,8 @@ RPQuest.Locales["jp"] = {
 
     -- Buttons
     BTN_NEW_QUEST = "+ 新規",
-    BTN_SHARE_WORLD_PROFILE = "ワールドプロフィール共有",
+    BTN_SHARE_WORLD_PROFILE = "DLC・マップ情報を送信",
+    TOOLTIP_SHARE_WORLD_PROFILE = "クエストの互換性確認のため、DLC所持状況とマップ状態をマスターへ送信します。",
     DLG_SHARE_WORLD_PROFILE_TITLE = "ワールドプロフィールを共有",
     DLG_SHARE_WORLD_PROFILE_TEXT = "DLCとPOIプロフィールを送信する @Master アカウント名を入力してください：",
     BTN_ACTIVATE = "追跡する",
@@ -398,8 +399,8 @@ RPQuest.Locales["jp"] = {
     WORLD_PROFILE_STATUS_GREEN = "ワールドプロファイル (%s): 互換性あり (DLC・フェージングOK)。",
     WORLD_PROFILE_STATUS_RED_DLC = "ワールドプロファイル (%s): 必要なDLC/チャプターへのアクセスがありません！",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "ワールドプロファイル (%s): マップのフェージング/POI状態が異なります。",
-    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "ワールドプロファイル: キャラクター %s のPOIスナップショットがありません。",
-    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "ワールドプロファイル: %s のプロファイルがまだありません。",
+    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "%s のPOIスナップショットがありません。クエスト画面から送信してもらってください。",
+    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "%s のDLC・マップ情報がまだありません。クエスト画面から送信してもらってください。",
     ALERT_CAPTURE_WARN_MISSING_DLC = "RPQuest 警告: %s はこのゾーンのDLCアクセス権がありません。",
     ALERT_CAPTURE_WARN_PHASING = "RPQuest 警告: %s はこのPOIで異なるフェージング状態にあります。",
     PREFLIGHT_WARN_MISSING_DLC = "警告: クエストゾーンに必要なDLC/チャプターへのアクセス権がありません。",

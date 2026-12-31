@@ -32,7 +32,8 @@ RPQuest.Locales["es"] = {
 
     -- Buttons
     BTN_NEW_QUEST = "+ Nueva",
-    BTN_SHARE_WORLD_PROFILE = "Compartir Perfil de Mundo",
+    BTN_SHARE_WORLD_PROFILE = "Enviar perfil DLC y mapa",
+    TOOLTIP_SHARE_WORLD_PROFILE = "Envía tu acceso a DLC y estado de mapa a un Master para que verifique compatibilidad antes de mandarte misiones.",
     DLG_SHARE_WORLD_PROFILE_TITLE = "Compartir Perfil de Mundo",
     DLG_SHARE_WORLD_PROFILE_TEXT = "Introduce el @Cuenta del Master para enviar tu perfil de DLCs y POIs:",
     BTN_ACTIVATE = "Activar",
@@ -398,8 +399,8 @@ RPQuest.Locales["es"] = {
     WORLD_PROFILE_STATUS_GREEN = "Perfil de Mundo (%s): Compatible (DLC y phasing OK).",
     WORLD_PROFILE_STATUS_RED_DLC = "Perfil de Mundo (%s): ¡Sin acceso al DLC/Capítulo requerido!",
     WORLD_PROFILE_STATUS_YELLOW_PHASING = "Perfil de Mundo (%s): Phasing/estado de POI distinto detectado.",
-    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "Perfil de Mundo: Sin snapshot de POIs guardado para %s.",
-    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "Perfil de Mundo: Aún no hay ficha guardada para %s.",
+    WORLD_PROFILE_STATUS_YELLOW_NO_CHAR = "Sin snapshot de mapa para %s. Pedile que envíe su perfil desde Misiones.",
+    WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE = "Sin perfil DLC/mapa de %s. Pedile que lo envíe desde Misiones.",
     ALERT_CAPTURE_WARN_MISSING_DLC = "Aviso RPQuest: %s no tiene acceso al DLC de esta zona.",
     ALERT_CAPTURE_WARN_PHASING = "Aviso RPQuest: %s tiene distinto phasing en este POI.",
     PREFLIGHT_WARN_MISSING_DLC = "Advertencia: Tu cuenta no tiene acceso al DLC/Capítulo de una zona de la misión.",

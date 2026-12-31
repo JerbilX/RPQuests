@@ -367,7 +367,7 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     tab.newBtn = CreateStyledButton(
         PANEL_NAME .. "_NewBtn",
         leftCol,
-        130,
+        324,
         28,
         Addon.Locale:Get("BTN_NEW_QUEST"),
         function()
@@ -379,7 +379,7 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     tab.shareProfileBtn = CreateStyledButton(
         PANEL_NAME .. "_ShareProfileBtn",
         leftCol,
-        186,
+        324,
         28,
         Addon.Locale:Get("BTN_SHARE_WORLD_PROFILE"),
         function()
@@ -391,7 +391,13 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
             ZO_Dialogs_ShowDialog("RPQUEST_SHARE_WORLD_PROFILE", nil, { initialEditText = defaultMaster })
         end
     )
-    tab.shareProfileBtn:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 142, 38)
+    tab.shareProfileBtn:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 4, 38)
+    tab.shareProfileBtn:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_SHARE_WORLD_PROFILE"))
+    end)
+    tab.shareProfileBtn:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.rowBindings = {}
 
@@ -495,10 +501,10 @@ function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
         end
     end
     if tab.newBtn then tab.newBtn:SetHidden(not isMasterMode) end
-    if tab.shareProfileBtn then tab.shareProfileBtn:SetHidden(not isMasterMode) end
+    if tab.shareProfileBtn then tab.shareProfileBtn:SetHidden(isMasterMode) end
     if tab.listScroll and tab.leftCol then
         tab.listScroll:ClearAnchors()
-        tab.listScroll:SetAnchor(TOPLEFT, tab.leftCol, TOPLEFT, 0, isMasterMode and 72 or 42)
+        tab.listScroll:SetAnchor(TOPLEFT, tab.leftCol, TOPLEFT, 0, 72)
         tab.listScroll:SetAnchor(BOTTOMRIGHT, tab.leftCol, BOTTOMRIGHT, -12, -44)
     end
 
