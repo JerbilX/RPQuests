@@ -574,9 +574,13 @@ return function(T)
             hideTooltipCalls = hideTooltipCalls + 1
         end
         tab.editorTabButtons.general:FireHandler("OnMouseEnter")
-        AssertEqual(shownTooltipText, RPQuest.Locale:Get("LABEL_EDITOR_TAB_GENERAL"), "Hovering General tab icon shows tooltip with section name")
+        AssertEqual(shownTooltipText, RPQuest.Locale:Get("TOOLTIP_EDITOR_TAB_GENERAL"), "Hovering Details sub-tab shows explanatory tooltip")
         tab.editorTabButtons.general:FireHandler("OnMouseExit")
         AssertEqual(hideTooltipCalls, 1, "Mouse exit hides tooltip")
+        tab.editorGroupButtons.general:FireHandler("OnMouseEnter")
+        AssertEqual(shownTooltipText, RPQuest.Locale:Get("TOOLTIP_EDITOR_GROUP_GENERAL"), "Hovering General group tab shows explanatory tooltip")
+        tab.editorGroupButtons.general:FireHandler("OnMouseExit")
+        AssertEqual(hideTooltipCalls, 2, "Mouse exit hides group tab tooltip")
         ZO_Tooltips_ShowTextTooltip = origShowTooltip
         ZO_Tooltips_HideTextTooltip = origHideTooltip
 

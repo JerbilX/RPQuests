@@ -59,6 +59,22 @@ local function HookSizeCounterOnEdits(tab, edits)
     end
 end
 
+local GROUP_TOOLTIP_KEYS = {
+    general = "TOOLTIP_EDITOR_GROUP_GENERAL",
+    objectives = "TOOLTIP_EDITOR_GROUP_OBJECTIVES",
+    flow = "TOOLTIP_EDITOR_TAB_FLOW",
+}
+
+local TAB_TOOLTIP_KEYS = {
+    general = "TOOLTIP_EDITOR_TAB_GENERAL",
+    presentation = "TOOLTIP_EDITOR_TAB_PRESENTATION",
+    rules = "TOOLTIP_EDITOR_TAB_RULES",
+    target = "TOOLTIP_EDITOR_TAB_TARGETS",
+    discovery = "TOOLTIP_EDITOR_TAB_DISCOVERIES",
+    dialogue = "TOOLTIP_EDITOR_TAB_DIALOGUES",
+    flow = "TOOLTIP_EDITOR_TAB_FLOW",
+}
+
 local function BuildTabBar(tab, pane, panelName)
     local activeTabLabel = WINDOW_MANAGER:CreateControl(panelName .. "_EditorActiveTabLabel", pane, CT_LABEL)
     activeTabLabel:SetDimensions(510, 24)
@@ -99,6 +115,17 @@ local function BuildTabBar(tab, pane, panelName)
         )
         btn:SetAnchor(TOPLEFT, tabBar, TOPLEFT, groupX, 0)
         btn._groupDef = groupDef
+        btn:SetHandler("OnMouseEnter", function(ctrl)
+            local tipKey = GROUP_TOOLTIP_KEYS[groupDef.key]
+            if tipKey then
+                local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft() or {}
+                local badge = GetGroupBadge(draft, groupDef)
+                ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get(tipKey) .. badge)
+            end
+        end)
+        btn:SetHandler("OnMouseExit", function()
+            ZO_Tooltips_HideTextTooltip()
+        end)
         tab.editorGroupButtons[groupDef.key] = btn
         if #(groupDef.sections or {}) == 1 then
             local onlyKey = groupDef.sections[1]
@@ -136,8 +163,10 @@ local function BuildTabBar(tab, pane, panelName)
                     subBtn._groupKey = groupDef.key
                     subBtn:SetHandler("OnMouseEnter", function(ctrl)
                         local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft() or {}
+                        local tipKey = TAB_TOOLTIP_KEYS[secKey]
                         local badge = EditorPane.GetSectionBadge(draft, secKey)
-                        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get(tabDef.localeKey) .. badge)
+                        local text = tipKey and Addon.Locale:Get(tipKey) or Addon.Locale:Get(tabDef.localeKey)
+                        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, text .. badge)
                     end)
                     subBtn:SetHandler("OnMouseExit", function()
                         ZO_Tooltips_HideTextTooltip()
