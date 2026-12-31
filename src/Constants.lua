@@ -21,7 +21,7 @@ Addon.Constants = {
     METADATA = {
         NAME = "RPQuest",
         TITLE = "RPQuest",
-        VERSION = "2.5.0",
+        VERSION = "2.5.1",
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {
@@ -111,6 +111,10 @@ Addon.Constants = {
         PREPARED = "prepared",
         RECEIVED = "received",
     },
+    JOURNAL_ROLE_MODE = {
+        PLAY = "play",
+        MASTER = "master",
+    },
     QUEST_STATUS = {
         OFFERED = "offered",
         ACTIVE = "active",
@@ -167,56 +171,31 @@ Addon.Constants = {
         ICON_TAB_DISABLED = "EsoUI/Art/Journal/journal_quests_tabIcon_disabled.dds",
         ICON_QUEST = "EsoUI/Art/Compass/quest_icon_assisted.dds",
         DIVIDER_TEXTURE = "EsoUI/Art/Quest/questJournal_divider.dds",
-        EDITOR_TABS = {
+        EDITOR_GROUPS = {
             {
                 key = "general",
-                localeKey = "LABEL_EDITOR_TAB_GENERAL",
-                normal = "/esoui/art/journal/journal_tabicon_quest_up.dds",
-                pressed = "/esoui/art/journal/journal_tabicon_quest_down.dds",
-                over = "/esoui/art/journal/journal_tabicon_quest_over.dds",
+                localeKey = "LABEL_EDITOR_GROUP_GENERAL",
+                sections = { "general", "presentation", "rules" },
             },
             {
-                key = "target",
-                localeKey = "LABEL_EDITOR_TAB_TARGETS",
-                normal = "/esoui/art/worldmap/map_indexicon_locations_up.dds",
-                pressed = "/esoui/art/worldmap/map_indexicon_locations_down.dds",
-                over = "/esoui/art/worldmap/map_indexicon_locations_over.dds",
-            },
-            {
-                key = "discovery",
-                localeKey = "LABEL_EDITOR_TAB_DISCOVERIES",
-                normal = "/esoui/art/journal/journal_tabicon_antiquities_up.dds",
-                pressed = "/esoui/art/journal/journal_tabicon_antiquities_down.dds",
-                over = "/esoui/art/journal/journal_tabicon_antiquities_over.dds",
-            },
-            {
-                key = "dialogue",
-                localeKey = "LABEL_EDITOR_TAB_DIALOGUES",
-                normal = "/esoui/art/chatwindow/chat_cs_up.dds",
-                pressed = "/esoui/art/chatwindow/chat_cs_down.dds",
-                over = "/esoui/art/chatwindow/chat_cs_over.dds",
+                key = "objectives",
+                localeKey = "LABEL_EDITOR_GROUP_OBJECTIVES",
+                sections = { "target", "discovery", "dialogue" },
             },
             {
                 key = "flow",
                 localeKey = "LABEL_EDITOR_TAB_FLOW",
-                normal = "/esoui/art/worldmap/map_indexicon_quests_up.dds",
-                pressed = "/esoui/art/worldmap/map_indexicon_quests_down.dds",
-                over = "/esoui/art/worldmap/map_indexicon_quests_over.dds",
+                sections = { "flow" },
             },
-            {
-                key = "rules",
-                localeKey = "LABEL_EDITOR_TAB_RULES",
-                normal = "/esoui/art/skillsadvisor/advisor_tabicon_settings_up.dds",
-                pressed = "/esoui/art/skillsadvisor/advisor_tabicon_settings_down.dds",
-                over = "/esoui/art/skillsadvisor/advisor_tabicon_settings_over.dds",
-            },
-            {
-                key = "presentation",
-                localeKey = "LABEL_EDITOR_TAB_PRESENTATION",
-                normal = "/esoui/art/journal/journal_tabicon_lorelibrary_up.dds",
-                pressed = "/esoui/art/journal/journal_tabicon_lorelibrary_down.dds",
-                over = "/esoui/art/journal/journal_tabicon_lorelibrary_over.dds",
-            },
+        },
+        EDITOR_TABS = {
+            { key = "general", localeKey = "LABEL_EDITOR_TAB_GENERAL" },
+            { key = "target", localeKey = "LABEL_EDITOR_TAB_TARGETS" },
+            { key = "discovery", localeKey = "LABEL_EDITOR_TAB_DISCOVERIES" },
+            { key = "dialogue", localeKey = "LABEL_EDITOR_TAB_DIALOGUES" },
+            { key = "flow", localeKey = "LABEL_EDITOR_TAB_FLOW" },
+            { key = "rules", localeKey = "LABEL_EDITOR_TAB_RULES" },
+            { key = "presentation", localeKey = "LABEL_EDITOR_TAB_PRESENTATION" },
         },
     },
 }

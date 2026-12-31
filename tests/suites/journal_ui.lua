@@ -212,7 +212,7 @@ return function(T)
         AssertTrue(RPQuest.JournalTab.listScroll ~= nil, "listScroll ZO_ScrollContainer created")
         AssertEqual(RPQuest.JournalTab.listScroll._template, "ZO_ScrollContainer", "listScroll uses ZO_ScrollContainer")
         AssertEqual(RPQuest.JournalTab.listScroll:IsHidden(), false, "listScroll is visible after Refresh")
-        AssertEqual(#RPQuest.JournalTab.rowBindings, 19, "All 16 quests plus section headers are bound without 15-row cap")
+        AssertEqual(#RPQuest.JournalTab.rowBindings, 17, "All 16 prepared quests plus Preparing header are bound without 15-row cap")
         local _, childHeight = RPQuest.JournalTab.listScrollChild:GetDimensions()
         AssertTrue(childHeight >= 16 * 30 + 30, "listScrollChild height expands to fit all rows")
     end)
@@ -541,26 +541,26 @@ return function(T)
         AssertEqual(sections.dialogue.body:IsHidden(), true, "Dialogue tab starts hidden")
         AssertEqual(sections.rules.body:IsHidden(), true, "Rules tab starts hidden")
         AssertEqual(sections.presentation.body:IsHidden(), true, "Presentation tab starts hidden")
-        AssertTrue(tab.editorActiveTabLabel:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_GENERAL"), 1, true) ~= nil, "Active tab title displays General")
+        AssertTrue(tab.editorTabButtons.general:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_GENERAL"), 1, true) ~= nil, "Active tab button displays Details")
 
-        -- Switching to discovery shows only discovery and updates active tab title
+        -- Switching to discovery shows only discovery and updates active tab button
         tab:SelectEditorTab("discovery")
         AssertEqual(tab.activeEditorTab, "discovery", "activeEditorTab updated to discovery")
         AssertEqual(sections.general.body:IsHidden(), true, "General tab hides when discovery is selected")
         AssertEqual(sections.discovery.body:IsHidden(), false, "Discovery tab becomes visible when selected")
         AssertEqual(sections.target.body:IsHidden(), true, "Target tab remains hidden")
-        AssertTrue(tab.editorActiveTabLabel:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_DISCOVERIES"), 1, true) ~= nil, "Active tab title displays Discoveries")
+        AssertTrue(tab.editorTabButtons.discovery:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_DISCOVERIES"), 1, true) ~= nil, "Active tab button displays Discoveries")
 
         -- Switching to rules and presentation works exclusively
         tab:SelectEditorTab("rules")
         AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery tab hides when rules is selected")
         AssertEqual(sections.rules.body:IsHidden(), false, "Rules tab becomes visible")
-        AssertTrue(tab.editorActiveTabLabel:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_RULES"), 1, true) ~= nil, "Active tab title displays Rules & Gameplay")
+        AssertTrue(tab.editorTabButtons.rules:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_RULES"), 1, true) ~= nil, "Active tab button displays Rules & Gameplay")
 
         tab:SelectEditorTab("presentation")
         AssertEqual(sections.rules.body:IsHidden(), true, "Rules tab hides when presentation is selected")
         AssertEqual(sections.presentation.body:IsHidden(), false, "Presentation tab becomes visible")
-        AssertTrue(tab.editorActiveTabLabel:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_PRESENTATION"), 1, true) ~= nil, "Active tab title displays Presentation")
+        AssertTrue(tab.editorTabButtons.presentation:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_PRESENTATION"), 1, true) ~= nil, "Active tab button displays Presentation")
 
         -- Hovering over a tab icon button shows native tooltip with section name and badge
         local origShowTooltip = ZO_Tooltips_ShowTextTooltip
@@ -574,9 +574,13 @@ return function(T)
             hideTooltipCalls = hideTooltipCalls + 1
         end
         tab.editorTabButtons.general:FireHandler("OnMouseEnter")
-        AssertEqual(shownTooltipText, RPQuest.Locale:Get("LABEL_EDITOR_TAB_GENERAL"), "Hovering General tab icon shows tooltip with section name")
+        AssertEqual(shownTooltipText, RPQuest.Locale:Get("TOOLTIP_EDITOR_TAB_GENERAL"), "Hovering Details sub-tab shows explanatory tooltip")
         tab.editorTabButtons.general:FireHandler("OnMouseExit")
         AssertEqual(hideTooltipCalls, 1, "Mouse exit hides tooltip")
+        tab.editorGroupButtons.general:FireHandler("OnMouseEnter")
+        AssertEqual(shownTooltipText, RPQuest.Locale:Get("TOOLTIP_EDITOR_GROUP_GENERAL"), "Hovering General group tab shows explanatory tooltip")
+        tab.editorGroupButtons.general:FireHandler("OnMouseExit")
+        AssertEqual(hideTooltipCalls, 2, "Mouse exit hides group tab tooltip")
         ZO_Tooltips_ShowTextTooltip = origShowTooltip
         ZO_Tooltips_HideTextTooltip = origHideTooltip
 
@@ -908,7 +912,7 @@ return function(T)
         local tab = RPQuest.JournalTab
         AssertEqual(tab.btnCaptureTargetLoc:IsHidden(), false, "btnCaptureTargetLoc visible when target exists")
         AssertTrue((tab.btnCaptureTargetLoc:GetText() or "") ~= "", "btnCaptureTargetLoc has label")
-        AssertEqual(tab.btnClearTargetLoc:IsHidden(), false, "btnClearTargetLoc visible before location capture")
+        AssertEqual(tab.btnClearTargetLoc:IsHidden(), true, "btnClearTargetLoc hidden before location capture")
         AssertEqual(tab.btnClearTargetLoc:IsEnabled(), false, "btnClearTargetLoc disabled before location capture")
         AssertEqual(tab.chkTargetLocRequired:IsHidden(), false, "chkTargetLocRequired visible before location capture")
         AssertEqual(tab.chkTargetLocRequired:IsEnabled(), false, "chkTargetLocRequired disabled before location capture")
@@ -1004,42 +1008,20 @@ return function(T)
         AssertEqual(secMissions.childContainer:GetAlpha(), 1, "Missions childContainer alpha = 1")
         AssertEqual(secPreparing.childContainer:IsHidden(), true, "Preparing childContainer starts hidden")
 
-        -- 1. Toggle Preparing while visible -> Missions collapses with EaseIn, Preparing expands with EaseOut
+        -- 1. Switch to Master mode (hidden snap) then toggle Sent while visible
+        tab.panel:SetHidden(true)
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
         tab:ToggleSection("preparing")
-        AssertEqual(secMissions.timeline:IsPlaying(), true, "Missions collapse timeline starts playing")
-        AssertEqual(secPreparing.timeline:IsPlaying(), true, "Preparing expand timeline starts playing")
-
-        -- Step halfway through the 300ms animation (rawProgress = 0.5)
-        secMissions.timeline:StepTo(0.5)
-        secPreparing.timeline:StepTo(0.5)
-        AssertEqual(secMissions.openPercentage, 0.25, "Missions uses ZO_EaseInQuadratic at 0.5 -> 0.25")
-        AssertEqual(secMissions.childContainer:GetHeight(), 15, "Missions height interpolates to 15 (0.25 * 60)")
-        AssertEqual(secMissions.childContainer:GetAlpha(), 0.5, "Missions alpha interpolates to 0.5")
-        AssertEqual(secPreparing.openPercentage, 0.75, "Preparing uses ZO_EaseOutQuadratic at 0.5 -> 0.75")
-        AssertEqual(secPreparing.childContainer:GetHeight(), 23, "Preparing height interpolates to round(0.75 * 30) = 23")
-        AssertEqual(secPreparing.childContainer:GetAlpha(), 0.5, "Preparing alpha interpolates to 0.5")
-
-        -- Check dynamic Y-anchor of Sent header shifts smoothly during animation
-        local _, _, _, _, _, sentYMid = secSent.headerBtn:GetAnchor(1)
-        -- showcase header (30) + missions header (30) + missions children (15) + preparing header (30) + preparing children (23) = 128
-        AssertEqual(sentYMid, 128, "Sent header Y-anchor tracks animated heights of sections above")
-
-        -- Finish animations
-        secMissions.timeline:StepTo(0)
-        secPreparing.timeline:StepTo(1)
-        AssertEqual(secMissions.timeline:IsPlaying(), false, "Missions timeline stops at 0")
-        AssertEqual(secMissions.childContainer:IsHidden(), true, "Missions childContainer hides at 0")
-        AssertEqual(secPreparing.timeline:IsPlaying(), false, "Preparing timeline stops at 1")
-        AssertEqual(secPreparing.childContainer:GetHeight(), 30, "Preparing height reaches full 30")
-        AssertEqual(secPreparing.childContainer:GetAlpha(), 1, "Preparing alpha reaches 1")
-
-        -- 2. Reversing mid-animation when toggling Sent while Preparing is still animating
+        tab.panel:SetHidden(false)
         tab:ToggleSection("sent")
         AssertEqual(secPreparing.timeline:IsPlaying(), true, "Preparing starts collapsing")
         AssertEqual(secSent.timeline:IsPlaying(), true, "Sent starts expanding")
         secPreparing.timeline:StepTo(0.5)
         secSent.timeline:StepTo(0.5)
-        -- Reverse back to Preparing mid-flight
+        AssertEqual(secPreparing.openPercentage, 0.25, "Preparing uses ZO_EaseInQuadratic at 0.5 -> 0.25")
+        AssertEqual(secSent.openPercentage, 0.75, "Sent uses ZO_EaseOutQuadratic at 0.5 -> 0.75")
+
+        -- 2. Reverse back to Preparing mid-flight
         tab:ToggleSection("preparing")
         AssertEqual(secPreparing.isOpen, true, "Preparing reverses back to open mid-animation")
         AssertEqual(secPreparing.timeline._direction, 1, "Preparing timeline direction flips forward")
@@ -1756,24 +1738,28 @@ return function(T)
         AssertEqual(draft.targets[1].areaRadius, RPQuest.Constants.AREA_RADIUS.SMALL, "Target 1 areaRadius updated to SMALL")
         AssertEqual(draft.targets[2].areaRadius, RPQuest.Constants.AREA_RADIUS.MEDIUM, "Target 2 areaRadius remains MEDIUM")
 
-        -- 5. Two optional elimination message EditBoxes: both enabled regardless of locationRequired
+        -- 5. Contextual elimination message EditBox: customMessage visible when locationRequired=false
         AssertEqual(tab.targetMsgDropdown, nil, "3-state targetMsgDropdown removed")
         AssertEqual(tab.targetCustomEdit._disabled, false, "targetCustomEdit enabled when target selected")
-        AssertEqual(tab.targetInLocEdit._disabled, false, "targetInLocEdit enabled when target selected (even with locationRequired=false)")
+        AssertEqual(tab.targetCustomBg:IsHidden(), false, "targetCustomBg visible when locationRequired=false")
+        AssertEqual(tab.targetInLocBg:IsHidden(), true, "targetInLocBg hidden when locationRequired=false")
+        AssertEqual(tab.targetInLocEdit._disabled, true, "targetInLocEdit disabled while hidden")
         tab.targetCustomEdit:SetText("General kill msg")
         tab.targetCustomEdit:FireHandler("OnTextChanged")
         AssertEqual(draft.targets[1].customMessage, "General kill msg", "targetCustomEdit writes to customMessage")
-        tab.targetInLocEdit:SetText("In location msg")
-        tab.targetInLocEdit:FireHandler("OnTextChanged")
-        AssertEqual(draft.targets[1].customMessageInLocation, "In location msg", "targetInLocEdit writes to customMessageInLocation")
 
-        -- 6. Capture location & set Required -> both EditBoxes remain enabled and preserve values
+        -- 6. Capture location & set Required -> switches to targetInLocEdit and preserves customMessage value
         RPQuest.QuestRepository:CaptureDraftTargetLocation(1, 381, 10000, 20000, 1500)
         tab:RefreshEditorPane()
         tab.chkTargetLocRequired:FireHandler("OnClicked")
         AssertEqual(draft.targets[1].locationRequired, true, "chkTargetLocRequired sets locationRequired=true")
-        AssertEqual(tab.targetCustomEdit._disabled, false, "targetCustomEdit remains enabled when locationRequired=true")
-        AssertEqual(tab.targetInLocEdit._disabled, false, "targetInLocEdit remains enabled when locationRequired=true")
+        AssertEqual(tab.targetCustomBg:IsHidden(), true, "targetCustomBg hidden when locationRequired=true")
+        AssertEqual(tab.targetCustomEdit._disabled, true, "targetCustomEdit disabled while hidden")
+        AssertEqual(tab.targetInLocBg:IsHidden(), false, "targetInLocBg visible when locationRequired=true")
+        AssertEqual(tab.targetInLocEdit._disabled, false, "targetInLocEdit enabled when locationRequired=true")
+        tab.targetInLocEdit:SetText("In location msg")
+        tab.targetInLocEdit:FireHandler("OnTextChanged")
+        AssertEqual(draft.targets[1].customMessageInLocation, "In location msg", "targetInLocEdit writes to customMessageInLocation")
         AssertEqual(tab.targetCustomEdit:GetText(), "General kill msg", "targetCustomEdit preserves value")
         AssertEqual(tab.targetInLocEdit:GetText(), "In location msg", "targetInLocEdit preserves value")
 
@@ -1846,7 +1832,7 @@ return function(T)
         AssertEqual(tab.btnClearDiscoveries:GetWidth(), 28, "btnClearDiscoveries is 28x28 icon")
         AssertTrue(tab.discoveryDropdown:GetWidth() >= 400, "discoveryDropdown widened to ~404px")
         local discSec = tab.editorSectionsByKey and tab.editorSectionsByKey["discovery"]
-        AssertTrue(discSec ~= nil and discSec.bodyHeight >= 304, "discovery section bodyHeight accommodates 6-line discoveryMsgEdit")
+        AssertTrue(discSec ~= nil and discSec.bodyHeight >= 194, "discovery section bodyHeight accommodates single-line discoveryMsgEdit")
         local prevRight = -1
         for i, ctrl in ipairs(discRow) do
             local _, _, _, _, x = ctrl:GetAnchor(1)
@@ -1865,7 +1851,7 @@ return function(T)
         local tab = RPQuest.JournalTab
         local expectedHeight = RPQuest.JournalWidgets.MULTILINE_EDIT_HEIGHT
         AssertEqual(expectedHeight, 140, "Shared MULTILINE_EDIT_HEIGHT is 140px")
-        AssertEqual(tab.discoveryMsgBg:GetHeight(), expectedHeight, "discoveryMsgBg height is 140px")
+        AssertEqual(tab.discoveryMsgBg:GetHeight(), 30, "discoveryMsgBg height is single-line 30px")
         AssertEqual(tab.dlgResponseBg:GetHeight(), expectedHeight, "dlgResponseBg height is 140px")
         AssertEqual(tab.dlgVampireAltTextBg:GetHeight(), expectedHeight, "dlgVampireAltTextBg height is 140px")
         AssertEqual(tab.discParchmentBodyBg:GetHeight(), expectedHeight, "discParchmentBodyBg height is 140px")
@@ -1879,7 +1865,7 @@ return function(T)
         AssertTrue(tab.dlgMainBodyContainer:GetHeight() >= annY + tab.dlgAnnouncementBg:GetHeight(), "dlgMainBodyContainer fits expanded response and announcement")
 
         local _, _, _, _, _, discMsgY = tab.discoveryMsgBg:GetAnchor(1)
-        AssertTrue(tab.editorSectionsByKey["discovery"].bodyHeight >= discMsgY + expectedHeight + 30, "discovery section fits expanded discoveryMsgBg and accordion header")
+        AssertTrue(tab.editorSectionsByKey["discovery"].bodyHeight >= discMsgY + tab.discoveryMsgBg:GetHeight() + 30, "discovery section fits single-line discoveryMsgBg and accordion header")
 
         tab.btnDlgVampireAccordion:GetHandler("OnClicked")()
         local _, _, _, _, _, vampY = tab.dlgVampireAltTextBg:GetAnchor(1)
@@ -1926,12 +1912,12 @@ return function(T)
 
         local function HasRulesBadge()
             tab:SelectEditorTab("rules")
-            return tab.editorActiveTabLabel:GetText():find("%[%*%]") ~= nil
+            return tab.editorTabButtons.rules:GetText():find("%[%*%]") ~= nil
         end
 
         local function HasPresentationBadge()
             tab:SelectEditorTab("presentation")
-            return tab.editorActiveTabLabel:GetText():find("%[%*%]") ~= nil
+            return tab.editorTabButtons.presentation:GetText():find("%[%*%]") ~= nil
         end
 
         AssertEqual(HasRulesBadge(), false, "Default Rules tab has no [*] badge")
@@ -1939,21 +1925,21 @@ return function(T)
 
         RPQuest.QuestRepository:UpdateDraftFields({ recommendHideMapAreas = false })
         tab:RefreshEditorPane()
-        AssertEqual(HasRulesBadge(), true, "Rules tab shows [*] badge when recommendHideMapAreas is false")
+        AssertEqual(HasRulesBadge(), false, "Rules tab never shows [*] badge")
         AssertEqual(HasPresentationBadge(), false, "Presentation tab stays clean when only Rules changed")
 
         RPQuest.QuestRepository:UpdateDraftFields({ recommendHideMapAreas = true, stealthMode = "optional" })
         tab:RefreshEditorPane()
-        AssertEqual(HasRulesBadge(), true, "Rules tab shows [*] badge when stealthMode is non-disabled")
+        AssertEqual(HasRulesBadge(), false, "Rules tab never shows [*] badge even when stealthMode is non-disabled")
 
         RPQuest.QuestRepository:UpdateDraftFields({ stealthMode = "disabled", completionMessage = "Well done!" })
         tab:RefreshEditorPane()
-        AssertEqual(HasRulesBadge(), false, "Rules tab clears [*] badge when restored to defaults")
-        AssertEqual(HasPresentationBadge(), true, "Presentation tab shows [*] badge when completionMessage is non-empty")
+        AssertEqual(HasRulesBadge(), false, "Rules tab has no [*] badge")
+        AssertEqual(HasPresentationBadge(), false, "Presentation tab never shows [*] badge even when completionMessage is non-empty")
 
         RPQuest.QuestRepository:UpdateDraftFields({ completionMessage = "" })
         tab:RefreshEditorPane()
-        AssertEqual(HasPresentationBadge(), false, "Presentation tab clears [*] badge when restored to defaults")
+        AssertEqual(HasPresentationBadge(), false, "Presentation tab has no [*] badge")
     end)
 
     RunTest("Issue #293: Detail header padding, MISSION DETAILS vs TASKS, stealth & map markers in Master view", function()
@@ -2113,7 +2099,7 @@ return function(T)
         AssertEqual(tab.discoveryMsgEdit._hasWarning, true, "discoveryMsgEdit marks warning state when message is empty")
         AssertEqual(tab.lblDiscoveryMsg:GetText(), RPQuest.Locale:Get("LABEL_DISCOVERY_MSG_MISSING"), "Label highlights missing required message")
         tab:SelectEditorTab("discovery")
-        local discHeaderText = tab.editorActiveTabLabel:GetText()
+        local discHeaderText = tab.editorTabButtons.discovery:GetText()
         AssertTrue(discHeaderText:find("[1/10 !]", 1, true) ~= nil, "Discovery tab badge shows [1/10 !] alert")
 
         -- Changing discRadComboBox with selected point updates point radius (5 tiers)
@@ -2163,7 +2149,7 @@ return function(T)
         AssertEqual(tab.discoveryMsgEdit._hasWarning, false, "discoveryMsgEdit clears warning when message is filled")
         AssertEqual(tab.lblDiscoveryMsg:GetText(), RPQuest.Locale:Get("LABEL_DISCOVERY_MSG_REQUIRED"), "Label shows required-ok state")
         tab:SelectEditorTab("discovery")
-        local discHeaderOk = tab.editorActiveTabLabel:GetText()
+        local discHeaderOk = tab.editorTabButtons.discovery:GetText()
         AssertTrue(discHeaderOk:find("[1/10]", 1, true) ~= nil and discHeaderOk:find("!", 1, true) == nil, "Discovery tab badge clears alert")
 
         tab.recipientEdit:SetText("@GuildMate")
@@ -2297,7 +2283,7 @@ return function(T)
         tab:OpenCreateEditor()
 
         -- Multiline fields have vertical scrollbars hidden when no overflow and shown on overflow
-        for _, edit in ipairs({ tab.descEdit, tab.discoveryMsgEdit, tab.dlgResponseEdit }) do
+        for _, edit in ipairs({ tab.descEdit, tab.dlgResponseEdit }) do
             AssertTrue(edit._scrollbar ~= nil, "Multiline edit has vertical scrollbar")
             AssertEqual(edit._scrollbar:IsHidden(), true, "Scrollbar hidden when content does not overflow")
             edit._scrollExtents = 3
@@ -2702,6 +2688,7 @@ return function(T)
         })
         RPQuest.JournalTab:Initialize()
         local tab = RPQuest.JournalTab
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY, true)
         tab.panel:SetHidden(false)
         tab:Refresh()
 
@@ -2748,6 +2735,7 @@ return function(T)
         AssertEqual(xF2, -6, "Title has -6px gap before statusLabel")
 
         -- Sent rows: [Sent], [Accepted], [Completed], [Rejected], [Failed]
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
         local expectedTags = {
             [303] = "[Sent]",
             [304] = "[Accepted]",
@@ -3431,6 +3419,7 @@ return function(T)
         repo:Initialize({ quests = {} })
         local tab = RPQuest.JournalTab
         tab:Initialize()
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY, true)
         tab.collapsedSections = { showcase = true, missions = false, pending = true, preparing = true, sent = true, completed = true }
         tab.panel:SetHidden(false)
         tab:Refresh()
@@ -3452,7 +3441,7 @@ return function(T)
             AssertEqual(tab.accordionSections[key].headerBtn:IsHidden(), true, key .. " headerBtn is hidden when empty")
         end
 
-        -- 3. When other sections have quests and Quests has 0, user can expand Quests (0) to see the empty message
+        -- 3. In Master mode with a draft, Preparing is visible and expanded; in Play mode, Quests (0) can be expanded
         repo:Initialize({
             quests = {
                 { id = 1, title = "Prep 1", description = "", role = roles.PREPARED, completed = false },
@@ -3460,13 +3449,16 @@ return function(T)
         })
         tab:Initialize()
         tab.panel:SetHidden(false)
-        tab:Refresh()
-        AssertEqual(tab.collapsedSections.preparing, false, "Preparing auto-expands on refresh when missions is empty")
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
+        AssertEqual(tab.collapsedSections.preparing, false, "Preparing expands in Master mode")
+        AssertEqual(tab.selectedQuestId, 1, "Switching to Master selects a Master quest")
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY)
+        AssertEqual(tab.selectedQuestId, nil, "Switching to Play with no Play quests clears stale Master selection")
         tab:ToggleSection("missions")
         AssertEqual(tab.collapsedSections.missions, false, "Clicking QUESTS (0) expands Quests section")
         AssertEqual(tab.accordionSections.missions.emptyLabel:IsHidden(), false, "Quests emptyLabel is visible after toggling open")
 
-        -- 4. When all 5 sections have quests, header Y anchors follow exact order: missions -> pending -> preparing -> sent -> completed
+        -- 4. When all 5 sections have quests, header Y anchors follow exact order within each role mode
         repo:Initialize({
             quests = {
                 { id = 1, title = "Active", description = "", role = roles.RECEIVED, completed = false },
@@ -3478,17 +3470,45 @@ return function(T)
         })
         tab:Initialize()
         tab.panel:SetHidden(false)
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY)
         tab:Refresh()
         AssertEqual(tab.accordionSections.missions.emptyLabel:IsHidden(), true, "Quests emptyLabel hides once a received quest exists")
 
         local prevY = -1
-        for _, key in ipairs(expectedOrder) do
+        for _, key in ipairs({ "showcase", "missions", "pending", "completed" }) do
             local sec = tab.accordionSections[key]
-            AssertEqual(sec.headerBtn:IsHidden(), false, key .. " headerBtn visible when populated")
+            AssertEqual(sec.headerBtn:IsHidden(), false, key .. " headerBtn visible when populated in Play mode")
             local _, _, _, _, _, y = sec.headerBtn:GetAnchor(1)
             AssertTrue(y > prevY, key .. " header Y (" .. tostring(y) .. ") is below previous section (" .. tostring(prevY) .. ")")
             prevY = y
         end
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
+        prevY = -1
+        for _, key in ipairs({ "preparing", "sent" }) do
+            local sec = tab.accordionSections[key]
+            AssertEqual(sec.headerBtn:IsHidden(), false, key .. " headerBtn visible when populated in Master mode")
+            local _, _, _, _, _, y = sec.headerBtn:GetAnchor(1)
+            AssertTrue(y > prevY, key .. " header Y (" .. tostring(y) .. ") is below previous section (" .. tostring(prevY) .. ")")
+            prevY = y
+        end
+
+        -- 5. Switching Master (editing) -> Play -> SelectQuest -> Master preserves unsaved draft edits, selected quest, and editor tab
+        tab:OpenEditEditor(3)
+        AssertEqual(tab.viewMode, tab.VIEW_MODE.EDITOR, "Entered editor for quest #3")
+        tab:SelectEditorTab("rules")
+        tab.titleEdit:SetText("Prep Updated Before Role Switch")
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.PLAY)
+        AssertEqual(tab.viewMode, tab.VIEW_MODE.DETAIL, "Switching to Play shows detail pane")
+        AssertEqual(tab.selectedQuestId, 1, "Switching to Play restores previously selected Play quest")
+        AssertEqual(repo:GetQuestById(3).title, "Prep Updated Before Role Switch", "Switching out of Create auto-commits unsaved draft edits")
+        tab:SelectQuest(5)
+        AssertEqual(repo:GetDraft().editingQuestId, nil, "Selecting a Play quest resets active draft")
+        tab:SetRoleMode(RPQuest.Constants.JOURNAL_ROLE_MODE.MASTER)
+        AssertEqual(tab.viewMode, tab.VIEW_MODE.EDITOR, "Returning to Create restores editor mode")
+        AssertEqual(tab.selectedQuestId, 3, "Returning to Create restores quest #3 being edited")
+        AssertEqual(repo:GetDraft().editingQuestId, 3, "Returning to Create reloads quest #3 into draft")
+        AssertEqual(tab.activeEditorTab, "rules", "Returning to Create preserves active editor sub-tab")
+        AssertEqual(tab.titleEdit:GetText(), "Prep Updated Before Role Switch", "Returning to Create preserves updated title in editor input")
     end)
 
     RunTest("Issue #401: Parchment editor controls, JournalDetailPane button, and LORE_READER auto-open guards", function()
@@ -3960,20 +3980,17 @@ return function(T)
         local _, _, _, _, _, addBtnY = tab.btnAddLastNpc:GetAnchor(1)
         AssertTrue(lastNpcY < addBtnY, "Last NPC label placed above + Last NPC row")
 
-        -- Issue #481: Three independent accordions (Dialogue open, Vampire Feed & Deliver Parchment collapsed)
+        -- Epic #566 Option B: 3-button horizontal switcher (Dialogue active by default, Vampire & Parchment hidden)
+        tab:RefreshEditorPane()
         AssertTrue(tab.btnDlgMainAccordion ~= nil, "btnDlgMainAccordion exists")
         AssertTrue(tab.btnDlgVampireAccordion ~= nil, "btnDlgVampireAccordion exists")
         AssertTrue(tab.btnDlgParchmentAccordion ~= nil, "btnDlgParchmentAccordion exists")
-        AssertEqual(tab.dlgMainIsOpen, true, "Dialogue accordion open by default")
-        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), false, "Dialogue accordion container visible initially")
-        AssertTrue(tab.btnDlgMainAccordion:GetText():find("tree_open_up.dds", 1, true) ~= nil, "Dialogue header uses open arrow")
-        AssertEqual(tab.dlgVampireIsOpen, false, "Vampire Feed accordion collapsed by default")
-        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire Feed accordion container collapsed initially")
-        AssertTrue(tab.btnDlgVampireAccordion:GetText():find("tree_closed_up.dds", 1, true) ~= nil, "Vampire Feed header uses closed arrow")
-        AssertEqual(tab.dlgParchmentIsOpen, false, "Deliver Parchment accordion collapsed by default")
-        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion container collapsed initially")
-        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("tree_closed_up.dds", 1, true) ~= nil, "Deliver Parchment header uses closed arrow")
-        local initialHeight = dialogueSec.bodyHeight
+        AssertEqual(tab.dlgMainIsOpen, true, "Dialogue sub-tab active by default")
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), false, "Dialogue sub-tab container visible initially")
+        AssertEqual(tab.dlgVampireIsOpen, false, "Vampire sub-tab hidden by default")
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire sub-tab container hidden initially")
+        AssertEqual(tab.dlgParchmentIsOpen, false, "Parchment sub-tab hidden by default")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment sub-tab container hidden initially")
 
         repo:SetLastInteractedNpc("Guard Lyra", 381)
         tab.btnAddLastNpc:GetHandler("OnClicked")()
@@ -3988,46 +4005,34 @@ return function(T)
         AssertEqual(tab.selectedDialogueIndex, 2, "Adding second NPC selects latest index 2")
         AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("Scholar Vane", 1, true) ~= nil, "Dropdown shows Scholar Vane")
 
-        -- Verify Parchment accordion header and field order (Style -> Title -> Text)
+        -- Verify Parchment compact 2-column row (Style + Title side-by-side, Body below)
         AssertTrue(tab.dlgParchmentHeaderBg ~= nil, "dlgParchmentHeaderBg created")
-        local _, _, _, _, _, medY = tab.lblDlgParchmentMedium:GetAnchor(1)
-        local _, _, _, _, _, titleY = tab.lblDlgParchmentTitle:GetAnchor(1)
-        local _, _, _, _, _, bodyY = tab.lblDlgParchmentBody:GetAnchor(1)
-        AssertTrue(medY < titleY and titleY < bodyY, "Parchment order is Style -> Title -> Text")
+        local _, _, titleRelTo, _, titleOffsetX, titleOffsetY = tab.lblDlgParchmentTitle:GetAnchor(1)
+        local _, _, bodyRelTo, _, _, bodyOffsetY = tab.lblDlgParchmentBody:GetAnchor(1)
+        AssertEqual(titleRelTo, tab.lblDlgParchmentMedium, "Parchment Title label sits to the right of Parchment Style label")
+        AssertTrue(titleOffsetX > 0 and titleOffsetY == 0, "Parchment Title shares compact horizontal row with Style")
+        AssertEqual(bodyRelTo, tab.dlgParchmentMediumDropdown, "Parchment Body label anchors below Parchment Style dropdown")
+        AssertTrue(bodyOffsetY > 0, "Parchment Body sits below Style/Title row")
 
-        -- Issue #481: Clicking Parchment header expands/collapses accordion independently of checkbox
+        -- Epic #566 Option B: Clicking Parchment tab switches exclusively to Parchment panel
         tab.btnDlgParchmentAccordion:GetHandler("OnClicked")()
-        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Clicking Parchment header starts open animation")
-        tab.dlgParchmentTimeline:StepTo(1)
-        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Parchment accordion container visible when expanded via header")
-        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("tree_open_up.dds", 1, true) ~= nil, "Parchment header switches to open arrow")
-        AssertTrue(dialogueSec.bodyHeight > initialHeight, "dialogueSec.bodyHeight expands when Parchment accordion opened")
-        AssertEqual(ZO_CheckButton_IsChecked(tab.chkDlgParchmentEnabled), false, "Opening Parchment accordion does not auto-check checkbox")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Parchment container visible when selected")
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), true, "Dialogue container hidden when Parchment selected")
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), true, "Vampire container hidden when Parchment selected")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.chkDlgParchmentEnabled), false, "Selecting Parchment tab does not auto-check checkbox")
 
-        -- Toggling checkbox enables/disables internal inputs without collapsing accordion
+        -- Toggling checkbox enables/disables internal inputs without leaving Parchment tab
         ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
-        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Checking Parchment checkbox keeps accordion open")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Checking Parchment checkbox keeps Parchment tab visible")
         AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), true, "Parchment medium enabled when checkbox checked")
         ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
-        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Unchecking Parchment checkbox does not collapse accordion")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), false, "Unchecking Parchment checkbox keeps Parchment tab visible")
         AssertEqual(tab.dlgParchmentMediumComboBox:IsEnabled(), false, "Parchment medium disabled when checkbox unchecked")
 
-        -- Clicking Parchment header again collapses accordion
-        tab.btnDlgParchmentAccordion:GetHandler("OnClicked")()
-        AssertEqual(tab.dlgParchmentTimeline:IsPlaying(), true, "Clicking Parchment header again starts close animation")
-        tab.dlgParchmentTimeline:StepTo(0)
-        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion container hidden when collapsed via header")
-        AssertEqual(dialogueSec.bodyHeight, initialHeight, "dialogueSec.bodyHeight returns to initial height")
-
-        -- Clicking Dialogue header collapses and re-expands main Dialogue accordion
+        -- Clicking Dialogue tab switches back cleanly
         tab.btnDlgMainAccordion:GetHandler("OnClicked")()
-        tab.dlgMainTimeline:StepTo(0)
-        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), true, "Dialogue accordion collapses via header")
-        AssertTrue(dialogueSec.bodyHeight < initialHeight, "dialogueSec.bodyHeight shrinks when Dialogue accordion collapsed")
-        tab.btnDlgMainAccordion:GetHandler("OnClicked")()
-        tab.dlgMainTimeline:StepTo(1)
-        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), false, "Dialogue accordion expands via header")
-        AssertEqual(dialogueSec.bodyHeight, initialHeight, "dialogueSec.bodyHeight restored when Dialogue accordion re-expanded")
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), false, "Dialogue container visible when selected")
+        AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment container hidden when Dialogue selected")
 
         -- Switching between NPCs preserves accordion open/collapsed state
         tab.dialogueComboBox:SetSelectedItemByEval(function(item) return item.dialogueIndex == 1 end)
@@ -4246,6 +4251,7 @@ return function(T)
         tab:Initialize()
         tab.panel:SetHidden(false)
 
+        tab.btnDlgMainAccordion:GetHandler("OnClicked")()
         tab:OpenCreateEditor()
         tab:SelectEditorTab("dialogue")
         repo:SetLastInteractedNpc("Merchant Valen", 381)
@@ -4259,14 +4265,13 @@ return function(T)
 
         local draft = repo:GetDraft()
         AssertEqual(draft.dialogues[1].vampireAltEnabled, true, "Checkbox enables vampireAltEnabled on dialogue")
-        AssertEqual(tab.dlgVampireIsOpen, false, "Vampire accordion remains collapsed when checkbox toggled")
+        AssertEqual(tab.dlgVampireIsOpen, false, "Vampire tab remains inactive when checkbox toggled")
         AssertEqual(tab.dlgVampireAltTextBg:GetAlpha(), 1, "Vampire alt text enabled when checkbox checked")
 
         tab.btnDlgVampireAccordion:GetHandler("OnClicked")()
-        AssertEqual(tab.dlgVampireIsOpen, true, "Vampire accordion opens when header clicked")
-        AssertEqual(tab.dlgVampireTimeline:IsPlaying(), true, "Vampire accordion animates open via timeline")
-        tab.dlgVampireTimeline:StepTo(1)
-        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), false, "Vampire body container visible after header click")
+        AssertEqual(tab.dlgVampireIsOpen, true, "Vampire tab activates when button clicked")
+        AssertEqual(tab.dlgVampireBodyContainer:IsHidden(), false, "Vampire body container visible after button click")
+        AssertEqual(tab.dlgMainBodyContainer:IsHidden(), true, "Main dialogue container hidden when Vampire tab active")
 
         tab.dlgVampireAltTextEdit:SetText("Hidden note behind the counter.")
         tab.dlgVampireAltTextEdit:GetHandler("OnTextChanged")(tab.dlgVampireAltTextEdit)
@@ -4840,6 +4845,65 @@ return function(T)
             .. "\n\n" .. expectedSep .. "\n\n"
             .. "MISSION COMPLETE\n\nDone."
         AssertEqual(sparseBody, expectedSparse, "Sparse parchment omits missing groups without duplicate separators")
+    end)
+
+    RunTest("Epic #566: DetailPane clean metadata/buttons/scroll height and Editor progressive disclosure", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        local prevScrollChild = tab.detailScrollChild
+        local scrollH = 0
+        tab.detailScrollChild = {
+            SetDimensions = function(_, _, h) scrollH = h end,
+            GetHeight = function() return scrollH end,
+        }
+
+        -- 1. Editor progressive disclosure when empty (0 targets, 0 dialogues, unchecked parchments & vampire)
+        tab:OpenCreateEditor()
+        AssertEqual(tab.lblAreaSize:IsHidden(), true, "Target area size hidden when 0 targets")
+        AssertEqual(tab.btnCaptureTargetLoc:IsHidden(), true, "Capture Target Loc hidden when 0 targets")
+        AssertEqual(tab.lblTargetCustomMsg:IsHidden(), true, "Target custom msg hidden when 0 targets")
+        AssertEqual(tab.lblParchmentMedium:IsHidden(), true, "Presentation parchment style hidden when unchecked")
+        AssertEqual(tab.parchmentMediumDropdown:IsHidden(), true, "Presentation parchment dropdown hidden when unchecked")
+        AssertEqual(tab.clueEdit._disabled, true, "Dialogue option edit disabled when 0 NPCs")
+        AssertEqual(tab.dlgResponseEdit._disabled, true, "Dialogue response edit disabled when 0 NPCs")
+        AssertEqual(tab.lblDlgVampireAltText:IsHidden(), true, "Vampire feed text hidden when unchecked")
+        AssertEqual(tab.lblDlgParchmentMedium:IsHidden(), true, "Dialogue parchment style hidden when unchecked")
+        AssertEqual(tab.lblWorldProfileStatus:GetWidth(), 390, "WorldProfileStatus width stays clear of ModeBar")
+
+        -- Capturing a target reveals target controls; enabling presentation parchment reveals dropdown
+        repo:SetDraftCapturedTarget({ targetName = "Bandit", mapId = 1, zoneId = 381, mapName = "Auridon", targetX = 0.4, targetY = 0.4 })
+        ZO_CheckButton_OnClicked(tab.chkParchmentEnabled)
+        tab:RefreshEditorPane()
+        AssertEqual(tab.lblAreaSize:IsHidden(), false, "Target area size shown once target captured")
+        AssertEqual(tab.btnCaptureTargetLoc:IsHidden(), false, "Capture Target Loc shown once target captured")
+        AssertEqual(tab.lblParchmentMedium:IsHidden(), false, "Presentation parchment style shown when checked")
+        AssertEqual(tab.parchmentMediumDropdown:IsHidden(), false, "Presentation parchment dropdown shown when checked")
+
+        -- 2. Saved untouched draft without recipientCharacterName hides To:, hides Reset, puts Send Quest in Row 2 Col 1, and avoids phantom scroll overflow
+        local saved = repo:SaveDraft("Clean Detail Draft", "Short story.")
+        tab:SelectQuest(saved.id)
+        tab:Refresh()
+        AssertEqual(tab.detailTo:IsHidden(), true, "Detail To: hidden when recipientCharacterName is empty")
+        local _, _, locRelTo = tab.detailLocation:GetAnchor(1)
+        AssertEqual(locRelTo, tab.detailFrom, "Detail Location anchors directly below From: when To: is hidden")
+        AssertEqual(tab.btnReset:IsHidden(), true, "Untouched prepared draft hides Reset button")
+        local _, _, sendRelTo, _, sendOffX = tab.btnSendDirect:GetAnchor(1)
+        AssertEqual(sendRelTo, tab.btnActivate, "Send Quest anchors directly below Row 1 Col 1 button")
+        AssertEqual(sendOffX, 0, "Send Quest occupies primary left column")
+        AssertTrue(tab.detailScrollChild:GetHeight() < 565, "Short quest content height stays below scroll viewport height")
+
+        -- Testing the prepared quest reveals Reset
+        repo:SetActiveQuest(saved.id)
+        tab:Refresh()
+        AssertEqual(tab.btnReset:IsHidden(), false, "Active testing prepared quest reveals Reset button")
+        repo:SetActiveQuest(nil)
+        tab.detailScrollChild = prevScrollChild
     end)
 
 end

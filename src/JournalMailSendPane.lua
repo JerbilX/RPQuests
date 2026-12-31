@@ -70,12 +70,24 @@ function MailSendPane.Build(tab, parent)
         tab:OnConfirmSendMailClicked()
     end)
     tab.btnConfirmMailSend:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 340)
+    tab.btnConfirmMailSend:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_MAIL_SEND_CONFIRM"))
+    end)
+    tab.btnConfirmMailSend:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.btnCancelMailSend = CreateStyledButton(panelName .. "_BtnCancelMailSend", pane, 155, 36, Addon.Locale:Get("BTN_CANCEL"), function()
         tab.viewMode = tab.VIEW_MODE.DETAIL
         tab:Refresh()
     end)
     tab.btnCancelMailSend:SetAnchor(TOPLEFT, pane, TOPLEFT, 175, 340)
+    tab.btnCancelMailSend:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_MAIL_SEND_CANCEL"))
+    end)
+    tab.btnCancelMailSend:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     Addon.JournalWidgets.RegisterTabChain({
         tab.mailRecEdit,
@@ -174,7 +186,23 @@ function MailSendPane.OpenView(tab)
         tab.mailSendHeader:SetText(Addon.Locale:Get("MAIL_SEND_TITLE", quest.title or ""))
     end
     if tab.mailSendStatusLabel then
-        tab.mailSendStatusLabel:SetText("")
+        local statusText = ""
+        if Addon.WorldProfile and Addon.WorldProfile.ValidateQuestForMaster
+            and type(quest.recipientAccount) == "string" and quest.recipientAccount ~= "" then
+            local res = Addon.WorldProfile:ValidateQuestForMaster(quest, quest.recipientAccount, quest.recipientCharacterName)
+            if res.status == "red" and res.reason == "missing_dlc" then
+                statusText = "|cFF5555" .. Addon.Locale:Get("WORLD_PROFILE_STATUS_RED_DLC", res.accountName or "") .. "|r"
+            elseif res.status == "yellow" then
+                if res.reason == "phasing_mismatch" then
+                    statusText = "|cFFD700" .. Addon.Locale:Get("WORLD_PROFILE_STATUS_YELLOW_PHASING", res.characterName or res.accountName or "") .. "|r"
+                elseif res.reason == "no_char_profile" then
+                    statusText = "|cFFD700" .. Addon.Locale:Get("WORLD_PROFILE_STATUS_YELLOW_NO_CHAR", res.characterName or "") .. "|r"
+                else
+                    statusText = "|cFFD700" .. Addon.Locale:Get("WORLD_PROFILE_STATUS_YELLOW_NO_PROFILE", res.accountName or "") .. "|r"
+                end
+            end
+        end
+        tab.mailSendStatusLabel:SetText(statusText)
     end
     tab:Refresh()
     tab:RefreshMailSendCounter()

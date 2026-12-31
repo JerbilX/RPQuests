@@ -17,6 +17,148 @@ local QUEST_SECTIONS = Accordion.QUEST_SECTIONS
 local SECTION_DEFINITIONS = Accordion.SECTION_DEFINITIONS
 local ROW_STEP = Accordion.ROW_STEP
 local LIST_WIDTH = Accordion.LIST_WIDTH
+local ROLE_MODE = Addon.Constants.JOURNAL_ROLE_MODE
+local MASTER_SECTIONS = {
+    preparing = true,
+    sent = true,
+}
+
+function JournalQuestList:GetRoleModeForSection(sectionKey)
+    if sectionKey and MASTER_SECTIONS[sectionKey] then
+        return ROLE_MODE.MASTER
+    end
+    return ROLE_MODE.PLAY
+end
+
+function JournalQuestList:IsSectionInRoleMode(sectionKey, roleMode)
+    return self:GetRoleModeForSection(sectionKey) == (roleMode or ROLE_MODE.PLAY)
+end
+
+local function FindFirstQuestInRole(list, tab, roleMode, allQuests)
+    local buckets = list:PartitionQuestsBySection(allQuests)
+    local openKey = list:GetExpandedSectionKey(tab)
+    if openKey and list:IsSectionInRoleMode(openKey, roleMode) and buckets[openKey] and #buckets[openKey] > 0 then
+        return buckets[openKey][1].id
+    end
+    for _, key in ipairs(QUEST_SECTIONS) do
+        if list:IsSectionInRoleMode(key, roleMode) and buckets[key] and #buckets[key] > 0 then
+            return buckets[key][1].id
+        end
+    end
+    return nil
+end
+
+function JournalQuestList:SetRoleMode(tab, roleMode, skipRefresh)
+    local targetMode = (roleMode == ROLE_MODE.MASTER) and ROLE_MODE.MASTER or ROLE_MODE.PLAY
+    local prevMode = tab.journalRoleMode or ROLE_MODE.PLAY
+    local VIEW_MODE = Addon.JournalWidgets.VIEW_MODE
+
+    if not skipRefresh and prevMode ~= targetMode then
+        if tab.viewMode == VIEW_MODE.EDITOR and tab.AutoPreserveDraft then
+            tab:AutoPreserveDraft()
+        end
+        tab.roleUiState = tab.roleUiState or {}
+        tab.roleUiState[prevMode] = {
+            selectedQuestId = tab.selectedQuestId,
+            viewMode = tab.viewMode or VIEW_MODE.DETAIL,
+            sectionKey = self:GetExpandedSectionKey(tab),
+            activeEditorTab = tab.activeEditorTab,
+            activeDialogueTab = tab.activeDialogueTab,
+        }
+    end
+
+    tab.journalRoleMode = targetMode
+    if skipRefresh then
+        if tab.collapsedSections then
+            local currentOpen = self:GetExpandedSectionKey(tab)
+            if not currentOpen or not self:IsSectionInRoleMode(currentOpen, targetMode) then
+                local fallbackSection = (targetMode == ROLE_MODE.MASTER) and "preparing" or "missions"
+                self:ExpandOnlySection(tab, fallbackSection)
+            end
+        end
+        return
+    end
+
+    local saved = (prevMode ~= targetMode and tab.roleUiState) and tab.roleUiState[targetMode] or nil
+    local restoredViewMode = VIEW_MODE.DETAIL
+    local restoredQuestId = nil
+    local restoredSectionKey = nil
+
+    if saved then
+        if saved.sectionKey and self:IsValidSectionKey(saved.sectionKey) and self:IsSectionInRoleMode(saved.sectionKey, targetMode) then
+            restoredSectionKey = saved.sectionKey
+        end
+        if saved.selectedQuestId and Addon.QuestRepository then
+            local savedQuest = Addon.QuestRepository:GetQuestById(saved.selectedQuestId)
+            local savedKey = savedQuest and self:GetQuestSectionKey(savedQuest) or nil
+            if savedKey and self:IsSectionInRoleMode(savedKey, targetMode) then
+                restoredQuestId = savedQuest.id
+                restoredSectionKey = savedKey
+            end
+        end
+        if targetMode == ROLE_MODE.MASTER and saved.viewMode == VIEW_MODE.EDITOR and restoredQuestId ~= nil then
+            restoredViewMode = VIEW_MODE.EDITOR
+        elseif saved.viewMode == VIEW_MODE.MAIL_SEND and restoredQuestId ~= nil then
+            restoredViewMode = VIEW_MODE.MAIL_SEND
+        end
+    end
+
+    if restoredSectionKey and tab.collapsedSections then
+        self:ExpandOnlySection(tab, restoredSectionKey)
+    elseif tab.collapsedSections then
+        local currentOpen = self:GetExpandedSectionKey(tab)
+        if not currentOpen or not self:IsSectionInRoleMode(currentOpen, targetMode) then
+            local fallbackSection = (targetMode == ROLE_MODE.MASTER) and "preparing" or "missions"
+            self:ExpandOnlySection(tab, fallbackSection)
+        end
+    end
+
+    local currentQuest = (restoredQuestId or tab.selectedQuestId)
+        and Addon.QuestRepository
+        and Addon.QuestRepository:GetQuestById(restoredQuestId or tab.selectedQuestId)
+    local currentKey = currentQuest and self:GetQuestSectionKey(currentQuest) or nil
+    if restoredQuestId then
+        self:SetSelectedQuestId(tab, restoredQuestId)
+    elseif not (currentKey and self:IsSectionInRoleMode(currentKey, targetMode)) and Addon.QuestRepository then
+        local allQuests = Addon.QuestRepository:GetAllQuests() or {}
+        local nextId = FindFirstQuestInRole(self, tab, targetMode, allQuests)
+        self:SetSelectedQuestId(tab, nextId)
+        if nextId then
+            local nextQuest = Addon.QuestRepository:GetQuestById(nextId)
+            local nextKey = self:GetQuestSectionKey(nextQuest)
+            if nextKey then
+                self:ExpandOnlySection(tab, nextKey)
+            end
+        end
+    end
+
+    if restoredViewMode == VIEW_MODE.EDITOR and restoredQuestId and Addon.QuestRepository then
+        local currentDraft = Addon.QuestRepository:GetDraft()
+        if not currentDraft or currentDraft.editingQuestId ~= restoredQuestId then
+            tab._suppressRepositoryRefresh = true
+            local loadedDraft = Addon.QuestRepository:LoadQuestIntoDraft(restoredQuestId)
+            tab._suppressRepositoryRefresh = false
+            if loadedDraft then
+                if saved and saved.activeEditorTab then
+                    tab.activeEditorTab = saved.activeEditorTab
+                end
+                if saved and saved.activeDialogueTab then
+                    tab.activeDialogueTab = saved.activeDialogueTab
+                end
+                if tab.PopulateEditorInputsFromDraft then
+                    tab:PopulateEditorInputsFromDraft(loadedDraft, true)
+                end
+            else
+                restoredViewMode = VIEW_MODE.DETAIL
+            end
+        end
+    end
+
+    tab.viewMode = restoredViewMode
+    tab._manualSectionKey = nil
+    tab._skipRoleAutoSync = true
+    tab:Refresh()
+end
 
 function JournalQuestList:IsValidSectionKey(sectionKey)
     if not sectionKey then return false end
@@ -106,16 +248,20 @@ end
 
 function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQuest)
     if not tab.collapsedSections then return end
+    local roleMode = tab.journalRoleMode or ROLE_MODE.PLAY
     local manualKey = tab._manualSectionKey
     tab._userToggledSection = nil
-    if manualKey and self:IsValidSectionKey(manualKey) and tab.collapsedSections[manualKey] == false then
+    if manualKey and self:IsValidSectionKey(manualKey)
+        and self:IsSectionInRoleMode(manualKey, roleMode)
+        and tab.collapsedSections[manualKey] == false then
         return
     end
 
     if tab.selectedQuestId then
         local selected = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
         local selectedKey = self:GetQuestSectionKey(selected)
-        if selectedKey and buckets[selectedKey] and #buckets[selectedKey] > 0 then
+        if selectedKey and self:IsSectionInRoleMode(selectedKey, roleMode)
+            and buckets[selectedKey] and #buckets[selectedKey] > 0 then
             if tab.collapsedSections[selectedKey] ~= false then
                 self:ExpandOnlySection(tab, selectedKey)
             end
@@ -124,7 +270,7 @@ function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQu
     end
 
     for _, key in ipairs(QUEST_SECTIONS) do
-        if #buckets[key] > 0 and tab.collapsedSections[key] == false then
+        if self:IsSectionInRoleMode(key, roleMode) and #buckets[key] > 0 and tab.collapsedSections[key] == false then
             return
         end
     end
@@ -132,14 +278,15 @@ function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQu
     local targetKey = nil
     if activeQuest then
         local activeKey = self:GetQuestSectionKey(activeQuest)
-        if activeKey and buckets[activeKey] and #buckets[activeKey] > 0 then
+        if activeKey and self:IsSectionInRoleMode(activeKey, roleMode)
+            and buckets[activeKey] and #buckets[activeKey] > 0 then
             targetKey = activeKey
         end
     end
 
     if not targetKey then
         for _, key in ipairs(QUEST_SECTIONS) do
-            if key ~= "showcase" and #buckets[key] > 0 then
+            if self:IsSectionInRoleMode(key, roleMode) and key ~= "showcase" and #buckets[key] > 0 then
                 targetKey = key
                 break
             end
@@ -147,7 +294,7 @@ function JournalQuestList:EnsureExpandedSectionWithQuests(tab, buckets, activeQu
     end
 
     if not targetKey then
-        targetKey = "showcase"
+        targetKey = (roleMode == ROLE_MODE.MASTER) and "preparing" or "showcase"
     end
 
     self:ExpandOnlySection(tab, targetKey)
@@ -155,6 +302,7 @@ end
 
 function JournalQuestList:RestoreUiState(tab)
     tab._manualSectionKey = nil
+    tab.roleUiState = {}
     local uiState = Addon.QuestRepository and Addon.QuestRepository.GetJournalUiState and Addon.QuestRepository:GetJournalUiState() or {}
     local savedQuestId = uiState.lastSelectedQuestId
     local savedQuest = (savedQuestId and Addon.QuestRepository and Addon.QuestRepository.GetQuestById)
@@ -163,6 +311,7 @@ function JournalQuestList:RestoreUiState(tab)
     local targetSection = (savedQuest and self:GetQuestSectionKey(savedQuest))
         or (self:IsValidSectionKey(uiState.lastSectionKey) and uiState.lastSectionKey)
         or nil
+    tab.journalRoleMode = self:GetRoleModeForSection(targetSection)
     tab.collapsedSections = {}
     for _, key in ipairs(QUEST_SECTIONS) do
         tab.collapsedSections[key] = (key ~= targetSection)
@@ -206,22 +355,64 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     leftCol:SetAnchor(BOTTOMLEFT, panel, BOTTOMLEFT, 5, -25)
     tab.leftCol = leftCol
 
+    tab.btnRolePlay = CreateStyledButton(
+        PANEL_NAME .. "_RolePlayBtn",
+        leftCol,
+        160,
+        28,
+        Addon.Locale:Get("BTN_ROLE_PLAY"),
+        function()
+            self:SetRoleMode(tab, ROLE_MODE.PLAY)
+        end
+    )
+    tab.btnRolePlay:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 4, 4)
+    tab.btnRolePlay:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_ROLE_PLAY"))
+    end)
+    tab.btnRolePlay:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
+
+    tab.btnRoleMaster = CreateStyledButton(
+        PANEL_NAME .. "_RoleMasterBtn",
+        leftCol,
+        160,
+        28,
+        Addon.Locale:Get("BTN_ROLE_MASTER"),
+        function()
+            self:SetRoleMode(tab, ROLE_MODE.MASTER)
+        end
+    )
+    tab.btnRoleMaster:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 168, 4)
+    tab.btnRoleMaster:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_ROLE_MASTER"))
+    end)
+    tab.btnRoleMaster:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
+
     tab.newBtn = CreateStyledButton(
         PANEL_NAME .. "_NewBtn",
         leftCol,
-        130,
+        324,
         28,
         Addon.Locale:Get("BTN_NEW_QUEST"),
         function()
             tab:OpenCreateEditor()
         end
     )
-    tab.newBtn:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 4, 4)
+    tab.newBtn:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 4, 38)
+    tab.newBtn:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_NEW_QUEST"))
+    end)
+    tab.newBtn:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.shareProfileBtn = CreateStyledButton(
         PANEL_NAME .. "_ShareProfileBtn",
         leftCol,
-        182,
+        324,
         28,
         Addon.Locale:Get("BTN_SHARE_WORLD_PROFILE"),
         function()
@@ -233,13 +424,19 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
             ZO_Dialogs_ShowDialog("RPQUEST_SHARE_WORLD_PROFILE", nil, { initialEditText = defaultMaster })
         end
     )
-    tab.shareProfileBtn:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 142, 4)
+    tab.shareProfileBtn:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 4, 38)
+    tab.shareProfileBtn:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_SHARE_WORLD_PROFILE"))
+    end)
+    tab.shareProfileBtn:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.rowBindings = {}
 
     local listScroll = WINDOW_MANAGER:CreateControlFromVirtual(PANEL_NAME .. "_ListScroll", leftCol, "ZO_ScrollContainer")
     listScroll:SetDimensions(328, 560)
-    listScroll:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 0, 42)
+    listScroll:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 0, 72)
     listScroll:SetAnchor(BOTTOMRIGHT, leftCol, BOTTOMRIGHT, -12, -44)
     listScroll:SetHidden(true)
     tab.listScroll = listScroll
@@ -261,6 +458,12 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
         end
     )
     chkAutoOpen:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -10)
+    chkAutoOpen:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_AUTO_OPEN_ON_RECEIVE"))
+    end)
+    chkAutoOpen:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
     local chkLabel = chkAutoOpen.GetNamedChild and chkAutoOpen:GetNamedChild("Label")
     if chkLabel and chkLabel.SetWidth then
         chkLabel:SetWidth(280)
@@ -276,11 +479,18 @@ end
 
 function JournalQuestList:ToggleSection(tab, sectionKey)
     if not sectionKey or not tab.collapsedSections then return end
+    local targetRole = self:GetRoleModeForSection(sectionKey)
+    if (tab.journalRoleMode or ROLE_MODE.PLAY) ~= targetRole then
+        tab.journalRoleMode = targetRole
+    end
     if tab.collapsedSections[sectionKey] == false then
+        tab._skipRoleAutoSync = true
+        tab:RefreshQuestList()
         return
     end
     tab._userToggledSection = sectionKey
     tab._manualSectionKey = sectionKey
+    tab._skipRoleAutoSync = true
     self:ExpandOnlySection(tab, sectionKey)
     tab:RefreshQuestList()
 end
@@ -297,15 +507,57 @@ function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
     end
 
     local buckets = self:PartitionQuestsBySection(allQuests)
+    local roleMode = tab.journalRoleMode or ROLE_MODE.PLAY
+    if not tab._skipRoleAutoSync and tab.selectedQuestId then
+        local selected = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
+        local selectedKey = self:GetQuestSectionKey(selected)
+        if selectedKey and buckets[selectedKey] and #buckets[selectedKey] > 0 then
+            roleMode = self:GetRoleModeForSection(selectedKey)
+            tab.journalRoleMode = roleMode
+        end
+    end
+    tab._skipRoleAutoSync = nil
+    local isMasterMode = (roleMode == ROLE_MODE.MASTER)
+
+    if tab.btnRolePlay then
+        local pendingCount = #buckets.pending
+        local playLabel = (pendingCount > 0)
+            and Addon.Locale:Get("BTN_ROLE_PLAY_COUNT", pendingCount)
+            or Addon.Locale:Get("BTN_ROLE_PLAY")
+        tab.btnRolePlay:SetText(isMasterMode and playLabel or ("|cFFD878" .. playLabel .. "|r"))
+        if tab.btnRolePlay.SetAlpha then
+            tab.btnRolePlay:SetAlpha(isMasterMode and 0.72 or 1.0)
+        end
+    end
+    if tab.btnRoleMaster then
+        local draftCount = #buckets.preparing
+        local masterLabel = (draftCount > 0)
+            and Addon.Locale:Get("BTN_ROLE_MASTER_COUNT", draftCount)
+            or Addon.Locale:Get("BTN_ROLE_MASTER")
+        tab.btnRoleMaster:SetText(isMasterMode and ("|cFFD878" .. masterLabel .. "|r") or masterLabel)
+        if tab.btnRoleMaster.SetAlpha then
+            tab.btnRoleMaster:SetAlpha(isMasterMode and 1.0 or 0.72)
+        end
+    end
+    if tab.newBtn then tab.newBtn:SetHidden(not isMasterMode) end
+    if tab.shareProfileBtn then tab.shareProfileBtn:SetHidden(isMasterMode) end
+    if tab.listScroll and tab.leftCol then
+        tab.listScroll:ClearAnchors()
+        tab.listScroll:SetAnchor(TOPLEFT, tab.leftCol, TOPLEFT, 0, 72)
+        tab.listScroll:SetAnchor(BOTTOMRIGHT, tab.leftCol, BOTTOMRIGHT, -12, -44)
+    end
+
     self:EnsureExpandedSectionWithQuests(tab, buckets, activeQuest)
     local displayRows = {}
 
     for _, def in ipairs(SECTION_DEFINITIONS) do
         local sectionKey = def.key
+        local inActiveRole = self:IsSectionInRoleMode(sectionKey, roleMode)
         local quests = buckets[sectionKey]
         local section = tab.accordionSections and tab.accordionSections[sectionKey]
         local hasQuests = (#quests > 0)
-        local isVisible = hasQuests or (def.alwaysVisible == true)
+        local alwaysVisible = (def.alwaysVisible == true) or (isMasterMode and sectionKey == "preparing")
+        local isVisible = inActiveRole and (hasQuests or alwaysVisible)
         local targetOpen = isVisible and (tab.collapsedSections[sectionKey] == false)
 
         if isVisible then
@@ -368,7 +620,8 @@ function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
                     end
                 end
             else
-                local emptyText = Addon.Locale:Get("EMPTY_ACTIVE_QUESTS")
+                local emptyKey = (sectionKey == "preparing") and "EMPTY_PREPARED_QUESTS" or "EMPTY_ACTIVE_QUESTS"
+                local emptyText = Addon.Locale:Get(emptyKey)
                 if not tab.collapsedSections[sectionKey] then
                     table.insert(displayRows, {
                         isHeader = false,

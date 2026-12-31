@@ -41,6 +41,7 @@ BindDelegates(Addon.JournalAccordion, {
 BindDelegates(Addon.JournalQuestList, {
     "RestoreUiState",
     "BuildLeftColumn",
+    "SetRoleMode",
     "ToggleSection",
     "RefreshQuestList",
 })
@@ -49,6 +50,7 @@ BindDelegates(Addon.JournalActions, {
     "RegisterRepositoryListener",
     "SyncEditorInputsToDraft",
     "AutoPreserveDraft",
+    "PopulateEditorInputsFromDraft",
     "SelectQuest",
     "OpenCreateEditor",
     "OpenEditEditor",
@@ -165,17 +167,26 @@ function JournalTab:Refresh()
     if self.viewMode == VIEW_MODE.DETAIL then
         selectedQuest = self.selectedQuestId and Addon.QuestRepository:GetQuestById(self.selectedQuestId)
         if not selectedQuest then
-            if activeQuest then
+            local roleMode = self.journalRoleMode or Addon.Constants.JOURNAL_ROLE_MODE.PLAY
+            local activeKey = activeQuest and QuestList:GetQuestSectionKey(activeQuest) or nil
+            if activeQuest and activeKey and QuestList:IsSectionInRoleMode(activeKey, roleMode) then
                 selectedQuest = activeQuest
             else
                 local buckets = QuestList:PartitionQuestsBySection(allQuests)
                 QuestList:EnsureExpandedSectionWithQuests(self, buckets, activeQuest)
                 local openKey = QuestList:GetExpandedSectionKey(self)
-                if openKey and buckets[openKey] and buckets[openKey][1] then
+                if openKey and QuestList:IsSectionInRoleMode(openKey, roleMode)
+                    and buckets[openKey] and buckets[openKey][1] then
                     selectedQuest = buckets[openKey][1]
                 end
-                if not selectedQuest and allQuests[1] then
-                    selectedQuest = allQuests[1]
+                if not selectedQuest then
+                    for _, q in ipairs(allQuests) do
+                        local qKey = QuestList:GetQuestSectionKey(q)
+                        if qKey and QuestList:IsSectionInRoleMode(qKey, roleMode) then
+                            selectedQuest = q
+                            break
+                        end
+                    end
                 end
             end
             QuestList:SetSelectedQuestId(self, selectedQuest and selectedQuest.id or nil)

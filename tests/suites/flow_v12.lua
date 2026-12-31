@@ -1021,11 +1021,9 @@ return function(T)
             end
         end)
 
-        tab.flowRows[2]:FireHandler("OnClicked")
-        AssertEqual(tab.selectedFlowIndex, 2, "Row 2 selected before moving")
         refreshCalls = 0
         draftUpdatedCount = 0
-        tab.btnMoveFlowUp:FireHandler("OnClicked")
+        tab.flowRows[2].btnUp:FireHandler("OnClicked")
         AssertEqual(tab.selectedFlowIndex, 1, "Moved step selection follows new index")
         AssertEqual(draftUpdatedCount, 0, "Silent move emits no DRAFT_UPDATED")
         AssertEqual(refreshCalls, 1, "UI move refreshes editor pane exactly once")
