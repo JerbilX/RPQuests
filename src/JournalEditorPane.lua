@@ -41,8 +41,6 @@ local function GetGroupBadge(draft, groupDef)
             return string.format(" |c33FF33[%d]|r", total)
         end
         return ""
-    elseif groupDef.key == "flow" then
-        return EditorPane.GetSectionBadge(draft, "flow"):gsub("^%s+", " ")
     end
     return ""
 end
