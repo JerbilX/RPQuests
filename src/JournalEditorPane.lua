@@ -592,8 +592,8 @@ local function TruncateDiscoveryText(text, maxChars)
 end
 
 local FLOW_ROW_WIDTH = 510
-local FLOW_ROW_HEIGHT = 36
-local FLOW_ROW_SPACING = 4
+local FLOW_ROW_HEIGHT = 34
+local FLOW_ROW_SPACING = 2
 local FLOW_TOP_OFFSET = 76
 local FLOW_MAX_SUMMARY_CHARS = 72
 
@@ -696,14 +696,9 @@ local function ResolveFlowEntrySummary(kind, entry)
     if kind == "discovery" then
         summary = NormalizeFlowText(entry.message)
     elseif kind == "dialogue" then
-        local npcName = NormalizeFlowText(entry.npcName)
-        local clue = NormalizeFlowText(entry.clue)
-        if npcName ~= "" and clue ~= "" then
-            summary = npcName .. " - " .. clue
-        elseif npcName ~= "" then
-            summary = npcName
-        else
-            summary = clue
+        summary = NormalizeFlowText(entry.npcName)
+        if summary == "" then
+            summary = NormalizeFlowText(entry.clue)
         end
     elseif kind == "target" then
         summary = NormalizeFlowText(Addon.QuestRepository:FormatTargetEntry(entry))
@@ -741,22 +736,96 @@ local function GetOrCreateFlowRow(tab, index)
         return nil
     end
     local panelName = Addon.JournalWidgets.PANEL_NAME
-    row = Addon.JournalWidgets.CreateStyledButton(
-        panelName .. "_EdFlowRow_" .. index,
-        flowSec.body,
-        FLOW_ROW_WIDTH,
-        FLOW_ROW_HEIGHT,
-        "",
+    local rowName = panelName .. "_EdFlowRow_" .. index
+    local CreateIconButton = Addon.JournalWidgets.CreateIconButton
+
+    row = WINDOW_MANAGER:CreateControl(rowName, flowSec.body, CT_CONTROL)
+    row:SetDimensions(FLOW_ROW_WIDTH, FLOW_ROW_HEIGHT)
+
+    local bg = WINDOW_MANAGER:CreateControl(rowName .. "_Bg", row, CT_BACKDROP)
+    bg:SetAnchor(TOPLEFT, row, TOPLEFT, 0, 0)
+    bg:SetAnchor(BOTTOMRIGHT, row, BOTTOMRIGHT, 0, 0)
+    bg:SetEdgeColor(0, 0, 0, 0)
+    row._bg = bg
+
+    local divider = WINDOW_MANAGER:CreateControl(rowName .. "_Divider", row, CT_TEXTURE)
+    divider:SetDimensions(FLOW_ROW_WIDTH, 1)
+    divider:SetAnchor(BOTTOMLEFT, row, BOTTOMLEFT, 0, 0)
+    if divider.SetColor then
+        divider:SetColor(0.45, 0.39, 0.24, 0.35)
+    end
+
+    local label = WINDOW_MANAGER:CreateControl(rowName .. "_Label", row, CT_LABEL)
+    label:SetDimensions(404, FLOW_ROW_HEIGHT)
+    label:SetAnchor(TOPLEFT, row, TOPLEFT, 6, 0)
+    if label.SetFont then label:SetFont("ZoFontGame") end
+    if label.SetHorizontalAlignment then label:SetHorizontalAlignment(TEXT_ALIGN_LEFT) end
+    if label.SetVerticalAlignment then label:SetVerticalAlignment(TEXT_ALIGN_CENTER) end
+    if label.SetMaxLineCount then label:SetMaxLineCount(1) end
+    if label.SetWrapMode then label:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS) end
+    row._label = label
+    row.GetText = function()
+        return label:GetText()
+    end
+
+    row.btnMap = CreateIconButton(
+        rowName .. "_BtnMap", row, 28,
+        "/esoui/art/worldmap/map_indexicon_locations_up.dds",
+        "/esoui/art/worldmap/map_indexicon_locations_down.dds",
+        "/esoui/art/worldmap/map_indexicon_locations_over.dds",
+        "/esoui/art/worldmap/map_indexicon_locations_disabled.dds",
+        Addon.Locale:Get("TOOLTIP_FLOW_PREVIEW_MAP"),
         function()
             local idx = row.flowIndex
             if not idx then return end
+            local draft = Addon.QuestRepository:GetDraft()
+            if not EditorPane.CanPreviewFlowStep(tab, draft, idx) then
+                return
+            end
             tab.selectedFlowIndex = idx
-            tab:RefreshEditorPane()
+            Addon.WorldMapArea:ShowQuestOnMap(draft, { mode = "editor", flowIndex = idx })
         end
     )
-    if row.SetFont then row:SetFont("ZoFontGame") end
-    if row.SetHorizontalAlignment then row:SetHorizontalAlignment(TEXT_ALIGN_LEFT) end
-    if row.SetVerticalAlignment then row:SetVerticalAlignment(TEXT_ALIGN_CENTER) end
+    row.btnMap:SetAnchor(TOPLEFT, row, TOPLEFT, 412, 3)
+
+    row.btnUp = CreateIconButton(
+        rowName .. "_BtnUp", row, 28,
+        "/esoui/art/buttons/large_uparrow_up.dds",
+        "/esoui/art/buttons/large_uparrow_down.dds",
+        "/esoui/art/buttons/large_uparrow_over.dds",
+        "/esoui/art/buttons/large_uparrow_disabled.dds",
+        string.format(Addon.Locale:Get("TOOLTIP_MOVE_FLOW_UP"), Addon.Locale:Get("BTN_FLOW_MOVE_UP")),
+        function()
+            local idx = row.flowIndex
+            if not idx then return end
+            local _, newIdx = Addon.QuestRepository:MoveDraftFlowStep(idx, -1, true)
+            if newIdx then
+                tab.selectedFlowIndex = newIdx
+                tab:RefreshEditorPane()
+            end
+        end
+    )
+    row.btnUp:SetAnchor(TOPLEFT, row, TOPLEFT, 444, 3)
+
+    row.btnDown = CreateIconButton(
+        rowName .. "_BtnDown", row, 28,
+        "/esoui/art/buttons/large_downarrow_up.dds",
+        "/esoui/art/buttons/large_downarrow_down.dds",
+        "/esoui/art/buttons/large_downarrow_over.dds",
+        "/esoui/art/buttons/large_downarrow_disabled.dds",
+        string.format(Addon.Locale:Get("TOOLTIP_MOVE_FLOW_DOWN"), Addon.Locale:Get("BTN_FLOW_MOVE_DOWN")),
+        function()
+            local idx = row.flowIndex
+            if not idx then return end
+            local _, newIdx = Addon.QuestRepository:MoveDraftFlowStep(idx, 1, true)
+            if newIdx then
+                tab.selectedFlowIndex = newIdx
+                tab:RefreshEditorPane()
+            end
+        end
+    )
+    row.btnDown:SetAnchor(TOPLEFT, row, TOPLEFT, 476, 3)
+
     row.flowIndex = nil
     tab.flowRows[index] = row
     return row
@@ -790,26 +859,25 @@ function EditorPane.RefreshFlowList(tab, draft)
     end
 
     local flowBody = flowSec.body
-    local selectedText = nil
     for i = 1, total do
         local row = GetOrCreateFlowRow(tab, i)
         if row then
             local text = FormatFlowStepRow(i, steps[i], draft)
             row.flowIndex = i
-            row:SetText(text)
+            row._label:SetText(text)
             row:SetHidden(false)
             row:ClearAnchors()
             row:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, FLOW_TOP_OFFSET + (i - 1) * (FLOW_ROW_HEIGHT + FLOW_ROW_SPACING))
-            if i == tab.selectedFlowIndex then
-                selectedText = text
-                if row._bg and row._bg.SetCenterColor then
-                    row._bg:SetCenterColor(0.18, 0.14, 0.06, 0.90)
-                    row._bg:SetEdgeColor(0.95, 0.85, 0.50, 1.0)
+            if row._bg and row._bg.SetCenterColor then
+                if i % 2 == 0 then
+                    row._bg:SetCenterColor(0.09, 0.09, 0.09, 0.35)
+                else
+                    row._bg:SetCenterColor(0.04, 0.04, 0.04, 0.18)
                 end
-            elseif row._bg and row._bg.SetCenterColor then
-                row._bg:SetCenterColor(0.08, 0.08, 0.08, 0.78)
-                row._bg:SetEdgeColor(0.65, 0.56, 0.34, 0.85)
             end
+            SetButtonEnabled(row.btnMap, EditorPane.CanPreviewFlowStep(tab, draft, i))
+            SetButtonEnabled(row.btnUp, i > 1)
+            SetButtonEnabled(row.btnDown, i < total)
         end
     end
     for i = total + 1, #(tab.flowRows or {}) do
@@ -824,44 +892,20 @@ function EditorPane.RefreshFlowList(tab, draft)
     if tab.lblFlowEmpty then
         tab.lblFlowEmpty:SetHidden(total > 0)
     end
-
-    local detailY = FLOW_TOP_OFFSET + total * (FLOW_ROW_HEIGHT + FLOW_ROW_SPACING)
     if tab.lblFlowDetail then
-        tab.lblFlowDetail:ClearAnchors()
-        tab.lblFlowDetail:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, detailY)
-        if selectedText then
-            tab.lblFlowDetail:SetText(string.format(Addon.Locale:Get("FLOW_DETAIL_FORMAT"), selectedText))
-            tab.lblFlowDetail:SetHidden(false)
-        else
-            tab.lblFlowDetail:SetText("")
-            tab.lblFlowDetail:SetHidden(true)
-        end
-    end
-
-    local controlsY = detailY + (selectedText and 26 or 0)
-    if total == 0 then
-        controlsY = FLOW_TOP_OFFSET + 44
+        tab.lblFlowDetail:SetHidden(true)
     end
     if tab.btnMoveFlowUp then
-        tab.btnMoveFlowUp:ClearAnchors()
-        tab.btnMoveFlowUp:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 0, controlsY)
+        tab.btnMoveFlowUp:SetHidden(true)
     end
     if tab.btnMoveFlowDown then
-        tab.btnMoveFlowDown:ClearAnchors()
-        tab.btnMoveFlowDown:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 34, controlsY)
+        tab.btnMoveFlowDown:SetHidden(true)
     end
     if tab.btnFlowPreviewMap then
-        tab.btnFlowPreviewMap:ClearAnchors()
-        tab.btnFlowPreviewMap:SetAnchor(TOPLEFT, flowBody, TOPLEFT, 68, controlsY)
+        tab.btnFlowPreviewMap:SetHidden(true)
     end
 
-    local hasSteps = total > 0
-    local selectedIdx = tab.selectedFlowIndex
-    SetButtonEnabled(tab.btnMoveFlowUp, hasSteps and selectedIdx ~= nil and selectedIdx > 1)
-    SetButtonEnabled(tab.btnMoveFlowDown, hasSteps and selectedIdx ~= nil and selectedIdx < total)
-    SetButtonEnabled(tab.btnFlowPreviewMap, hasSteps and selectedIdx ~= nil and EditorPane.CanPreviewFlowStep(tab, draft, selectedIdx))
-
-    local bodyHeight = controlsY + 36
+    local bodyHeight = FLOW_TOP_OFFSET + ((total > 0) and (total * (FLOW_ROW_HEIGHT + FLOW_ROW_SPACING) + 12) or 56)
     if flowSec.bodyHeight ~= bodyHeight then
         flowSec.bodyHeight = bodyHeight
     end
