@@ -159,8 +159,6 @@ local function CreateControlMock(name, parent, controlType)
     function ctrl:SetHeight(h) self._height = h end
     function ctrl:SetAlpha(alpha) self._alpha = alpha end
     function ctrl:GetAlpha() return self._alpha end
-    function ctrl:SetDrawWhenGuiHidden(draw) self._drawWhenGuiHidden = (draw == true) end
-    function ctrl:GetDrawWhenGuiHidden() return self._drawWhenGuiHidden == true end
     function ctrl:SetDrawLayer(layer) self._drawLayer = layer end
     function ctrl:GetDrawLayer() return self._drawLayer end
     function ctrl:SetDrawLevel(level) self._drawLevel = level end

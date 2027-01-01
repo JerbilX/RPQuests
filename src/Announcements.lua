@@ -12,28 +12,6 @@ local Addon = RPQuest
 Addon.Announcements = {}
 local Announcements = Addon.Announcements
 
-function Announcements:ConfigureDrawWhenGuiHidden(control)
-    if control and control.SetDrawWhenGuiHidden then
-        control:SetDrawWhenGuiHidden(true)
-    end
-end
-
-local function ConfigureLoreReaderDrawWhenGuiHidden(self)
-    local control = LORE_READER.control
-    if not control and LORE_READER.GetControl then
-        control = LORE_READER:GetControl()
-    end
-    self:ConfigureDrawWhenGuiHidden(control)
-end
-
-local function ConfigureCenterScreenAnnounceDrawWhenGuiHidden(self)
-    local control = CENTER_SCREEN_ANNOUNCE.control
-    if not control and CENTER_SCREEN_ANNOUNCE.GetControl then
-        control = CENTER_SCREEN_ANNOUNCE:GetControl()
-    end
-    self:ConfigureDrawWhenGuiHidden(control)
-end
-
 function Announcements:ShowAlert(message, isError)
     if not message or message == "" then return end
 
@@ -43,7 +21,6 @@ function Announcements:ShowAlert(message, isError)
 end
 
 local function emitSmallBanner(text, soundId)
-    ConfigureCenterScreenAnnounceDrawWhenGuiHidden(Announcements)
     local params = CENTER_SCREEN_ANNOUNCE:CreateMessageParams(CSA_CATEGORY_SMALL_TEXT, soundId)
     params:SetText(text)
     params:SetCSAType(CENTER_SCREEN_ANNOUNCE_TYPE_QUEST_CONDITION_COMPLETED)
@@ -83,7 +60,6 @@ function Announcements:AnnounceDialogueProgress(quest, dialogue)
 end
 
 local function emitLargeBanner(mainText, subText, soundId, csaType)
-    ConfigureCenterScreenAnnounceDrawWhenGuiHidden(Announcements)
     local params = CENTER_SCREEN_ANNOUNCE:CreateMessageParams(CSA_CATEGORY_LARGE_TEXT, soundId)
     params:SetText(mainText, subText)
     if csaType then
@@ -274,7 +250,6 @@ function Announcements:ShowQuestParchment(quest, options)
             body = progressSection
         end
     end
-    ConfigureLoreReaderDrawWhenGuiHidden(self)
     LORE_READER:Show(title, body, medium, true)
     return true
 end
@@ -299,7 +274,6 @@ local function showEntityParchment(quest, entity, fallbackTitle, options)
     local medium = (Addon.QuestDraftStore and Addon.QuestDraftStore.GetParchmentMediumConstant)
         and Addon.QuestDraftStore:GetParchmentMediumConstant(entity.parchmentMedium)
         or BOOK_MEDIUM_SCROLL
-    ConfigureLoreReaderDrawWhenGuiHidden(Announcements)
     LORE_READER:Show(title, body, medium, true)
     return true
 end
@@ -602,7 +576,6 @@ local function ensureCoopTetherCountdownControl(self)
     ctrl:SetAnchor(TOP, GuiRoot, TOP, 0, 118)
     ctrl:SetMouseEnabled(false)
     ctrl:SetHidden(true)
-    self:ConfigureDrawWhenGuiHidden(ctrl)
 
     local bg = WINDOW_MANAGER:CreateControl(COOP_COUNTDOWN_CONTROL_NAME .. "_Bg", ctrl, CT_BACKDROP)
     bg:SetDimensions(440, 42)

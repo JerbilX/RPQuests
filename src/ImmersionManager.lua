@@ -28,8 +28,14 @@ local dialogTitleSnapshots = {}
 local hookedResetOwners = {}
 
 local function SetIngameGuiHidden(hidden)
-    local usage = Addon.Constants.IMMERSION.GUI_HIDDEN_USAGE
-    SetGuiHidden(usage, hidden == true)
+    local reason = Addon.Constants.IMMERSION.RP_MODE_HIDDEN_REASON
+    local isHidden = (hidden == true)
+    for _, fragmentName in ipairs(Addon.Constants.IMMERSION.RP_MODE_HUD_FRAGMENTS) do
+        local fragment = _G[fragmentName]
+        if fragment and fragment.SetHiddenForReason then
+            fragment:SetHiddenForReason(reason, isHidden)
+        end
+    end
 end
 
 local function SetControlHidden(control, hidden, preferHide)

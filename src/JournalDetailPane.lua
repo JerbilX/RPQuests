@@ -286,7 +286,7 @@ local function CreateHideNpcIdentityRow(contentParent, name)
     row:SetHidden(true)
 
     local label = WINDOW_MANAGER:CreateControl(name .. "_Label", row, CT_LABEL)
-    label:SetDimensions(190, 22)
+    label:SetDimensions(150, 22)
     label:SetAnchor(LEFT, row, LEFT, 0, 0)
     if label.SetFont then label:SetFont("ZoFontWinH4") end
     if label.SetColor then label:SetColor(0.77, 0.76, 0.62, 1) end
@@ -1174,8 +1174,9 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
             + completionHeight
             + extraMapHeight
             + actionHeight
+            + 10
             + immersionHeight
-            + 16
+            + 28
         tab.detailScrollChild:SetDimensions(526, math.max(1, totalHeight))
     end
 end
