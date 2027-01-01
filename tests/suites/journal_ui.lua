@@ -1846,7 +1846,7 @@ return function(T)
         AssertEqual(tab.btnClearDiscoveries:GetWidth(), 28, "btnClearDiscoveries is 28x28 icon")
         AssertTrue(tab.discoveryDropdown:GetWidth() >= 400, "discoveryDropdown widened to ~404px")
         local discSec = tab.editorSectionsByKey and tab.editorSectionsByKey["discovery"]
-        AssertTrue(discSec ~= nil and discSec.bodyHeight >= 194, "discovery section bodyHeight accommodates single-line discoveryMsgEdit")
+        AssertTrue(discSec ~= nil and discSec.bodyHeight == 48, "discovery section collapses when no points exist")
         local prevRight = -1
         for i, ctrl in ipairs(discRow) do
             local _, _, _, _, x = ctrl:GetAnchor(1)
@@ -1878,6 +1878,8 @@ return function(T)
         local _, _, _, _, _, annY = tab.dlgAnnouncementBg:GetAnchor(1)
         AssertTrue(tab.dlgMainBodyContainer:GetHeight() >= annY + tab.dlgAnnouncementBg:GetHeight(), "dlgMainBodyContainer fits expanded response and announcement")
 
+        RPQuest.QuestRepository:AddDraftDiscoveryPoint({ zoneId = 381, worldX = 100, worldY = 0, worldZ = 200, mapId = 32, x = 0.2, y = 0.2, radius = 800, message = "First Spot" })
+        tab:RefreshEditorPane()
         local _, _, _, _, _, discMsgY = tab.discoveryMsgBg:GetAnchor(1)
         AssertTrue(tab.editorSectionsByKey["discovery"].bodyHeight >= discMsgY + tab.discoveryMsgBg:GetHeight() + 30, "discovery section fits single-line discoveryMsgBg and accordion header")
 
@@ -1902,27 +1904,27 @@ return function(T)
         local rulesSec = tab.editorSectionsByKey["rules"]
         local presSec = tab.editorSectionsByKey["presentation"]
         AssertTrue(rulesSec ~= nil and rulesSec.bodyHeight >= 130, "rules section bodyHeight accommodates stealth, hide map, and co-op")
-        AssertTrue(presSec ~= nil and presSec.bodyHeight >= 160, "presentation section bodyHeight accommodates completion message and parchment")
+        AssertTrue(presSec ~= nil and presSec.bodyHeight >= 148, "presentation section bodyHeight accommodates completion message and parchment toggle")
         AssertTrue(tab.optionsDivider1 ~= nil, "optionsDivider1 created in rules")
         AssertTrue(tab.optionsDivider2 ~= nil, "optionsDivider2 created in presentation")
 
         local _, _, _, _, _, stealthY = tab.stealthDropdown:GetAnchor(1)
         local stealthBottom = stealthY + tab.stealthDropdown:GetHeight()
         local _, _, _, _, _, div1Y = tab.optionsDivider1:GetAnchor(1)
-        local _, _, _, _, _, chkHideY = tab.chkHideMapArea:GetAnchor(1)
+        local _, _, _, _, _, chkHideY = tab.hideMapAreaRow:GetAnchor(1)
 
         AssertTrue(div1Y > stealthBottom, "optionsDivider1 sits below stealthDropdown without overlap")
-        AssertTrue(chkHideY > div1Y + tab.optionsDivider1:GetHeight(), "chkHideMapArea sits below optionsDivider1")
-        AssertTrue(chkHideY + 24 <= rulesSec.bodyHeight, "chkHideMapArea fits within rulesSec.bodyHeight")
+        AssertTrue(chkHideY > div1Y + tab.optionsDivider1:GetHeight(), "hideMapAreaRow sits below optionsDivider1")
+        AssertTrue(chkHideY + 24 <= rulesSec.bodyHeight, "hideMapAreaRow fits within rulesSec.bodyHeight")
 
         local _, _, _, _, _, compY = tab.completionBg:GetAnchor(1)
         local compBottom = compY + tab.completionBg:GetHeight()
         local _, _, _, _, _, div2Y = tab.optionsDivider2:GetAnchor(1)
-        local _, _, _, _, _, chkParchY = tab.chkParchmentEnabled:GetAnchor(1)
+        local _, _, _, _, _, chkParchY = tab.parchmentEnabledRow:GetAnchor(1)
 
         AssertTrue(div2Y > compBottom, "optionsDivider2 sits below completionBg without overlap")
-        AssertTrue(chkParchY > div2Y + tab.optionsDivider2:GetHeight(), "chkParchmentEnabled sits below optionsDivider2")
-        AssertTrue(chkParchY + 24 <= presSec.bodyHeight, "chkParchmentEnabled fits within presSec.bodyHeight")
+        AssertTrue(chkParchY > div2Y + tab.optionsDivider2:GetHeight(), "parchmentEnabledRow sits below optionsDivider2")
+        AssertTrue(chkParchY + 24 <= presSec.bodyHeight, "parchmentEnabledRow fits within presSec.bodyHeight")
 
         local function HasRulesBadge()
             tab:SelectEditorTab("rules")
@@ -2896,11 +2898,11 @@ return function(T)
         AssertEqual(leftBottomPoint, BOTTOMLEFT, "leftCol bottom anchors to BOTTOMLEFT")
         AssertTrue(leftBottomRelTo == tab.panel, "leftCol bottom anchors to panel")
         AssertTrue(leftBottomY < 0, "leftCol bottom aligns with panel bottom margin")
-        local _, chkPoint, chkRelTo, chkRelPoint, _, chkOffsetY = tab.chkAutoOpenJournalOnReceive:GetAnchor(1)
-        AssertEqual(chkPoint, BOTTOMLEFT, "chkAutoOpenJournalOnReceive anchors BOTTOMLEFT")
-        AssertTrue(chkRelTo == tab.leftCol, "chkAutoOpenJournalOnReceive anchors to leftCol")
-        AssertEqual(chkRelPoint, BOTTOMLEFT, "chkAutoOpenJournalOnReceive anchors to leftCol BOTTOMLEFT")
-        AssertTrue(chkOffsetY < 0, "chkAutoOpenJournalOnReceive sits at bottom of leftCol")
+        local _, chkPoint, chkRelTo, chkRelPoint, _, chkOffsetY = tab.autoOpenRow:GetAnchor(1)
+        AssertEqual(chkPoint, BOTTOMLEFT, "autoOpenRow anchors BOTTOMLEFT")
+        AssertTrue(chkRelTo == tab.leftCol, "autoOpenRow anchors to leftCol")
+        AssertEqual(chkRelPoint, BOTTOMLEFT, "autoOpenRow anchors to leftCol BOTTOMLEFT")
+        AssertTrue(chkOffsetY < 0, "autoOpenRow sits at bottom of leftCol")
         local _, scrollBottomPoint, scrollBottomRelTo, _, _, scrollBottomY = tab.listScroll:GetAnchor(2)
         AssertEqual(scrollBottomPoint, BOTTOMRIGHT, "listScroll bottom anchors BOTTOMRIGHT")
         AssertTrue(scrollBottomRelTo == tab.leftCol, "listScroll bottom anchors to leftCol")
@@ -3051,7 +3053,7 @@ return function(T)
         AssertTrue(tab.btnMoveDiscoveryUp ~= nil, "btnMoveDiscoveryUp exists")
         AssertTrue(tab.btnMoveDiscoveryDown ~= nil, "btnMoveDiscoveryDown exists")
         AssertTrue(tab.chkDialogueRequired ~= nil, "chkDialogueRequired exists")
-        AssertTrue(tab.editorSectionsByKey["discovery"].bodyHeight >= 184, "discovery section bodyHeight accommodates sequential checkbox")
+        AssertTrue(tab.editorSectionsByKey["discovery"].bodyHeight == 48, "discovery section collapses when empty")
         AssertTrue(tab.editorSectionsByKey["dialogue"].bodyHeight >= 300, "dialogue section bodyHeight accommodates required checkbox")
 
         -- Disabled state when empty
@@ -3064,6 +3066,8 @@ return function(T)
         repo:AddDraftDiscoveryPoint({ zoneId = 381, worldX = 300, worldY = 0, worldZ = 400, mapId = 32, x = 0.4, y = 0.4, radius = 1500, message = "Second Spot" })
         tab.selectedDiscoveryIndex = 2
         tab:RefreshEditorPane()
+        AssertTrue(tab.editorSectionsByKey["discovery"].bodyHeight >= 226, "discovery section expands for 2 points and sequential toggle")
+        AssertEqual(tab.discoverySequentialRow:IsHidden(), false, "sequential toggle visible with 2+ discoveries")
 
         -- Boundary checks for reorder buttons
         AssertEqual(tab.btnMoveDiscoveryUp:IsEnabled(), true, "btnMoveDiscoveryUp enabled when point #2 selected")

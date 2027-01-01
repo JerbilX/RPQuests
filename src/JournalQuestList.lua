@@ -447,77 +447,76 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
 
     Accordion:CreateSections(tab, listScrollChild)
 
-    local function CreateFooterImmersionRow(name, labelText, onToggle, stateOnKey, stateOffKey)
-        local row = WINDOW_MANAGER:CreateControl(name, leftCol, CT_CONTROL)
-        row:SetDimensions(LIST_WIDTH, 24)
+    local footerRowOpts = {
+        width = LIST_WIDTH,
+        labelWidth = 150,
+        font = "ZoFontWinH4",
+        color = { 0.77, 0.76, 0.62, 1 },
+    }
 
-        local label = WINDOW_MANAGER:CreateControl(name .. "_Label", row, CT_LABEL)
-        label:SetDimensions(150, 22)
-        label:SetAnchor(LEFT, row, LEFT, 0, 0)
-        if label.SetFont then label:SetFont("ZoFontWinH4") end
-        if label.SetColor then label:SetColor(0.77, 0.76, 0.62, 1) end
-        label:SetText(labelText)
-        row._label = label
-
-        local chk
-        chk = Addon.JournalWidgets.CreateCheckButton(name .. "_Chk", row, "", function(isChecked)
-            onToggle(isChecked)
-            ZO_CheckButton_SetLabelText(chk, Addon.Locale:Get(isChecked and stateOnKey or stateOffKey))
-        end)
-        chk:SetAnchor(LEFT, label, RIGHT, 12, 0)
-        row._chk = chk
-        return row
-    end
-
-    local rpModeRow = CreateFooterImmersionRow(
+    local rpModeRow = Addon.JournalWidgets.CreateToggleRow(
         PANEL_NAME .. "_RpModeRow",
+        leftCol,
         Addon.Locale:Get("RP_MODE_ROW"),
         function(isChecked)
             if Addon.ImmersionManager then
                 Addon.ImmersionManager:SetRpModeEnabled(isChecked)
             end
         end,
-        "RP_MODE_STATE_ON",
-        "RP_MODE_STATE_OFF"
+        {
+            width = footerRowOpts.width,
+            labelWidth = footerRowOpts.labelWidth,
+            font = footerRowOpts.font,
+            color = footerRowOpts.color,
+            stateOnKey = "RP_MODE_STATE_ON",
+            stateOffKey = "RP_MODE_STATE_OFF",
+            tooltipText = Addon.Locale:Get("TOOLTIP_RP_MODE"),
+        }
     )
     rpModeRow:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -70)
     tab.rpModeRow = rpModeRow
 
-    local hideNpcRow = CreateFooterImmersionRow(
+    local hideNpcRow = Addon.JournalWidgets.CreateToggleRow(
         PANEL_NAME .. "_HideNpcIdentityRow",
+        leftCol,
         Addon.Locale:Get("HIDE_NPC_IDENTITY_ROW"),
         function(isChecked)
             if Addon.ImmersionManager then
                 Addon.ImmersionManager:SetHideNpcIdentityEnabled(isChecked)
             end
         end,
-        "HIDE_NPC_IDENTITY_STATE_ON",
-        "HIDE_NPC_IDENTITY_STATE_OFF"
+        {
+            width = footerRowOpts.width,
+            labelWidth = footerRowOpts.labelWidth,
+            font = footerRowOpts.font,
+            color = footerRowOpts.color,
+            stateOnKey = "HIDE_NPC_IDENTITY_STATE_ON",
+            stateOffKey = "HIDE_NPC_IDENTITY_STATE_OFF",
+            tooltipText = Addon.Locale:Get("TOOLTIP_HIDE_NPC_IDENTITY"),
+        }
     )
     hideNpcRow:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -44)
     tab.hideNpcIdentityRow = hideNpcRow
 
-    local chkAutoOpen = Addon.JournalWidgets.CreateCheckButton(
-        PANEL_NAME .. "_ChkAutoOpenOnReceive",
+    local autoOpenRow, chkAutoOpen = Addon.JournalWidgets.CreateToggleRow(
+        PANEL_NAME .. "_AutoOpenRow",
         leftCol,
         Addon.Locale:Get("CHK_AUTO_OPEN_ON_RECEIVE"),
         function(isChecked)
             if Addon.QuestRepository then
                 Addon.QuestRepository:SetSetting("autoOpenJournalOnReceive", isChecked)
             end
-        end
+        end,
+        {
+            width = footerRowOpts.width,
+            labelWidth = footerRowOpts.labelWidth,
+            font = footerRowOpts.font,
+            color = footerRowOpts.color,
+            tooltipText = Addon.Locale:Get("TOOLTIP_AUTO_OPEN_ON_RECEIVE"),
+        }
     )
-    chkAutoOpen:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -10)
-    chkAutoOpen:SetHandler("OnMouseEnter", function(ctrl)
-        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_AUTO_OPEN_ON_RECEIVE"))
-    end)
-    chkAutoOpen:SetHandler("OnMouseExit", function()
-        ZO_Tooltips_HideTextTooltip()
-    end)
-    local chkLabel = chkAutoOpen.GetNamedChild and chkAutoOpen:GetNamedChild("Label")
-    if chkLabel and chkLabel.SetWidth then
-        chkLabel:SetWidth(280)
-    end
+    autoOpenRow:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -18)
+    tab.autoOpenRow = autoOpenRow
     tab.chkAutoOpenJournalOnReceive = chkAutoOpen
 
     self:SyncFooterSettings(tab)
@@ -528,25 +527,25 @@ function JournalQuestList:SyncFooterSettings(tab)
     if not tab then return end
     local repo = Addon.QuestRepository
     if tab.chkAutoOpenJournalOnReceive then
-        ZO_CheckButton_SetCheckState(
+        Addon.JournalWidgets.SetToggleState(
             tab.chkAutoOpenJournalOnReceive,
             repo and repo:GetSetting("autoOpenJournalOnReceive") == true
         )
     end
     if tab.rpModeRow and tab.rpModeRow._chk then
-        local isOn = repo and repo:GetSetting("rpModeEnabled") == true
-        ZO_CheckButton_SetCheckState(tab.rpModeRow._chk, isOn)
-        ZO_CheckButton_SetLabelText(
+        Addon.JournalWidgets.SetToggleState(
             tab.rpModeRow._chk,
-            Addon.Locale:Get(isOn and "RP_MODE_STATE_ON" or "RP_MODE_STATE_OFF")
+            repo and repo:GetSetting("rpModeEnabled") == true,
+            "RP_MODE_STATE_ON",
+            "RP_MODE_STATE_OFF"
         )
     end
     if tab.hideNpcIdentityRow and tab.hideNpcIdentityRow._chk then
-        local isNpcHidden = repo and repo:GetSetting("hideNpcIdentity") == true
-        ZO_CheckButton_SetCheckState(tab.hideNpcIdentityRow._chk, isNpcHidden)
-        ZO_CheckButton_SetLabelText(
+        Addon.JournalWidgets.SetToggleState(
             tab.hideNpcIdentityRow._chk,
-            Addon.Locale:Get(isNpcHidden and "HIDE_NPC_IDENTITY_STATE_ON" or "HIDE_NPC_IDENTITY_STATE_OFF")
+            repo and repo:GetSetting("hideNpcIdentity") == true,
+            "HIDE_NPC_IDENTITY_STATE_ON",
+            "HIDE_NPC_IDENTITY_STATE_OFF"
         )
     end
 end

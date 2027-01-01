@@ -172,28 +172,27 @@ local function BuildDetailHeaderAndBody(tab, pane, panelName)
 end
 
 local function CreateMapMarkerRow(tab, contentParent, name, labelText, settingKey)
-    local row = WINDOW_MANAGER:CreateControl(name, contentParent, CT_CONTROL)
-    row:SetDimensions(495, 24)
+    local row = Addon.JournalWidgets.CreateToggleRow(
+        name,
+        contentParent,
+        labelText,
+        function(isChecked)
+            if not tab.selectedQuestId then return end
+            local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
+            if not q then return end
+            Addon.QuestRepository:SetQuestMapVisibility(q.id, settingKey, isChecked)
+            Addon.WorldMapArea:RefreshPins()
+        end,
+        {
+            width = 495,
+            labelWidth = 150,
+            font = "ZoFontWinH4",
+            color = { 0.77, 0.76, 0.62, 1 },
+            stateOnKey = "MAP_MARKER_STATE_SHOW",
+            stateOffKey = "MAP_MARKER_STATE_OFF",
+        }
+    )
     row:SetHidden(true)
-
-    local label = WINDOW_MANAGER:CreateControl(name .. "_Label", row, CT_LABEL)
-    label:SetDimensions(150, 22)
-    label:SetAnchor(LEFT, row, LEFT, 0, 0)
-    if label.SetFont then label:SetFont("ZoFontWinH4") end
-    if label.SetColor then label:SetColor(0.77, 0.76, 0.62, 1) end
-    label:SetText(labelText)
-    row._label = label
-
-    local chk = Addon.JournalWidgets.CreateCheckButton(name .. "_Chk", row, "", function(isChecked)
-        if not tab.selectedQuestId then return end
-        local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
-        if not q then return end
-        Addon.QuestRepository:SetQuestMapVisibility(q.id, settingKey, isChecked)
-        ZO_CheckButton_SetLabelText(row._chk, Addon.Locale:Get(isChecked and "MAP_MARKER_STATE_SHOW" or "MAP_MARKER_STATE_OFF"))
-        Addon.WorldMapArea:RefreshPins()
-    end)
-    chk:SetAnchor(LEFT, label, RIGHT, 12, 0)
-    row._chk = chk
     return row
 end
 
@@ -238,6 +237,7 @@ local function BuildDetailMapControls(tab, contentParent, panelName)
                 end
             end
         end)
+        Addon.JournalWidgets.AttachTooltip(btn, Addon.Locale:Get("TOOLTIP_READ_PARCHMENT"))
         btn:SetHidden(true)
         tab.detailDlgParchmentButtons[i] = btn
         return btn
@@ -270,11 +270,20 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
         tab:OnToggleActiveClicked()
     end)
     tab.btnActivate:SetAnchor(TOPLEFT, objText, BOTTOMLEFT, -25, 16)
+    tab.btnActivate:SetHandler("OnMouseEnter", function(ctrl)
+        if ctrl._tooltipText and ctrl._tooltipText ~= "" then
+            ZO_Tooltips_ShowTextTooltip(ctrl, TOP, ctrl._tooltipText)
+        end
+    end)
+    tab.btnActivate:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.btnComplete = CreateStyledButton(panelName .. "_BtnComplete", contentParent, 160, 32, Addon.Locale:Get("BTN_COMPLETE_QUEST"), function()
         tab:OnCompleteQuestClicked()
     end)
     tab.btnComplete:SetAnchor(TOPLEFT, tab.btnActivate, TOPRIGHT, 12, 0)
+    Addon.JournalWidgets.AttachTooltip(tab.btnComplete, Addon.Locale:Get("TOOLTIP_COMPLETE_QUEST"))
     tab.btnComplete:SetHidden(true)
 
     tab.btnShareCoop = CreateStyledButton(panelName .. "_BtnShareCoop", contentParent, 160, 32, Addon.Locale:Get("BTN_SHARE_COOP"), function()
@@ -305,6 +314,12 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
         tab:OpenEditEditor(tab.selectedQuestId)
     end)
     tab.btnEdit:SetAnchor(TOPLEFT, tab.btnActivate, TOPRIGHT, 12, 0)
+    tab.btnEdit:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_EDIT_QUEST"))
+    end)
+    tab.btnEdit:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.btnReset = CreateStyledButton(panelName .. "_BtnReset", contentParent, 160, 32, Addon.Locale:Get("BTN_RESET"), function()
         if not tab.selectedQuestId then return end
@@ -343,6 +358,12 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
         tab:DuplicateSelectedQuest()
     end)
     tab.btnCopy:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
+    tab.btnCopy:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_COPY_QUEST"))
+    end)
+    tab.btnCopy:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
     tab.btnCopy:SetHidden(true)
 
     tab.btnMigrate = CreateStyledButton(panelName .. "_BtnMigrate", contentParent, 160, 32, Addon.Locale:Get("BTN_MIGRATE"), function()
@@ -361,12 +382,14 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
         tab:AcceptSelectedOfferedQuest()
     end)
     tab.btnAcceptOffered:SetAnchor(TOPLEFT, objText, BOTTOMLEFT, -25, 16)
+    Addon.JournalWidgets.AttachTooltip(tab.btnAcceptOffered, Addon.Locale:Get("TOOLTIP_ACCEPT_OFFERED"))
     tab.btnAcceptOffered:SetHidden(true)
 
     tab.btnRejectOffered = CreateStyledButton(panelName .. "_BtnRejectOffered", contentParent, 160, 32, Addon.Locale:Get("BTN_MAIL_REJECT"), function()
         tab:RejectSelectedOfferedQuest()
     end)
     tab.btnRejectOffered:SetAnchor(TOPLEFT, tab.btnAcceptOffered, TOPRIGHT, 12, 0)
+    Addon.JournalWidgets.AttachTooltip(tab.btnRejectOffered, Addon.Locale:Get("TOOLTIP_REJECT_OFFERED"))
     tab.btnRejectOffered:SetHidden(true)
 
     tab.btnReadParchment = CreateStyledButton(panelName .. "_BtnReadParchment", contentParent, 160, 32, Addon.Locale:Get("BTN_READ_PARCHMENT"), function()
@@ -377,6 +400,7 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
         end
     end)
     tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
+    Addon.JournalWidgets.AttachTooltip(tab.btnReadParchment, Addon.Locale:Get("TOOLTIP_READ_PARCHMENT"))
     tab.btnReadParchment:SetHidden(true)
 
     tab.btnResendReport = CreateStyledButton(panelName .. "_BtnResendReport", contentParent, 160, 32, Addon.Locale:Get("BTN_RESEND_REPORT"), function()
