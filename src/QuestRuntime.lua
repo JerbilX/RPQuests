@@ -259,13 +259,26 @@ end
 -- Ref: docs/adr/0019-protocolo-world-profile-rpqw1-y-sincronizacion-correo.md
 -- Ref: docs/adr/0022-pergaminos-desbloqueables-en-dialogos-npc.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
+-- Ref: docs/adr/0030-dialogos-secuenciales-y-elecciones-canonicas-por-npc.md
+local function SameDialogueNpc(repo, entry, lowerNpc, z)
+    if type(entry) ~= "table" or type(entry.npcName) ~= "string" or entry.npcName == "" then
+        return false, 0
+    end
+    local entryName = repo:NormalizeName(entry.npcName):lower()
+    local entryZone = math.floor(tonumber(entry.zoneId) or 0)
+    if entryName == lowerNpc and (entryZone == 0 or z == 0 or entryZone == z) then
+        return true, entryZone
+    end
+    return false, entryZone
+end
+
 function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex, options)
     local quest = repo:GetQuestById(questId)
     if not quest or quest.completed or quest.failed or type(quest.dialogues) ~= "table" then
         return false, nil, false, nil, false, nil
     end
     local dialogue = quest.dialogues[dialogueIndex]
-    if not dialogue or dialogue.executed then
+    if not dialogue or dialogue.executed or dialogue.lockedOut then
         return false, nil, false, nil, false, nil
     end
 
@@ -282,6 +295,18 @@ function QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex, option
         end
     elseif dialogue.parchmentEnabled == true then
         dialogue.parchmentUnlocked = true
+    end
+
+    if type(dialogue.choiceGroup) == "string" and dialogue.choiceGroup ~= "" then
+        local lowerNpc = repo:NormalizeName(dialogue.npcName or ""):lower()
+        local z = math.floor(tonumber(dialogue.zoneId) or 0)
+        for idx, sibling in ipairs(quest.dialogues) do
+            if idx ~= dialogueIndex and type(sibling) == "table" and sibling.choiceGroup == dialogue.choiceGroup then
+                if SameDialogueNpc(repo, sibling, lowerNpc, z) then
+                    sibling.lockedOut = true
+                end
+            end
+        end
     end
 
     if repo:AreAllObjectivesCompleted(quest) then
@@ -320,6 +345,7 @@ function QuestRuntime:FindPendingVampireFeedDialogue(repo, rawNpcName, zoneId)
     for idx, entry in ipairs(activeQuest.dialogues) do
         if type(entry) == "table"
             and entry.executed ~= true
+            and entry.lockedOut ~= true
             and entry.vampireAltEnabled == true
             and type(entry.npcName) == "string"
             and entry.npcName ~= "" then
@@ -367,54 +393,80 @@ function QuestRuntime:RecordPlayerDetected(repo, playerContext)
     return true, activeQuest, false
 end
 
-function QuestRuntime:FindDialogueForActiveQuest(repo, rawNpcName, zoneId)
+local function BuildDialogueMatch(activeQuest, idx, entry, entryZone, resolvedClue)
+    return {
+        questId = activeQuest.id,
+        dialogueIndex = idx,
+        clue = resolvedClue,
+        npcName = entry.npcName,
+        zoneId = entryZone,
+        response = type(entry.response) == "string" and entry.response or "",
+        choiceGroup = (type(entry.choiceGroup) == "string" and entry.choiceGroup ~= "") and entry.choiceGroup or nil,
+        executed = (entry.executed == true),
+        vampireAltEnabled = (entry.vampireAltEnabled == true),
+        vampireAltText = type(entry.vampireAltText) == "string" and entry.vampireAltText or "",
+        parchmentEnabled = (entry.parchmentEnabled == true),
+        parchmentUnlocked = (entry.parchmentUnlocked == true),
+        parchmentTitle = type(entry.parchmentTitle) == "string" and entry.parchmentTitle or "",
+    }
+end
+
+function QuestRuntime:FindDialoguesForActiveQuest(repo, rawNpcName, zoneId)
     local activeQuest = repo:GetActiveQuest()
     if not activeQuest or activeQuest.completed or activeQuest.failed then
-        return nil
+        return {}
     end
 
     local questClue = type(activeQuest.clue) == "string" and activeQuest.clue:gsub("^%s+", ""):gsub("%s+$", "") or ""
-
     local dialogues = activeQuest.dialogues
     if type(dialogues) ~= "table" or #dialogues == 0 then
-        return nil
+        return {}
     end
 
     local cleanNpc = repo:NormalizeName(rawNpcName)
     if cleanNpc == "" then
-        return nil
+        return {}
     end
 
     local lowerNpc = cleanNpc:lower()
     local z = math.floor(tonumber(zoneId) or 0)
+    local lastExecutedMatch = nil
+    local activeGroup = nil
+    local groupMatches = {}
 
     for idx, entry in ipairs(dialogues) do
-        if type(entry) == "table" and type(entry.npcName) == "string" and entry.npcName ~= "" then
-            local entryName = repo:NormalizeName(entry.npcName):lower()
-            local entryZone = math.floor(tonumber(entry.zoneId) or 0)
-            if entryName == lowerNpc and (entryZone == 0 or z == 0 or entryZone == z) then
-                local entryClue = type(entry.clue) == "string" and entry.clue:gsub("^%s+", ""):gsub("%s+$", "") or ""
-                local resolvedClue = (entryClue ~= "" and entryClue) or (entry.clue == nil and questClue) or ""
-                if resolvedClue == "" then
-                    return nil
+        local isSame, entryZone = SameDialogueNpc(repo, entry, lowerNpc, z)
+        if isSame and entry.lockedOut ~= true then
+            local entryClue = type(entry.clue) == "string" and entry.clue:gsub("^%s+", ""):gsub("%s+$", "") or ""
+            local resolvedClue = (entryClue ~= "" and entryClue) or (entry.clue == nil and questClue) or ""
+            if resolvedClue ~= "" then
+                local match = BuildDialogueMatch(activeQuest, idx, entry, entryZone, resolvedClue)
+                if entry.executed == true then
+                    lastExecutedMatch = match
+                elseif activeGroup then
+                    if match.choiceGroup == activeGroup and #groupMatches < 2 then
+                        table.insert(groupMatches, match)
+                    end
+                elseif match.choiceGroup then
+                    activeGroup = match.choiceGroup
+                    table.insert(groupMatches, match)
+                else
+                    return { match }
                 end
-                return {
-                    questId = activeQuest.id,
-                    dialogueIndex = idx,
-                    clue = resolvedClue,
-                    npcName = entry.npcName,
-                    zoneId = entryZone,
-                    response = type(entry.response) == "string" and entry.response or "",
-                    executed = (entry.executed == true),
-                    vampireAltEnabled = (entry.vampireAltEnabled == true),
-                    vampireAltText = type(entry.vampireAltText) == "string" and entry.vampireAltText or "",
-                    parchmentEnabled = (entry.parchmentEnabled == true),
-                    parchmentUnlocked = (entry.parchmentUnlocked == true),
-                    parchmentTitle = type(entry.parchmentTitle) == "string" and entry.parchmentTitle or "",
-                }
             end
         end
     end
 
-    return nil
+    if #groupMatches > 0 then
+        return groupMatches
+    end
+    if lastExecutedMatch then
+        return { lastExecutedMatch }
+    end
+    return {}
+end
+
+function QuestRuntime:FindDialogueForActiveQuest(repo, rawNpcName, zoneId)
+    local matches = self:FindDialoguesForActiveQuest(repo, rawNpcName, zoneId)
+    return matches[1]
 end

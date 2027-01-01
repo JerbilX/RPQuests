@@ -4,6 +4,7 @@
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 -- Ref: docs/adr/0024-pergaminos-desbloqueables-en-puntos-de-descubrimiento.md
 -- Ref: docs/adr/0026-flujo-ordenado-multi-mapa-y-resolucion-de-mapa-por-paso.md
+-- Ref: docs/adr/0030-dialogos-secuenciales-y-elecciones-canonicas-por-npc.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -175,10 +176,11 @@ function Extensions.ComputePackState(ctx)
     local hasDlgVampireAlts = HasAnyFlagTrue(dialogues, "vampireAltEnabled")
     local hasDiscParchments = HasAnyFlagTrue(discoveries, "parchmentEnabled")
     local hasDlgCoords = HasDialogueMapCoords(dialogues)
+    local hasDlgChoiceGroups = HasAnyStringField(dialogues, "choiceGroup")
     local targetMapOverrideBits, hasTargetMapOverrides = PackTargetMapOverrideBits(
         targets, ctx.rootMapId, ctx.rootMapZoneId, ctx.rootMapName
     )
-    local hasExtFlags3 = hasTargetMapOverrides
+    local hasExtFlags3 = hasTargetMapOverrides or hasDlgChoiceGroups
     local extFlags2 = (allowCoop and 1 or 0)
         + (parchmentEnabled and 2 or 0)
         + (hasDlgParchments and 4 or 0)
@@ -223,6 +225,7 @@ function Extensions.ComputePackState(ctx)
         hasDlgCoords = hasDlgCoords,
         hasFlow = ctx.hasFlow,
         hasTargetMapOverrides = hasTargetMapOverrides,
+        hasDlgChoiceGroups = hasDlgChoiceGroups,
         hasExtFlags3 = hasExtFlags3,
         targetMapOverrideBits = targetMapOverrideBits,
     }
@@ -310,6 +313,20 @@ local function PackTargetMapOverridesBlock(buf, targets, overrideBits)
     end
 end
 
+local function PackDialogueChoiceGroupsBlock(buf, dialogues)
+    local groupBits = {}
+    for i = 1, #dialogues do
+        local g = dialogues[i].choiceGroup
+        groupBits[i] = (type(g) == "string" and g ~= "")
+    end
+    BinaryCodec:WriteBitset(buf, groupBits, #dialogues)
+    for i = 1, #dialogues do
+        if groupBits[i] then
+            BinaryCodec:WriteStr(buf, dialogues[i].choiceGroup)
+        end
+    end
+end
+
 local function WriteExtFlags2Block(buf, ctx, state)
     BinaryCodec:WriteByte(buf, state.extFlags2)
     local quest = ctx.quest
@@ -333,9 +350,13 @@ local function WriteExtFlags2Block(buf, ctx, state)
     end
     if state.hasExtFlags3 then
         local extFlags3 = (state.hasTargetMapOverrides and 1 or 0)
+            + (state.hasDlgChoiceGroups and 2 or 0)
         BinaryCodec:WriteByte(buf, extFlags3)
         if state.hasTargetMapOverrides then
             PackTargetMapOverridesBlock(buf, ctx.targets, state.targetMapOverrideBits)
+        end
+        if state.hasDlgChoiceGroups and #ctx.dialogues > 0 then
+            PackDialogueChoiceGroupsBlock(buf, ctx.dialogues)
         end
     end
 end
@@ -549,6 +570,25 @@ local function UnpackTargetMapOverridesBlock(data, pos, len, targets)
     return true, pos
 end
 
+local function UnpackDialogueChoiceGroupsBlock(data, pos, len, dialogues)
+    local groupBits
+    groupBits, pos = BinaryCodec:ReadBitset(data, pos, len, #dialogues)
+    if not groupBits then
+        return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+    end
+    for i = 1, #dialogues do
+        if groupBits[i] then
+            local g
+            g, pos = BinaryCodec:ReadStr(data, pos, len)
+            if not g then
+                return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+            end
+            dialogues[i].choiceGroup = (g ~= "") and g or nil
+        end
+    end
+    return true, pos
+end
+
 local function UnpackExtFlags3Block(data, pos, len, ctx, _state)
     local extFlags3
     extFlags3, pos = BinaryCodec:ReadByte(data, pos, len)
@@ -556,7 +596,14 @@ local function UnpackExtFlags3Block(data, pos, len, ctx, _state)
         return nil, "ERR_IMPORT_INCOMPLETE_DATA"
     end
     if (extFlags3 % 2) == 1 and #ctx.decodedTargets > 0 then
-        return UnpackTargetMapOverridesBlock(data, pos, len, ctx.decodedTargets)
+        local ok
+        ok, pos = UnpackTargetMapOverridesBlock(data, pos, len, ctx.decodedTargets)
+        if not ok then return nil, pos end
+    end
+    if math.floor(extFlags3 / 2) % 2 == 1 and #ctx.decodedDialogues > 0 then
+        local ok
+        ok, pos = UnpackDialogueChoiceGroupsBlock(data, pos, len, ctx.decodedDialogues)
+        if not ok then return nil, pos end
     end
     return true, pos
 end

@@ -240,6 +240,36 @@ local function NormalizeExecutedMethod(method, vampireAltUnlocked)
     return nil
 end
 
+local function NormalizeChoiceGroup(raw)
+    if type(raw) ~= "string" then
+        return nil
+    end
+    local trimmed = raw:gsub("^%s+", ""):gsub("%s+$", "")
+    if trimmed == "" then
+        return nil
+    end
+    return trimmed
+end
+
+local function CountNpcChoiceGroupEntries(repo, dialogues, npcName, zoneId, choiceGroup, excludeIndex)
+    if not choiceGroup or type(dialogues) ~= "table" then
+        return 0
+    end
+    local lowerName = repo:NormalizeName(npcName or ""):lower()
+    local z = math.floor(tonumber(zoneId) or 0)
+    local count = 0
+    for idx, entry in ipairs(dialogues) do
+        if idx ~= excludeIndex and type(entry) == "table" and entry.choiceGroup == choiceGroup then
+            local entryName = repo:NormalizeName(entry.npcName or ""):lower()
+            local entryZone = math.floor(tonumber(entry.zoneId) or 0)
+            if entryName == lowerName and (entryZone == z or z == 0 or entryZone == 0) then
+                count = count + 1
+            end
+        end
+    end
+    return count
+end
+
 function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExecuted)
     local out = {}
     if type(dialogues) ~= "table" then return out end
@@ -260,7 +290,9 @@ function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExe
                     response = type(d.response) == "string" and d.response or "",
                     announcementMessage = type(d.announcementMessage) == "string" and d.announcementMessage or nil,
                     required = (d.required == true),
+                    choiceGroup = NormalizeChoiceGroup(d.choiceGroup),
                     executed = preserveExecuted and (d.executed == true) or false,
+                    lockedOut = preserveExecuted and (d.lockedOut == true) or false,
                     executedMethod = preserveExecuted and NormalizeExecutedMethod(d.executedMethod, d.executed == true and d.vampireAltUnlocked == true) or nil,
                     parchmentEnabled = (d.parchmentEnabled == true),
                     parchmentTitle = type(d.parchmentTitle) == "string" and d.parchmentTitle or "",
@@ -556,7 +588,7 @@ function QuestDraftStore:MoveDraftDiscoveryPoint(repo, index, delta, silent)
     return draft, targetIndex
 end
 
-function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, clueText, required, poiIndex, masterPoiCompleted, announcementMessage, mapId, x, y, mapName)
+function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, clueText, required, poiIndex, masterPoiCompleted, announcementMessage, mapId, x, y, mapName, choiceGroup)
     local draft = self:GetDraft(repo)
     draft.dialogues = draft.dialogues or {}
 
@@ -566,11 +598,9 @@ function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, c
     end
 
     local z = math.floor(tonumber(zoneId) or 0)
-    local lowerName = cleanName:lower()
-    for _, existing in ipairs(draft.dialogues) do
-        if repo:NormalizeName(existing.npcName):lower() == lowerName and ((existing.zoneId or 0) == z or z == 0 or (existing.zoneId or 0) == 0) then
-            return nil, Addon.Locale:Get("ALERT_DIALOGUE_DUPLICATE")
-        end
+    local cleanGroup = NormalizeChoiceGroup(choiceGroup)
+    if cleanGroup and CountNpcChoiceGroupEntries(repo, draft.dialogues, cleanName, z, cleanGroup, nil) >= 2 then
+        return nil, Addon.Locale:Get("ALERT_DIALOGUE_CHOICE_LIMIT")
     end
 
     local pIdx, pDone = ResolvePoiFingerprint(poiIndex, masterPoiCompleted)
@@ -585,7 +615,9 @@ function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, c
         response = type(responseText) == "string" and responseText or "",
         announcementMessage = type(announcementMessage) == "string" and announcementMessage or nil,
         required = (required == true),
+        choiceGroup = cleanGroup,
         executed = false,
+        lockedOut = false,
         executedMethod = nil,
         parchmentEnabled = false,
         parchmentTitle = "",
@@ -655,6 +687,15 @@ function QuestDraftStore:UpdateDraftDialogue(repo, index, fields, silent)
     end
     if fields.required ~= nil then
         entry.required = (fields.required == true)
+    end
+    if fields.choiceGroup == false then
+        entry.choiceGroup = nil
+    elseif fields.choiceGroup ~= nil then
+        local cleanGroup = NormalizeChoiceGroup(tostring(fields.choiceGroup))
+        if cleanGroup and CountNpcChoiceGroupEntries(repo, draft.dialogues, entry.npcName, entry.zoneId, cleanGroup, index) >= 2 then
+            return nil, Addon.Locale:Get("ALERT_DIALOGUE_CHOICE_LIMIT")
+        end
+        entry.choiceGroup = cleanGroup
     end
     if fields.parchmentEnabled ~= nil then
         entry.parchmentEnabled = (fields.parchmentEnabled == true)

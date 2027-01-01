@@ -778,6 +778,31 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     )
     tab.chkDialogueRequired:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 2, 6)
 
+    local lblDlgChoiceGroup = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgChoiceGroup", mainContainer, CT_LABEL)
+    lblDlgChoiceGroup:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 210, 8)
+    lblDlgChoiceGroup:SetDimensions(196, 20)
+    if lblDlgChoiceGroup.SetHorizontalAlignment then lblDlgChoiceGroup:SetHorizontalAlignment(TEXT_ALIGN_RIGHT) end
+    if lblDlgChoiceGroup.SetFont then lblDlgChoiceGroup:SetFont("ZoFontGameBold") end
+    lblDlgChoiceGroup:SetText(Addon.Locale:Get("LABEL_DIALOGUE_CHOICE_GROUP"))
+    tab.lblDlgChoiceGroup = lblDlgChoiceGroup
+
+    local dlgChoiceGroupBg, dlgChoiceGroupEdit = CreateEditBox(
+        panelName .. "_DlgChoiceGroupEdit", mainContainer, 98, 26, 16, false,
+        function(val)
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDialogueIndex
+            if idx and draft.dialogues and draft.dialogues[idx] then
+                local ok, err = Addon.QuestRepository:UpdateDraftDialogue(idx, { choiceGroup = val }, true)
+                if not ok and type(err) == "string" and Addon.Announcements then
+                    Addon.Announcements:ShowAlert(err, true)
+                end
+            end
+        end
+    )
+    dlgChoiceGroupBg:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 412, 4)
+    tab.dlgChoiceGroupBg = dlgChoiceGroupBg
+    tab.dlgChoiceGroupEdit = dlgChoiceGroupEdit
+
     local lblClue = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputClue", mainContainer, CT_LABEL)
     lblClue:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 34)
     if lblClue.SetFont then lblClue:SetFont("ZoFontGameBold") end

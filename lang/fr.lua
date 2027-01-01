@@ -185,7 +185,8 @@ RPQuest.Locales["fr"] = {
     ALERT_DIALOGUE_NO_LAST_NPC = "RPQuest : Parlez d'abord à un PNJ ([E]) pour le capturer.",
     ALERT_TARGET_LIMIT = "RPQuest : Maximum de %d cibles atteint.",
     ALERT_DISCOVERY_LIMIT = "RPQuest : Maximum de %d points de découverte atteint.",
-    ALERT_DIALOGUE_DUPLICATE = "RPQuest : Ce PNJ est déjà dans la liste de dialogue.",
+    ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest : Un groupe de choix sur le même PNJ autorise 2 options maximum.",
+    LABEL_DIALOGUE_CHOICE_GROUP = "Groupe de choix :",
     ALERT_DIALOGUE_ADDED = "RPQuest : PNJ de dialogue ajouté -> %s",
 
     -- Import View

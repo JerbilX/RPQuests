@@ -185,7 +185,8 @@ RPQuest.Locales["zh"] = {
     ALERT_DIALOGUE_NO_LAST_NPC = "RPQuest：请先与一位 NPC 对话 ([E]) 再进行捕获。",
     ALERT_TARGET_LIMIT = "RPQuest：已达到最多 %d 个目标的上限。",
     ALERT_DISCOVERY_LIMIT = "RPQuest：已达到最多 %d 个探索点的上限。",
-    ALERT_DIALOGUE_DUPLICATE = "RPQuest：该 NPC 已在对话列表中。",
+    ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest：同一 NPC 的选择组最多允许 2 个选项。",
+    LABEL_DIALOGUE_CHOICE_GROUP = "选择组：",
     ALERT_DIALOGUE_ADDED = "RPQuest：已添加对话 NPC -> %s",
 
     -- Import View

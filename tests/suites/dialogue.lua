@@ -38,10 +38,6 @@ return function(T)
         local ok1, idx1 = RPQuest.QuestRepository:AddDraftDialogueFromLastNpc("Vi a un encapuchado huir hacia los muelles.")
         AssertTrue(ok1 ~= nil and idx1 == 1, "Dialogue #1 added from last NPC")
 
-        local dupOk, dupErr = RPQuest.QuestRepository:AddDraftDialogueFromLastNpc("Repetido")
-        AssertEqual(dupOk, nil, "Duplicate NPC rejected")
-        AssertTrue(type(dupErr) == "string" and dupErr ~= "", "Duplicate NPC returns error message")
-
         currentInteractName = "Guardia del Puerto^f"
         RPQuest.DialogueInjector:OnChatterBegin()
         RPQuest.QuestRepository:AddDraftDialogueFromLastNpc("Nadie entra sin pase; revisa el almacén sur.")
@@ -1078,6 +1074,120 @@ return function(T)
         _G.GetUnitWorldPosition = origGetUnitWorldPosition
         _G.ZO_Interaction = origZOInteraction
         mockState.isInteracting = false
+    end)
+
+    RunTest("Issue #588: Sequential dialogues, irreversible canonical choices, reset, and RPQ3 round-trip", function()
+        local repo = RPQuest.QuestRepository
+        repo:Initialize()
+        RPQuest.DialogueInjector:Initialize()
+
+        local origUnitName = _G.GetUnitName
+        local origGetUnitWorldPosition = _G.GetUnitWorldPosition
+        local origZOInteraction = _G.ZO_Interaction
+        local currentNpc = "Captain Vance"
+        _G.GetUnitName = function(unitTag)
+            if unitTag == "interact" then return currentNpc end
+            return ""
+        end
+        _G.GetUnitWorldPosition = function()
+            return 381, 0, 0, 0
+        end
+
+        local populatedOptions = {}
+        local MockInteraction = {
+            control = { GetNamedChild = function() return nil end },
+            optionControls = {},
+        }
+        function MockInteraction:PopulateChatterOption(controlID, optionIndex, optionText, optionType)
+            populatedOptions[controlID] = { optionIndex = optionIndex, optionText = optionText, optionType = optionType }
+            return controlID
+        end
+        function MockInteraction:FinalizeChatterOptions(optionCount)
+            return optionCount
+        end
+        function MockInteraction:PopulateChatterOptions(optionCount, backToTOCOption)
+            populatedOptions = {}
+            self:PopulateChatterOption(1, nil, "Goodbye", CHATTER_GOODBYE)
+            return self:FinalizeChatterOptions(optionCount or 1)
+        end
+        function MockInteraction:UpdateChatterOptions(optionCount, backToTOCOption)
+            return self:PopulateChatterOptions(optionCount, backToTOCOption)
+        end
+        _G.ZO_Interaction = MockInteraction
+        RPQuest.DialogueInjector:InstallHooks()
+
+        -- 1. Draft accepts multiple sequential lines and up to 2 choices per group on the same NPC
+        repo:ResetDraft()
+        local d1, i1 = repo:AddDraftDialogue("Captain Vance", 381, "Look to the docks.", "Step 1: Ask about the ship", true)
+        AssertTrue(d1 ~= nil and i1 == 1, "First sequential dialogue added")
+        local d2, i2 = repo:AddDraftDialogue("Captain Vance", 381, "The crew left at dusk.", "Step 2: Press for details", true)
+        AssertTrue(d2 ~= nil and i2 == 2, "Second sequential dialogue on same NPC accepted")
+        local d3, i3 = repo:AddDraftDialogue("Captain Vance", 381, "I will spare them.", "Choice A: Spare the crew", true, nil, nil, nil, nil, nil, nil, nil, "verdict")
+        AssertTrue(d3 ~= nil and i3 == 3, "First canonical choice option added")
+        local d4, i4 = repo:AddDraftDialogue("Captain Vance", 381, "Sound the alarm!", "Choice B: Arrest the crew", true, nil, nil, nil, nil, nil, nil, nil, "verdict")
+        AssertTrue(d4 ~= nil and i4 == 4, "Second canonical choice option added")
+        local d5, err5 = repo:AddDraftDialogue("Captain Vance", 381, "Third option.", "Choice C", true, nil, nil, nil, nil, nil, nil, nil, "verdict")
+        AssertEqual(d5, nil, "3rd option in same choiceGroup rejected")
+        AssertEqual(err5, RPQuest.Locale:Get("ALERT_DIALOGUE_CHOICE_LIMIT"), "3rd choice returns ALERT_DIALOGUE_CHOICE_LIMIT")
+
+        -- 2. ShareCodec RPQ3 round-trip preserves sequential steps and choiceGroup
+        local saved = repo:SaveDraft("Harbor Verdict", "Question Captain Vance.")
+        local code = RPQuest.ShareCodec:EncodeQuest(saved)
+        AssertTrue(type(code) == "string" and code:sub(1, 5) == "RPQ3:", "Quest encodes to RPQ3")
+        local plan = RPQuest.MailTransport:BuildQuestMailPackets("", code, saved.title)
+        AssertEqual(plan.fits, true, "Quest with sequential & choice dialogues fits mail budget")
+        local imported = repo:ImportQuestFromCode(code, "@Master")
+        AssertTrue(imported ~= nil, "Quest imported from RPQ3")
+        AssertEqual(#imported.dialogues, 4, "All 4 dialogue entries preserved")
+        AssertEqual(imported.dialogues[1].choiceGroup, nil, "Sequential step 1 has nil choiceGroup")
+        AssertEqual(imported.dialogues[3].choiceGroup, "verdict", "Choice A preserves choiceGroup")
+        AssertEqual(imported.dialogues[4].choiceGroup, "verdict", "Choice B preserves choiceGroup")
+
+        -- 3. Sequential progression: only 1 option shown at a time, advances immediately on click
+        repo:SetActiveQuest(imported.id)
+        MockInteraction:PopulateChatterOptions(1)
+        AssertEqual(#populatedOptions, 2, "Sequential step 1 injects exactly 1 option (+ goodbye)")
+        AssertEqual(populatedOptions[1].optionText, "Step 1: Ask about the ship", "Step 1 option text shown")
+
+        populatedOptions[1].optionIndex()
+        AssertEqual(imported.dialogues[1].executed, true, "Step 1 marked executed")
+        AssertEqual(imported.dialogues[2].executed, false, "Step 2 still pending")
+        AssertEqual(populatedOptions[1].optionText, "Step 2: Press for details", "After clicking step 1, NPC advances to step 2")
+        AssertEqual(populatedOptions[2].optionType, CHATTER_GOODBYE, "Goodbye stays last after advancing")
+
+        -- 4. Canonical choice: both options shown while unchosen
+        populatedOptions[1].optionIndex()
+        AssertEqual(imported.dialogues[2].executed, true, "Step 2 marked executed")
+        AssertEqual(populatedOptions[1].optionText, "Choice A: Spare the crew", "Choice A shown")
+        AssertEqual(populatedOptions[2].optionText, "Choice B: Arrest the crew", "Choice B shown simultaneously")
+        AssertEqual(populatedOptions[3].optionType, CHATTER_GOODBYE, "Goodbye stays after both choices")
+
+        -- Pick Choice A: Choice B is locked out permanently and quest completes
+        populatedOptions[1].optionIndex()
+        AssertEqual(imported.dialogues[3].executed, true, "Choice A marked executed")
+        AssertEqual(imported.dialogues[4].lockedOut, true, "Choice B marked lockedOut")
+        AssertEqual(imported.dialogues[4].executed, false, "Choice B is NOT executed")
+        AssertEqual(imported.completed, true, "Quest completes when all sequential steps and one canonical choice are resolved")
+
+        -- Even if quest weren't completed, FindDialoguesForActiveQuest never returns lockedOut option
+        imported.completed = false
+        repo:SetActiveQuest(imported.id)
+        local afterChoice = repo:FindDialoguesForActiveQuest("Captain Vance", 381)
+        AssertEqual(#afterChoice, 1, "Only 1 option returned after canonical choice")
+        AssertEqual(afterChoice[1].dialogueIndex, 3, "Only the chosen option (index 3) remains")
+
+        -- 5. Reset clears executed and lockedOut so sequence restarts cleanly
+        repo:ResetQuest(imported.id)
+        AssertEqual(imported.dialogues[1].executed, false, "Reset clears step 1 executed")
+        AssertEqual(imported.dialogues[3].executed, false, "Reset clears choice A executed")
+        AssertEqual(imported.dialogues[4].lockedOut, false, "Reset clears choice B lockedOut")
+        local afterReset = repo:FindDialoguesForActiveQuest("Captain Vance", 381)
+        AssertEqual(#afterReset, 1, "After reset, sequential step 1 is shown again")
+        AssertEqual(afterReset[1].dialogueIndex, 1, "After reset, NPC starts at step 1")
+
+        _G.GetUnitName = origUnitName
+        _G.GetUnitWorldPosition = origGetUnitWorldPosition
+        _G.ZO_Interaction = origZOInteraction
     end)
 
 end
