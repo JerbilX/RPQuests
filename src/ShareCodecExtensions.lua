@@ -176,10 +176,11 @@ function Extensions.ComputePackState(ctx)
     local hasDiscParchments = HasAnyFlagTrue(discoveries, "parchmentEnabled")
     local hasDlgCoords = HasDialogueMapCoords(dialogues)
     local recommendRpMode = (quest.recommendRpMode == true)
+    local recommendHideNpcIdentity = (quest.recommendHideNpcIdentity == true)
     local targetMapOverrideBits, hasTargetMapOverrides = PackTargetMapOverrideBits(
         targets, ctx.rootMapId, ctx.rootMapZoneId, ctx.rootMapName
     )
-    local hasExtFlags3 = hasTargetMapOverrides or recommendRpMode
+    local hasExtFlags3 = hasTargetMapOverrides or recommendRpMode or recommendHideNpcIdentity
     local extFlags2 = (allowCoop and 1 or 0)
         + (parchmentEnabled and 2 or 0)
         + (hasDlgParchments and 4 or 0)
@@ -226,6 +227,7 @@ function Extensions.ComputePackState(ctx)
         hasTargetMapOverrides = hasTargetMapOverrides,
         hasExtFlags3 = hasExtFlags3,
         recommendRpMode = recommendRpMode,
+        recommendHideNpcIdentity = recommendHideNpcIdentity,
         targetMapOverrideBits = targetMapOverrideBits,
     }
 end
@@ -336,6 +338,7 @@ local function WriteExtFlags2Block(buf, ctx, state)
     if state.hasExtFlags3 then
         local extFlags3 = (state.hasTargetMapOverrides and 1 or 0)
             + (state.recommendRpMode and 2 or 0)
+            + (state.recommendHideNpcIdentity and 4 or 0)
         BinaryCodec:WriteByte(buf, extFlags3)
         if state.hasTargetMapOverrides then
             PackTargetMapOverridesBlock(buf, ctx.targets, state.targetMapOverrideBits)
@@ -561,6 +564,9 @@ local function UnpackExtFlags3Block(data, pos, len, ctx, state)
     end
     if floor(extFlags3 / 2) % 2 == 1 then
         state.recommendRpMode = true
+    end
+    if floor(extFlags3 / 4) % 2 == 1 then
+        state.recommendHideNpcIdentity = true
     end
     if (extFlags3 % 2) == 1 and #ctx.decodedTargets > 0 then
         return UnpackTargetMapOverridesBlock(data, pos, len, ctx.decodedTargets)

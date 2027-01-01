@@ -21,7 +21,7 @@ Addon.Constants = {
     METADATA = {
         NAME = "RPQuest",
         TITLE = "RPQuest",
-        VERSION = "2.5.2",
+        VERSION = "2.5.3",
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {
@@ -41,6 +41,14 @@ Addon.Constants = {
     },
     IMMERSION = {
         GUI_HIDDEN_USAGE = "ingame",
+        NAMEPLATE_TYPES = {
+            NAMEPLATE_TYPE_ENEMY_NPC_NAMEPLATES,
+            NAMEPLATE_TYPE_ENEMY_NPC_HEALTHBARS,
+            NAMEPLATE_TYPE_NEUTRAL_NPC_NAMEPLATES,
+            NAMEPLATE_TYPE_NEUTRAL_NPC_HEALTHBARS,
+            NAMEPLATE_TYPE_FRIENDLY_NPC_NAMEPLATES,
+            NAMEPLATE_TYPE_FRIENDLY_NPC_HEALTHBARS,
+        },
     },
     QUEST_ICONS = {
         {

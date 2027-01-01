@@ -451,4 +451,10 @@ RPQuest.Locales["de"] = {
     OPT_RECOMMEND_RP_MODE = "Spieler den RP-Modus empfehlen",
     DETAIL_RP_MODE_RECOMMENDED = "RP-Modus anzeigen: empfohlen",
     MASTER_RP_MODE_RECOMMENDED = "• RP-Modus: Ausblenden der Spiel-Oberfläche empfehlen",
+    HIDE_NPC_IDENTITY_ROW = "NSC-Identität ausblenden",
+    HIDE_NPC_IDENTITY_STATE_ON = "An",
+    HIDE_NPC_IDENTITY_STATE_OFF = "Aus",
+    OPT_RECOMMEND_HIDE_NPC_IDENTITY = "Spieler das Ausblenden der NSC-Identität empfehlen",
+    DETAIL_HIDE_NPC_IDENTITY_RECOMMENDED = "NSC-Identität ausblenden: empfohlen",
+    MASTER_HIDE_NPC_IDENTITY_RECOMMENDED = "• NSC-Identität ausblenden: Ausblenden von NSC-Namen und -Markierungen empfehlen",
 }

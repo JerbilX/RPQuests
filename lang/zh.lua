@@ -451,4 +451,10 @@ RPQuest.Locales["zh"] = {
     OPT_RECOMMEND_RP_MODE = "向玩家推荐 RP 模式",
     DETAIL_RP_MODE_RECOMMENDED = "显示 RP 模式：推荐",
     MASTER_RP_MODE_RECOMMENDED = "• RP 模式：建议隐藏游戏界面",
+    HIDE_NPC_IDENTITY_ROW = "隐藏 NPC 身份",
+    HIDE_NPC_IDENTITY_STATE_ON = "开启",
+    HIDE_NPC_IDENTITY_STATE_OFF = "关闭",
+    OPT_RECOMMEND_HIDE_NPC_IDENTITY = "向玩家推荐隐藏 NPC 身份",
+    DETAIL_HIDE_NPC_IDENTITY_RECOMMENDED = "隐藏 NPC 身份：推荐",
+    MASTER_HIDE_NPC_IDENTITY_RECOMMENDED = "• 隐藏 NPC 身份：建议隐藏 NPC 名称和标记",
 }

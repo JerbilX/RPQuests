@@ -177,6 +177,9 @@ function DetailSections.BuildMissionDetailLines(selectedQuest, bullet)
     if selectedQuest.recommendRpMode == true then
         table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_RP_MODE_RECOMMENDED"))
     end
+    if selectedQuest.recommendHideNpcIdentity == true then
+        table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_HIDE_NPC_IDENTITY_RECOMMENDED"))
+    end
     local stealthKey = ResolveStealthStatusKey(selectedQuest, false, false, nil)
     if stealthKey then
         table.insert(lines, bullet .. Addon.Locale:Get(stealthKey))
@@ -328,6 +331,9 @@ local function AppendExtraObjectiveLines(objLines, selectedQuest, isMasterSummar
         table.insert(objLines, mapRecLine)
         if selectedQuest.recommendRpMode == true then
             table.insert(objLines, bullet .. Addon.Locale:Get("MASTER_RP_MODE_RECOMMENDED"))
+        end
+        if selectedQuest.recommendHideNpcIdentity == true then
+            table.insert(objLines, bullet .. Addon.Locale:Get("MASTER_HIDE_NPC_IDENTITY_RECOMMENDED"))
         end
         if selectedQuest.allowCoop == true then
             table.insert(objLines, bullet .. Addon.Locale:Get("MASTER_COOP_ALLOWED"))
@@ -602,6 +608,7 @@ function DetailSections.UpdateImmersionControls(tab, anchorControl, offsetX, off
     local baseOffsetY = offsetY or 24
     local header = tab.detailImmersionHeader
     local row = tab.rpModeRow
+    local hideNpcRow = tab.hideNpcIdentityRow
     if not header or not row then
         return 0
     end
@@ -615,5 +622,19 @@ function DetailSections.UpdateImmersionControls(tab, anchorControl, offsetX, off
     ZO_CheckButton_SetCheckState(row._chk, isOn)
     ZO_CheckButton_SetLabelText(row._chk, Addon.Locale:Get(isOn and "RP_MODE_STATE_ON" or "RP_MODE_STATE_OFF"))
     row:SetHidden(false)
-    return 38 + 30
+
+    local extraHeight = 30
+    if hideNpcRow then
+        hideNpcRow:ClearAnchors()
+        hideNpcRow:SetAnchor(TOPLEFT, row, BOTTOMLEFT, 0, 6)
+        local isNpcHidden = Addon.QuestRepository and Addon.QuestRepository:GetSetting("hideNpcIdentity") == true
+        ZO_CheckButton_SetCheckState(hideNpcRow._chk, isNpcHidden)
+        ZO_CheckButton_SetLabelText(
+            hideNpcRow._chk,
+            Addon.Locale:Get(isNpcHidden and "HIDE_NPC_IDENTITY_STATE_ON" or "HIDE_NPC_IDENTITY_STATE_OFF")
+        )
+        hideNpcRow:SetHidden(false)
+        extraHeight = 60
+    end
+    return 38 + extraHeight
 end

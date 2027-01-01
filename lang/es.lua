@@ -451,4 +451,10 @@ RPQuest.Locales["es"] = {
     OPT_RECOMMEND_RP_MODE = "Recomendar Modo RP al jugador",
     DETAIL_RP_MODE_RECOMMENDED = "Mostrar Modo RP: recomendado",
     MASTER_RP_MODE_RECOMMENDED = "• Modo RP: Recomendar ocultar interfaz",
+    HIDE_NPC_IDENTITY_ROW = "Ocultar identidad de PNJ",
+    HIDE_NPC_IDENTITY_STATE_ON = "Activado",
+    HIDE_NPC_IDENTITY_STATE_OFF = "Desactivado",
+    OPT_RECOMMEND_HIDE_NPC_IDENTITY = "Recomendar ocultar identidad de PNJ al jugador",
+    DETAIL_HIDE_NPC_IDENTITY_RECOMMENDED = "Ocultar identidad de PNJ: recomendado",
+    MASTER_HIDE_NPC_IDENTITY_RECOMMENDED = "• Ocultar identidad de PNJ: Recomendar ocultar nombres y marcadores",
 }

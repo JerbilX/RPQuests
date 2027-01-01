@@ -224,6 +224,7 @@ end
 
 DoesUnitExist = function(tag)
     if tag == "reticleover" then return mockState.reticleExists end
+    if tag == "interact" then return mockState.interactExists ~= false end
     return true
 end
 
@@ -374,6 +375,7 @@ end
 
 IsUnitPlayer = function(tag)
     if tag == "reticleover" then return mockState.reticleIsPlayer end
+    if tag == "interact" then return mockState.interactIsPlayer == true end
     return false
 end
 
@@ -788,6 +790,128 @@ QUEST_JOURNAL_KEYBOARD = {
         UpdateButtons = function(self) end,
     },
 }
+
+-- Immersion, nameplate, reticle, and interaction window mocks (Issue #573)
+SETTING_TYPE_NAMEPLATES = 7
+NAMEPLATE_CHOICE_NEVER = 0
+NAMEPLATE_TYPE_ENEMY_NPC_NAMEPLATES = 1
+NAMEPLATE_TYPE_ENEMY_NPC_HEALTHBARS = 2
+NAMEPLATE_TYPE_NEUTRAL_NPC_NAMEPLATES = 3
+NAMEPLATE_TYPE_NEUTRAL_NPC_HEALTHBARS = 4
+NAMEPLATE_TYPE_FRIENDLY_NPC_NAMEPLATES = 5
+NAMEPLATE_TYPE_FRIENDLY_NPC_HEALTHBARS = 6
+
+mockState.nameplateSettings = {
+    [NAMEPLATE_TYPE_ENEMY_NPC_NAMEPLATES] = 1,
+    [NAMEPLATE_TYPE_ENEMY_NPC_HEALTHBARS] = 2,
+    [NAMEPLATE_TYPE_NEUTRAL_NPC_NAMEPLATES] = 3,
+    [NAMEPLATE_TYPE_NEUTRAL_NPC_HEALTHBARS] = 4,
+    [NAMEPLATE_TYPE_FRIENDLY_NPC_NAMEPLATES] = 5,
+    [NAMEPLATE_TYPE_FRIENDLY_NPC_HEALTHBARS] = 6,
+}
+mockState.settingCalls = {}
+
+GetSetting = function(settingType, settingId)
+    table.insert(mockState.settingCalls, { op = "GetSetting", settingType = settingType, settingId = settingId })
+    if settingType == SETTING_TYPE_NAMEPLATES then
+        return mockState.nameplateSettings[settingId]
+    end
+    return nil
+end
+
+SetSetting = function(settingType, settingId, value)
+    table.insert(mockState.settingCalls, {
+        op = "SetSetting",
+        settingType = settingType,
+        settingId = settingId,
+        value = value,
+    })
+    if settingType == SETTING_TYPE_NAMEPLATES then
+        mockState.nameplateSettings[settingId] = value
+    end
+end
+
+local mockReticleNameLabel = CreateControl("RPQuestTestReticleNameLabel", GuiRoot, CT_LABEL)
+local mockReticleLevelLabel = CreateControl("RPQuestTestReticleLevelLabel", GuiRoot, CT_LABEL)
+local mockReticleHealthBar = CreateControl("RPQuestTestReticleHealthBar", GuiRoot, CT_STATUSBAR)
+mockState.reticleFrame = {
+    nameLabel = mockReticleNameLabel,
+    healthBar = mockReticleHealthBar,
+    levelLabel = mockReticleLevelLabel,
+}
+UNIT_FRAMES = {
+    GetFrame = function(_self, unitTag)
+        if unitTag == "reticleover" then
+            return mockState.reticleFrame
+        end
+        return nil
+    end,
+}
+
+local mockReticleContext = CreateControl("RPQuestTestReticleContext", GuiRoot, CT_LABEL)
+mockState.reticleContext = mockReticleContext
+mockState.reticleContextText = "Aldeano"
+RETICLE = {
+    interactContext = mockReticleContext,
+    TryHandlingInteraction = function(self)
+        self.interactContext:SetText(mockState.reticleContextText or "")
+        return true
+    end,
+}
+RETICLE.UpdateInteractText = function(self)
+    self:TryHandlingInteraction()
+end
+
+local mockKeyboardInteractTitle = CreateControl("RPQuestTestKeyboardInteractTitle", GuiRoot, CT_LABEL)
+local mockKeyboardTargetArea = CreateControl("RPQuestTestKeyboardTargetArea", GuiRoot, CT_CONTROL)
+mockKeyboardTargetArea.GetNamedChild = function(_self, childName)
+    if childName == "Title" then
+        return mockKeyboardInteractTitle
+    end
+    return nil
+end
+local mockInteractWindow = CreateControl("RPQuestTestInteractWindow", GuiRoot, CT_CONTROL)
+mockInteractWindow.titleControl = mockKeyboardInteractTitle
+mockInteractWindow.GetNamedChild = function(_self, childName)
+    if childName == "TargetAreaTitle" then
+        return mockKeyboardInteractTitle
+    end
+    if childName == "TargetArea" then
+        return mockKeyboardTargetArea
+    end
+    if childName == "Title" then
+        return mockKeyboardInteractTitle
+    end
+    return nil
+end
+mockState.keyboardInteractTitle = mockKeyboardInteractTitle
+INTERACT_WINDOW = mockInteractWindow
+INTERACTION = {
+    control = mockInteractWindow,
+    titleControl = mockKeyboardInteractTitle,
+}
+INTERACTION.ResetInteraction = function(self)
+    self.titleControl:SetText(mockState.interactName or "")
+end
+
+local mockGamepadInteractTitle = CreateControl("RPQuestTestGamepadInteractTitle", GuiRoot, CT_LABEL)
+local mockGamepadInteractWindow = CreateControl("RPQuestTestGamepadInteractWindow", GuiRoot, CT_CONTROL)
+mockGamepadInteractWindow.titleControl = mockGamepadInteractTitle
+mockGamepadInteractWindow.GetNamedChild = function(_self, childName)
+    if childName == "Title" then
+        return mockGamepadInteractTitle
+    end
+    return nil
+end
+mockState.gamepadInteractTitle = mockGamepadInteractTitle
+GAMEPAD_INTERACT_WINDOW = mockGamepadInteractWindow
+GAMEPAD_INTERACTION = {
+    control = mockGamepadInteractWindow,
+    titleControl = mockGamepadInteractTitle,
+}
+GAMEPAD_INTERACTION.ResetInteraction = function(self)
+    self.titleControl:SetText(mockState.interactName or "")
+end
 
 -- Load core, gameplay, UI and entrypoint modules under test
 dofile("src/Constants.lua")

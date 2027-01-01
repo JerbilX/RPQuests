@@ -1085,6 +1085,15 @@ function EditorSections.BuildRulesSection(tab, rulesBody, panelName)
         end
     )
     tab.chkRecommendRpMode:SetAnchor(TOPLEFT, rulesBody, TOPLEFT, 2, 136)
+
+    tab.chkRecommendHideNpcIdentity = Addon.JournalWidgets.CreateCheckButton(
+        panelName .. "_ChkRecommendHideNpcIdentity", rulesBody,
+        Addon.Locale:Get("OPT_RECOMMEND_HIDE_NPC_IDENTITY"),
+        function(isChecked)
+            Addon.QuestRepository:UpdateDraftFields({ recommendHideNpcIdentity = isChecked })
+        end
+    )
+    tab.chkRecommendHideNpcIdentity:SetAnchor(TOPLEFT, rulesBody, TOPLEFT, 2, 166)
 end
 
 function EditorSections.BuildPresentationSection(tab, presBody, panelName)
