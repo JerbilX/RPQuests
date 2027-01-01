@@ -186,7 +186,17 @@ RPQuest.Locales["fr"] = {
     ALERT_TARGET_LIMIT = "RPQuest : Maximum de %d cibles atteint.",
     ALERT_DISCOVERY_LIMIT = "RPQuest : Maximum de %d points de découverte atteint.",
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest : Un groupe de choix sur le même PNJ autorise 2 options maximum.",
-    LABEL_DIALOGUE_CHOICE_GROUP = "Groupe de choix :",
+    BTN_ADD_DIALOGUE_STEP = "+ Étape",
+    DIALOGUE_STEP_ENTRY_FORMAT = "Étape %d : %s",
+    DIALOGUE_STEP_CHOICE_LABEL = "Étape %d : Choix irréversible",
+    DIALOGUE_STEP_NO_TEXT = "(sans texte)",
+    TOOLTIP_ADD_DIALOGUE_STEP = "Ajouter une autre étape au PNJ sélectionné sans interagir à nouveau avec lui.",
+    CHK_DIALOGUE_IS_CHOICE = "Choix irréversible",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "Transforme cette étape en 2 options simultanées sur ce PNJ ; en choisir une bloque l'autre.",
+    LABEL_DIALOGUE_CHOICE_A_OPTION = "Option du joueur 1 :",
+    LABEL_DIALOGUE_CHOICE_A_RESPONSE = "Réponse du PNJ 1 :",
+    LABEL_DIALOGUE_CHOICE_B_OPTION = "Option du joueur 2 :",
+    LABEL_DIALOGUE_CHOICE_B_RESPONSE = "Réponse du PNJ 2 :",
     ALERT_DIALOGUE_ADDED = "RPQuest : PNJ de dialogue ajouté -> %s",
 
     -- Import View

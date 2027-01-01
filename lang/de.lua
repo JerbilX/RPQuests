@@ -186,7 +186,17 @@ RPQuest.Locales["de"] = {
     ALERT_TARGET_LIMIT = "RPQuest: Maximum von %d Zielen erreicht.",
     ALERT_DISCOVERY_LIMIT = "RPQuest: Maximum von %d Entdeckungspunkten erreicht.",
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: Eine Wahlgruppe beim selben NSC erlaubt höchstens 2 Optionen.",
-    LABEL_DIALOGUE_CHOICE_GROUP = "Wahlgruppe:",
+    BTN_ADD_DIALOGUE_STEP = "+ Schritt",
+    DIALOGUE_STEP_ENTRY_FORMAT = "Schritt %d: %s",
+    DIALOGUE_STEP_CHOICE_LABEL = "Schritt %d: Endgültige Wahl",
+    DIALOGUE_STEP_NO_TEXT = "(ohne Text)",
+    TOOLTIP_ADD_DIALOGUE_STEP = "Dem ausgewählten NSC einen weiteren Schritt hinzufügen, ohne erneut zu interagieren.",
+    CHK_DIALOGUE_IS_CHOICE = "Endgültige Wahl",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "Macht diesen Schritt zu 2 gleichzeitigen Optionen bei diesem NSC; die andere wird dauerhaft gesperrt.",
+    LABEL_DIALOGUE_CHOICE_A_OPTION = "Spieleroption 1:",
+    LABEL_DIALOGUE_CHOICE_A_RESPONSE = "NSC-Antwort 1:",
+    LABEL_DIALOGUE_CHOICE_B_OPTION = "Spieleroption 2:",
+    LABEL_DIALOGUE_CHOICE_B_RESPONSE = "NSC-Antwort 2:",
     ALERT_DIALOGUE_ADDED = "RPQuest: Dialog-NSC hinzugefügt -> %s",
 
     -- Import View

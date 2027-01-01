@@ -186,7 +186,17 @@ RPQuest.Locales["en"] = {
     ALERT_TARGET_LIMIT = "RPQuest: Maximum of %d targets reached.",
     ALERT_DISCOVERY_LIMIT = "RPQuest: Maximum of %d discovery points reached.",
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: A choice group on the same NPC allows at most 2 options.",
-    LABEL_DIALOGUE_CHOICE_GROUP = "Choice group:",
+    BTN_ADD_DIALOGUE_STEP = "+ Step",
+    DIALOGUE_STEP_ENTRY_FORMAT = "Step %d: %s",
+    DIALOGUE_STEP_CHOICE_LABEL = "Step %d: Irreversible choice",
+    DIALOGUE_STEP_NO_TEXT = "(no option text)",
+    TOOLTIP_ADD_DIALOGUE_STEP = "Add another step to the selected NPC without interacting with them again.",
+    CHK_DIALOGUE_IS_CHOICE = "Irreversible choice",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "Turns this step into 2 simultaneous options on this NPC; picking one permanently locks out the other.",
+    LABEL_DIALOGUE_CHOICE_A_OPTION = "Player Option 1:",
+    LABEL_DIALOGUE_CHOICE_A_RESPONSE = "NPC Response 1:",
+    LABEL_DIALOGUE_CHOICE_B_OPTION = "Player Option 2:",
+    LABEL_DIALOGUE_CHOICE_B_RESPONSE = "NPC Response 2:",
     ALERT_DIALOGUE_ADDED = "RPQuest: Dialogue NPC added -> %s",
 
     -- Import View
