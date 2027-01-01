@@ -11,6 +11,7 @@ RPQuest.Locales["en"] = {
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Capture Target Under Reticle (NPC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Open / Close Custom Quests Tab",
     SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Open / Cycle Quest Parchments",
+    SI_BINDING_NAME_RPQUEST_TOGGLE_RP_MODE = "Toggle RP Mode (Hide Game UI)",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
@@ -443,4 +444,11 @@ RPQuest.Locales["en"] = {
     CSA_VAMPIRE_REFUSAL_FEED = "Your vampiric nature frightens them. You can use Feed on this NPC to uncover what you seek.",
     OPT_DIALOGUE_VAMPIRE_ALT_ENABLED = "Enable Vampire Feed alternative",
     LABEL_DIALOGUE_VAMPIRE_ALT_TEXT = "Feed Discovery Message:",
+    LABEL_IMMERSION_HEADER = "IMMERSION",
+    RP_MODE_ROW = "RP Mode",
+    RP_MODE_STATE_ON = "On",
+    RP_MODE_STATE_OFF = "Off",
+    OPT_RECOMMEND_RP_MODE = "Recommend RP Mode to player",
+    DETAIL_RP_MODE_RECOMMENDED = "Show RP Mode: recommended",
+    MASTER_RP_MODE_RECOMMENDED = "• RP Mode: Recommend hiding game UI",
 }

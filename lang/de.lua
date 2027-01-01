@@ -11,6 +11,7 @@ RPQuest.Locales["de"] = {
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Ziel im Fadenkreuz erfassen (NSC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Reiter für eigene Quests öffnen / schließen",
     SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Quest-Pergamente öffnen / durchschalten",
+    SI_BINDING_NAME_RPQUEST_TOGGLE_RP_MODE = "RP-Modus umschalten (Spiel-Oberfläche ausblenden)",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
@@ -443,4 +444,11 @@ RPQuest.Locales["de"] = {
     CSA_VAMPIRE_REFUSAL_FEED = "Deine vampirische Natur flößt Furcht ein. Du kannst dich an diesem NSC nähren (Feed), um zu finden, was du suchst.",
     OPT_DIALOGUE_VAMPIRE_ALT_ENABLED = "Vampir-Nähren-Alternative aktivieren",
     LABEL_DIALOGUE_VAMPIRE_ALT_TEXT = "Entdeckungsnachricht (Nähren):",
+    LABEL_IMMERSION_HEADER = "IMMERSION",
+    RP_MODE_ROW = "RP-Modus",
+    RP_MODE_STATE_ON = "An",
+    RP_MODE_STATE_OFF = "Aus",
+    OPT_RECOMMEND_RP_MODE = "Spieler den RP-Modus empfehlen",
+    DETAIL_RP_MODE_RECOMMENDED = "RP-Modus anzeigen: empfohlen",
+    MASTER_RP_MODE_RECOMMENDED = "• RP-Modus: Ausblenden der Spiel-Oberfläche empfehlen",
 }

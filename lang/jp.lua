@@ -11,6 +11,7 @@ RPQuest.Locales["jp"] = {
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "レティクル下のターゲットを登録 (NPC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "カスタムクエストタブを開く / 閉じる",
     SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "クエストの羊皮紙を開く / 切り替える",
+    SI_BINDING_NAME_RPQUEST_TOGGLE_RP_MODE = "RPモード切替（ゲームUIを非表示）",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
@@ -443,4 +444,11 @@ RPQuest.Locales["jp"] = {
     CSA_VAMPIRE_REFUSAL_FEED = "吸血鬼の本性が恐れられています。このNPCから吸血（Feed）して手がかりを得ることができます。",
     OPT_DIALOGUE_VAMPIRE_ALT_ENABLED = "吸血代替ルート（吸血）を有効化",
     LABEL_DIALOGUE_VAMPIRE_ALT_TEXT = "発見メッセージ（吸血）：",
+    LABEL_IMMERSION_HEADER = "没入",
+    RP_MODE_ROW = "RPモード",
+    RP_MODE_STATE_ON = "オン",
+    RP_MODE_STATE_OFF = "オフ",
+    OPT_RECOMMEND_RP_MODE = "プレイヤーにRPモードを推奨",
+    DETAIL_RP_MODE_RECOMMENDED = "RPモード表示：推奨",
+    MASTER_RP_MODE_RECOMMENDED = "• RPモード：ゲームUI非表示を推奨",
 }

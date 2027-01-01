@@ -175,9 +175,11 @@ function Extensions.ComputePackState(ctx)
     local hasDlgVampireAlts = HasAnyFlagTrue(dialogues, "vampireAltEnabled")
     local hasDiscParchments = HasAnyFlagTrue(discoveries, "parchmentEnabled")
     local hasDlgCoords = HasDialogueMapCoords(dialogues)
+    local recommendRpMode = (quest.recommendRpMode == true)
     local targetMapOverrideBits, hasTargetMapOverrides = PackTargetMapOverrideBits(
         targets, ctx.rootMapId, ctx.rootMapZoneId, ctx.rootMapName
     )
+    local hasExtFlags3 = hasTargetMapOverrides or recommendRpMode
     local extFlags2 = (allowCoop and 1 or 0)
         + (parchmentEnabled and 2 or 0)
         + (hasDlgParchments and 4 or 0)
@@ -185,7 +187,7 @@ function Extensions.ComputePackState(ctx)
         + (hasDiscParchments and 16 or 0)
         + (hasDlgCoords and 32 or 0)
         + (ctx.hasFlow and 64 or 0)
-        + (hasTargetMapOverrides and 128 or 0)
+        + (hasExtFlags3 and 128 or 0)
     local hasExtFlags2 = (extFlags2 > 0)
     local hasExtFlags = isStealthRequired or hasIcon or seqDisc or hasDiscReq or hasDlgReq
         or hasPoiFingerprints or hasDlgAnnouncements or hasExtFlags2
@@ -222,6 +224,8 @@ function Extensions.ComputePackState(ctx)
         hasDlgCoords = hasDlgCoords,
         hasFlow = ctx.hasFlow,
         hasTargetMapOverrides = hasTargetMapOverrides,
+        hasExtFlags3 = hasExtFlags3,
+        recommendRpMode = recommendRpMode,
         targetMapOverrideBits = targetMapOverrideBits,
     }
 end
@@ -297,7 +301,6 @@ local function PackFlowBlock(buf, flow)
 end
 
 local function PackTargetMapOverridesBlock(buf, targets, overrideBits)
-    BinaryCodec:WriteByte(buf, 1)
     BinaryCodec:WriteBitset(buf, overrideBits, #targets)
     for i = 1, #targets do
         if overrideBits[i] then
@@ -330,8 +333,13 @@ local function WriteExtFlags2Block(buf, ctx, state)
     if state.hasFlow then
         PackFlowBlock(buf, ctx.normalizedFlow)
     end
-    if state.hasTargetMapOverrides then
-        PackTargetMapOverridesBlock(buf, ctx.targets, state.targetMapOverrideBits)
+    if state.hasExtFlags3 then
+        local extFlags3 = (state.hasTargetMapOverrides and 1 or 0)
+            + (state.recommendRpMode and 2 or 0)
+        BinaryCodec:WriteByte(buf, extFlags3)
+        if state.hasTargetMapOverrides then
+            PackTargetMapOverridesBlock(buf, ctx.targets, state.targetMapOverrideBits)
+        end
     end
 end
 
@@ -544,11 +552,15 @@ local function UnpackTargetMapOverridesBlock(data, pos, len, targets)
     return true, pos
 end
 
-local function UnpackExtFlags3Block(data, pos, len, ctx)
+local function UnpackExtFlags3Block(data, pos, len, ctx, state)
+    local floor = math.floor
     local extFlags3
     extFlags3, pos = BinaryCodec:ReadByte(data, pos, len)
     if not extFlags3 then
         return nil, "ERR_IMPORT_INCOMPLETE_DATA"
+    end
+    if floor(extFlags3 / 2) % 2 == 1 then
+        state.recommendRpMode = true
     end
     if (extFlags3 % 2) == 1 and #ctx.decodedTargets > 0 then
         return UnpackTargetMapOverridesBlock(data, pos, len, ctx.decodedTargets)
@@ -604,7 +616,7 @@ local function UnpackExtFlags2Block(data, pos, len, ctx, state)
     end
     if floor(extFlags2 / 128) % 2 == 1 then
         local ok
-        ok, pos = UnpackExtFlags3Block(data, pos, len, ctx)
+        ok, pos = UnpackExtFlags3Block(data, pos, len, ctx, state)
         if not ok then return nil, pos end
     end
     return true, pos

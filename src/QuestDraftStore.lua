@@ -179,6 +179,7 @@ function QuestDraftStore:CreateDefaultDraft()
         areaCenterY = nil,
         areaRadius = Addon.Constants.AREA_RADIUS.MEDIUM,
         recommendHideMapAreas = true,
+        recommendRpMode = false,
         allowCoop = false,
         parchmentEnabled = false,
         parchmentMedium = "scroll",
@@ -222,6 +223,7 @@ function QuestDraftStore:EnsureDraft(draft)
         end
     end
     draft.hideMapArea = nil
+    draft.recommendRpMode = (draft.recommendRpMode == true)
     draft.stealthMode = self:NormalizeStealthMode(draft.stealthMode, draft.requireUndetected)
     draft.requireUndetected = nil
     draft.icon = self:NormalizeQuestIcon(draft.icon)
@@ -752,6 +754,7 @@ function QuestDraftStore:LoadQuestIntoDraft(repo, questId)
         areaCenterY = (quest.targets and quest.targets[1] and quest.targets[1].areaCenterY) or quest.areaCenterY,
         areaRadius = (quest.targets and quest.targets[1] and quest.targets[1].areaRadius) or quest.areaRadius or Addon.Constants.AREA_RADIUS.MEDIUM,
         recommendHideMapAreas = (quest.recommendHideMapAreas ~= nil) and (quest.recommendHideMapAreas == true) or (quest.hideMapArea == true),
+        recommendRpMode = (quest.recommendRpMode == true),
         allowCoop = (quest.allowCoop == true),
         parchmentEnabled = (quest.parchmentEnabled == true),
         parchmentMedium = self:NormalizeParchmentMedium(quest.parchmentMedium),
@@ -783,6 +786,9 @@ function QuestDraftStore:UpdateDraftFields(repo, fields, silent)
         draft.recommendHideMapAreas = (fields.recommendHideMapAreas == true)
     elseif fields.hideMapArea ~= nil then
         draft.recommendHideMapAreas = (fields.hideMapArea == true)
+    end
+    if fields.recommendRpMode ~= nil then
+        draft.recommendRpMode = (fields.recommendRpMode == true)
     end
     if fields.discoveryMessage ~= nil then draft.discoveryMessage = tostring(fields.discoveryMessage) end
     if fields.sequentialDiscoveries ~= nil then
@@ -1094,6 +1100,7 @@ local function ApplyDraftFieldsToQuest(store, repo, existing, draft, fields)
     existing.areaRadius = nil
     existing.hideMapArea = nil
     existing.recommendHideMapAreas = (draft.recommendHideMapAreas ~= false)
+    existing.recommendRpMode = (draft.recommendRpMode == true)
     existing.allowCoop = (draft.allowCoop == true)
     existing.parchmentEnabled = (draft.parchmentEnabled == true)
     existing.parchmentMedium = store:NormalizeParchmentMedium(draft.parchmentMedium)
@@ -1197,6 +1204,7 @@ local function CreateQuestFromDraft(store, repo, targetId, draft, fields)
         worldY = draft.worldY,
         worldZ = draft.worldZ,
         recommendHideMapAreas = (draft.recommendHideMapAreas ~= false),
+        recommendRpMode = (draft.recommendRpMode == true),
         allowCoop = (draft.allowCoop == true),
         parchmentEnabled = (draft.parchmentEnabled == true),
         parchmentMedium = store:NormalizeParchmentMedium(draft.parchmentMedium),

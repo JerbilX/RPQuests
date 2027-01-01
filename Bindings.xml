@@ -22,6 +22,13 @@
                     end
                 </Down>
             </Action>
+            <Action name="RPQUEST_TOGGLE_RP_MODE">
+                <Down>
+                    if RPQuest and RPQuest.OnToggleRpModeKeybind then
+                        RPQuest:OnToggleRpModeKeybind()
+                    end
+                </Down>
+            </Action>
         </Category>
     </Layer>
 </Bindings>

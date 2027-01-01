@@ -256,6 +256,41 @@ local function BuildDetailMapControls(tab, contentParent, panelName)
     )
 end
 
+local function CreateRpModeRow(contentParent, name)
+    local row = WINDOW_MANAGER:CreateControl(name, contentParent, CT_CONTROL)
+    row:SetDimensions(495, 24)
+    row:SetHidden(true)
+
+    local label = WINDOW_MANAGER:CreateControl(name .. "_Label", row, CT_LABEL)
+    label:SetDimensions(150, 22)
+    label:SetAnchor(LEFT, row, LEFT, 0, 0)
+    if label.SetFont then label:SetFont("ZoFontWinH4") end
+    if label.SetColor then label:SetColor(0.77, 0.76, 0.62, 1) end
+    label:SetText(Addon.Locale:Get("RP_MODE_ROW"))
+    row._label = label
+
+    local chk = Addon.JournalWidgets.CreateCheckButton(name .. "_Chk", row, "", function(isChecked)
+        if Addon.ImmersionManager then
+            Addon.ImmersionManager:SetRpModeEnabled(isChecked)
+        end
+        ZO_CheckButton_SetLabelText(row._chk, Addon.Locale:Get(isChecked and "RP_MODE_STATE_ON" or "RP_MODE_STATE_OFF"))
+    end)
+    chk:SetAnchor(LEFT, label, RIGHT, 12, 0)
+    row._chk = chk
+    return row
+end
+
+local function BuildDetailImmersionControls(tab, contentParent, panelName)
+    local immersionHeader = CreateDetailLabel(contentParent, panelName .. "_DetailImmersionHeader", 500, 24, "ZoFontWinH3", contentParent, TOPLEFT, 0, 0)
+    if immersionHeader.SetColor then immersionHeader:SetColor(1, 1, 1, 1) end
+    if immersionHeader.SetModifyTextType then immersionHeader:SetModifyTextType(MODIFY_TEXT_TYPE_UPPERCASE) end
+    immersionHeader:SetText(Addon.Locale:Get("LABEL_IMMERSION_HEADER"))
+    immersionHeader:SetHidden(true)
+    tab.detailImmersionHeader = immersionHeader
+
+    tab.rpModeRow = CreateRpModeRow(contentParent, panelName .. "_RpModeRow")
+end
+
 local function BuildDetailActionButtons(tab, contentParent, panelName)
     local CreateStyledButton = Addon.JournalWidgets.CreateStyledButton
     local objText = tab.detailObjText
@@ -590,6 +625,7 @@ function DetailPane.Build(tab, parent)
 
     local contentParent = BuildDetailHeaderAndBody(tab, pane, panelName)
     BuildDetailMapControls(tab, contentParent, panelName)
+    BuildDetailImmersionControls(tab, contentParent, panelName)
     BuildDetailActionButtons(tab, contentParent, panelName)
     RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
 end
@@ -886,6 +922,8 @@ local function RenderEmptyDetailPane(tab)
     if tab.mapMarkerSearchRow then tab.mapMarkerSearchRow:SetHidden(true) end
     if tab.mapMarkerLocationRow then tab.mapMarkerLocationRow:SetHidden(true) end
     if tab.mapMarkerDiscoveryRow then tab.mapMarkerDiscoveryRow:SetHidden(true) end
+    if tab.detailImmersionHeader then tab.detailImmersionHeader:SetHidden(true) end
+    if tab.rpModeRow then tab.rpModeRow:SetHidden(true) end
     tab.btnActivate:SetHidden(true)
     if tab.btnComplete then tab.btnComplete:SetHidden(true) end
     if tab.btnShareCoop then tab.btnShareCoop:SetHidden(true) end
@@ -1086,6 +1124,9 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
         completionAnchor, completionOffsetX, completionOffsetY
     )
     local actionHeight = UpdateDetailActionButtons(tab, selectedQuest, isOffered, isPrepared, anchorControl, offsetX, offsetY)
+    local immersionHeight = DetailSections.UpdateImmersionControls(
+        tab, anchorControl, offsetX, offsetY + actionHeight + 10
+    )
 
     if tab.detailScrollChild and tab.detailScrollChild.SetDimensions then
         local headerAndDescHeight = titleHeight
@@ -1104,6 +1145,7 @@ function DetailPane.Refresh(tab, selectedQuest, activeQuest)
             + completionHeight
             + extraMapHeight
             + actionHeight
+            + immersionHeight
             + 16
         tab.detailScrollChild:SetDimensions(526, math.max(1, totalHeight))
     end

@@ -11,6 +11,7 @@ RPQuest.Locales["es"] = {
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Seleccionar Objetivo bajo Retícula (NPC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Abrir / Cerrar Pestaña de Misiones Personalizadas",
     SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Abrir / Ciclar Pergaminos de Misión",
+    SI_BINDING_NAME_RPQUEST_TOGGLE_RP_MODE = "Activar / Desactivar Modo RP (Ocultar Interfaz)",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
@@ -443,4 +444,11 @@ RPQuest.Locales["es"] = {
     CSA_VAMPIRE_REFUSAL_FEED = "Tu naturaleza vampírica lo aterra. Puedes usar Alimentarse (Feed) sobre este NPC para descubrir lo que buscas.",
     OPT_DIALOGUE_VAMPIRE_ALT_ENABLED = "Habilitar alternativa de alimentación vampírica",
     LABEL_DIALOGUE_VAMPIRE_ALT_TEXT = "Mensaje de descubrimiento (Feed):",
+    LABEL_IMMERSION_HEADER = "INMERSIÓN",
+    RP_MODE_ROW = "Modo RP",
+    RP_MODE_STATE_ON = "Activado",
+    RP_MODE_STATE_OFF = "Desactivado",
+    OPT_RECOMMEND_RP_MODE = "Recomendar Modo RP al jugador",
+    DETAIL_RP_MODE_RECOMMENDED = "Mostrar Modo RP: recomendado",
+    MASTER_RP_MODE_RECOMMENDED = "• Modo RP: Recomendar ocultar interfaz",
 }

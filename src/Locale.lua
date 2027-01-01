@@ -33,6 +33,7 @@ function Locale:Initialize(overrideLang)
         ZO_CreateStringId("SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET", self:Get("SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET"))
         ZO_CreateStringId("SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL", self:Get("SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL"))
         ZO_CreateStringId("SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS", self:Get("SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS"))
+        ZO_CreateStringId("SI_BINDING_NAME_RPQUEST_TOGGLE_RP_MODE", self:Get("SI_BINDING_NAME_RPQUEST_TOGGLE_RP_MODE"))
         self._stringsRegistered = true
     end
 end

@@ -11,6 +11,7 @@ RPQuest.Locales["fr"] = {
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Capturer la cible sous le réticule (PNJ)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Ouvrir / Fermer l'onglet Quêtes personnalisées",
     SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Ouvrir / Parcourir les parchemins de quête",
+    SI_BINDING_NAME_RPQUEST_TOGGLE_RP_MODE = "Basculer le mode RP (masquer l'interface)",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
@@ -443,4 +444,11 @@ RPQuest.Locales["fr"] = {
     CSA_VAMPIRE_REFUSAL_FEED = "Votre nature vampirique les effraie. Vous pouvez vous nourrir (Feed) de ce PNJ pour découvrir ce que vous cherchez.",
     OPT_DIALOGUE_VAMPIRE_ALT_ENABLED = "Activer l'alternative d'alimentation vampirique",
     LABEL_DIALOGUE_VAMPIRE_ALT_TEXT = "Message de découverte (Se nourrir) :",
+    LABEL_IMMERSION_HEADER = "IMMERSION",
+    RP_MODE_ROW = "Mode RP",
+    RP_MODE_STATE_ON = "Activé",
+    RP_MODE_STATE_OFF = "Désactivé",
+    OPT_RECOMMEND_RP_MODE = "Recommander le mode RP au joueur",
+    DETAIL_RP_MODE_RECOMMENDED = "Afficher le mode RP : recommandé",
+    MASTER_RP_MODE_RECOMMENDED = "• Mode RP : Recommander de masquer l'interface",
 }

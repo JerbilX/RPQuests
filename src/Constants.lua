@@ -21,7 +21,7 @@ Addon.Constants = {
     METADATA = {
         NAME = "RPQuest",
         TITLE = "RPQuest",
-        VERSION = "2.5.1",
+        VERSION = "2.5.2",
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {
@@ -38,6 +38,9 @@ Addon.Constants = {
         DISABLED = "disabled",
         OPTIONAL = "optional",
         REQUIRED = "required",
+    },
+    IMMERSION = {
+        GUI_HIDDEN_USAGE = "ingame",
     },
     QUEST_ICONS = {
         {
