@@ -1411,9 +1411,11 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         ZO_CheckButton_SetCheckState(tab.chkDlgIsChoice, hasChoiceGroup)
         ZO_CheckButton_SetEnableState(tab.chkDlgIsChoice, selectedDlg ~= nil)
     end
-    local _, _, _, entryB = (selectedDlg and hasChoiceGroup)
-        and EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
-        or nil, nil, nil, nil
+    local entryB = nil
+    if selectedDlg and hasChoiceGroup then
+        local _, _, _, foundB = EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
+        entryB = foundB
+    end
     local showChoicePair = (hasChoiceGroup and entryB ~= nil)
     DIALOGUE_ACCORDIONS.main.fullHeight = showChoicePair and CHOICE_PAIR_FULL_HEIGHT or SINGLE_DLG_FULL_HEIGHT
     if tab.dlgResponseBg then

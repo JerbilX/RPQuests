@@ -4063,6 +4063,20 @@ return function(T)
         tab.btnRemoveDialogue:GetHandler("OnClicked")()
         AssertEqual(#repo:GetDraft().dialogues, 1, "btnRemoveDialogue removes selected dialogue")
         AssertEqual(tab.selectedDialogueIndex, 1, "Valid index selected after remove")
+
+        -- Irreversible choice checkbox auto-creates pair and shows Option 2 / Response 2 inline
+        ZO_CheckButton_OnClicked(tab.chkDlgIsChoice)
+        AssertEqual(#repo:GetDraft().dialogues, 2, "Checking Irreversible choice auto-creates paired option B")
+        AssertEqual(tab.lblDlgChoiceBClue:IsHidden(), false, "Option 2 label visible when Irreversible choice checked")
+        AssertEqual(tab.dlgChoiceBClueBg:IsHidden(), false, "Option 2 edit box visible when Irreversible choice checked")
+        AssertEqual(tab.lblDlgChoiceBResponse:IsHidden(), false, "Response 2 label visible when Irreversible choice checked")
+        AssertEqual(tab.dlgChoiceBResponseBg:IsHidden(), false, "Response 2 edit box visible when Irreversible choice checked")
+        AssertEqual(tab.lblInputClue:GetText(), RPQuest.Locale:Get("LABEL_DIALOGUE_CHOICE_A_OPTION"), "Option 1 label switches to numbered label")
+        AssertEqual(tab.lblDlgResponse:GetText(), RPQuest.Locale:Get("LABEL_DIALOGUE_CHOICE_A_RESPONSE"), "Response 1 label switches to numbered label")
+        -- Unchecking with empty option B prunes it cleanly
+        ZO_CheckButton_OnClicked(tab.chkDlgIsChoice)
+        AssertEqual(#repo:GetDraft().dialogues, 1, "Unchecking Irreversible choice prunes empty option B")
+        AssertEqual(tab.dlgChoiceBClueBg:IsHidden(), true, "Option 2 edit box hidden after uncheck")
         AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("Scholar Vane", 1, true) ~= nil, "Remaining NPC Scholar Vane selected")
 
         -- Clear all -> resets dropdown and buttons
