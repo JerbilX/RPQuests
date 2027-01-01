@@ -35,14 +35,16 @@ return function(T)
         local repo = RPQuest.QuestRepository
         local defaults = repo:GetDefaults()
         AssertEqual(defaults.settings.immersionDefaultsApplied, nil, "GetDefaults omits legacy immersionDefaultsApplied")
-        AssertEqual(defaults.settings.immersionDefaultsV2Applied, nil, "GetDefaults omits immersionDefaultsV2Applied so ZO_SavedVars CopyDefaults cannot mask promotion")
+        AssertEqual(defaults.settings.immersionDefaultsV2Applied, nil, "GetDefaults omits legacy immersionDefaultsV2Applied")
+        AssertEqual(defaults.settings.settingsSchemaVersion, nil, "GetDefaults keeps settingsSchemaVersion out of settings")
+        AssertEqual(defaults.settingsSchemaVersion, nil, "GetDefaults keeps root settingsSchemaVersion out so CopyDefaults cannot persist it before Initialize")
         repo:Initialize(defaults)
         AssertEqual(repo:GetSetting("rpModeEnabled"), true, "rpModeEnabled local preference defaults to true")
         AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "hideNpcIdentity local preference defaults to true")
-        AssertEqual(repo:GetSetting("immersionDefaultsV2Applied"), true, "immersionDefaultsV2Applied marked true after Initialize")
+        AssertEqual(defaults.settingsSchemaVersion, RPQuest.Constants.SETTINGS_SCHEMA.CURRENT_VERSION, "Initialize stamps settingsSchemaVersion at root")
+        AssertEqual(repo:GetSetting("settingsSchemaVersion"), nil, "settingsSchemaVersion is not stored inside settings")
 
         -- Existing account poisoned by #584 (CopyDefaults already wrote immersionDefaultsApplied = true with false toggles)
-        local svDefaults = repo:GetDefaults()
         local legacy = {
             settings = {
                 rpModeEnabled = false,
@@ -50,17 +52,13 @@ return function(T)
                 immersionDefaultsApplied = true,
             },
         }
-        -- Simulate ZO_SavedVars CopyDefaults rawset semantics
-        for k, v in pairs(svDefaults.settings) do
-            if rawget(legacy.settings, k) == nil then
-                rawset(legacy.settings, k, v)
-            end
-        end
+        CopyDefaults(legacy, repo:GetDefaults())
         repo:Initialize(legacy)
         AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Poisoned legacy false rpModeEnabled promoted to true once")
         AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "Poisoned legacy false hideNpcIdentity promoted to true once")
         AssertEqual(repo:GetSetting("immersionDefaultsApplied"), nil, "Poisoned legacy immersionDefaultsApplied cleared")
-        AssertEqual(repo:GetSetting("immersionDefaultsV2Applied"), true, "immersionDefaultsV2Applied persisted after promotion")
+        AssertEqual(repo:GetSetting("immersionDefaultsV2Applied"), nil, "Legacy immersionDefaultsV2Applied flag cleared after versioned migration")
+        AssertEqual(legacy.settingsSchemaVersion, RPQuest.Constants.SETTINGS_SCHEMA.CURRENT_VERSION, "Legacy account migrated to current settingsSchemaVersion")
 
         repo:SetSetting("rpModeEnabled", false)
         repo:SetSetting("hideNpcIdentity", false)
@@ -99,6 +97,71 @@ return function(T)
         local defaultQuest = repo:BuildQuestRecord(999, "Default RP", "Desc", {}, {}, RPQuest.Constants.QUEST_ROLE.RECEIVED)
         AssertEqual(defaultQuest.recommendRpMode, nil, "BuildQuestRecord has no recommendRpMode")
         AssertEqual(defaultQuest.recommendHideNpcIdentity, nil, "BuildQuestRecord has no recommendHideNpcIdentity")
+    end)
+
+    RunTest("Issue #586: versioned settings migration converges new, legacy, and flag-bearing accounts and preserves user changes", function()
+        local repo = RPQuest.QuestRepository
+        local currentVersion = RPQuest.Constants.SETTINGS_SCHEMA.CURRENT_VERSION
+
+        local function Boot(savedVars)
+            CopyDefaults(savedVars, repo:GetDefaults())
+            repo:Initialize(savedVars)
+            return savedVars
+        end
+
+        local scenarios = {
+            {
+                name = "New account",
+                savedVars = {},
+                expectedRpMode = true,
+                expectedHideNpc = true,
+                expectedAutoDeleteMail = true,
+            },
+            {
+                name = "Legacy account",
+                savedVars = { settings = { autoDeleteMail = false } },
+                expectedRpMode = true,
+                expectedHideNpc = true,
+                expectedAutoDeleteMail = false,
+            },
+            {
+                name = "Legacy account with immersionDefaultsApplied",
+                savedVars = { settings = { rpModeEnabled = false, hideNpcIdentity = false, immersionDefaultsApplied = true } },
+                expectedRpMode = true,
+                expectedHideNpc = true,
+                expectedAutoDeleteMail = true,
+            },
+            {
+                name = "Legacy account with immersionDefaultsV2Applied",
+                savedVars = { settings = { rpModeEnabled = false, hideNpcIdentity = false, immersionDefaultsV2Applied = true } },
+                expectedRpMode = false,
+                expectedHideNpc = false,
+                expectedAutoDeleteMail = true,
+            },
+        }
+
+        for _, scenario in ipairs(scenarios) do
+            local label = scenario.name
+            local savedVars = Boot(scenario.savedVars)
+            AssertEqual(repo:GetSetting("rpModeEnabled"), scenario.expectedRpMode, label .. " converges rpModeEnabled")
+            AssertEqual(repo:GetSetting("hideNpcIdentity"), scenario.expectedHideNpc, label .. " converges hideNpcIdentity")
+            AssertEqual(repo:GetSetting("autoDeleteMail"), scenario.expectedAutoDeleteMail, label .. " preserves existing preferences")
+            AssertEqual(savedVars.settings.immersionDefaultsApplied, nil, label .. " absorbs immersionDefaultsApplied")
+            AssertEqual(savedVars.settings.immersionDefaultsV2Applied, nil, label .. " absorbs immersionDefaultsV2Applied")
+            AssertEqual(savedVars.settings.settingsSchemaVersion, nil, label .. " keeps schema version out of settings")
+            AssertEqual(savedVars.settingsSchemaVersion, currentVersion, label .. " stamped with current settingsSchemaVersion")
+
+            local flippedRpMode = not scenario.expectedRpMode
+            local flippedHideNpc = not scenario.expectedHideNpc
+            repo:SetSetting("rpModeEnabled", flippedRpMode)
+            repo:SetSetting("hideNpcIdentity", flippedHideNpc)
+            repo:SetSetting("autoAcceptMail", true)
+            Boot(savedVars)
+            AssertEqual(repo:GetSetting("rpModeEnabled"), flippedRpMode, label .. " preserves later rpModeEnabled change")
+            AssertEqual(repo:GetSetting("hideNpcIdentity"), flippedHideNpc, label .. " preserves later hideNpcIdentity change")
+            AssertEqual(repo:GetSetting("autoAcceptMail"), true, label .. " preserves later autoAcceptMail change")
+            AssertEqual(savedVars.settingsSchemaVersion, currentVersion, label .. " stays on current settingsSchemaVersion after reload")
+        end
     end)
 
     RunTest("Issue #583: ShareCodec omits removed Master recommendations and never serializes local immersion settings", function()

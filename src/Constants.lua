@@ -21,7 +21,7 @@ Addon.Constants = {
     METADATA = {
         NAME = "RPQuest",
         TITLE = "RPQuest",
-        VERSION = "2.5.14",
+        VERSION = "2.5.15",
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {
@@ -105,6 +105,9 @@ Addon.Constants = {
     SAVED_VARS = {
         NAME = "RPQuest_SavedVariables",
         VERSION = 1,
+    },
+    SETTINGS_SCHEMA = {
+        CURRENT_VERSION = 1,
     },
     SHARE_CODEC = {
         PREFIX = "RPQ3",

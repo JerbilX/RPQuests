@@ -601,6 +601,11 @@ local function copySavedVarDefaults(dst, src)
     return dst
 end
 
+-- Faithful helper for ZO_SavedVars:CopyDefaults() recursive rawset semantics.
+function CopyDefaults(dst, src)
+    return copySavedVarDefaults(dst, src)
+end
+
 local createSavedVarInterface
 
 createSavedVarInterface = function(rawSavedTable, version, namespace, defaults, profile, displayName, finalKey, cachedInterfaces)
