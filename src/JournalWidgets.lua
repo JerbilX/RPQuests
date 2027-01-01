@@ -264,6 +264,17 @@ function Widgets.CreateIconButton(name, parent, size, normalTex, downTex, overTe
     return btn
 end
 
+function Widgets.AttachTooltip(ctrl, tooltipText)
+    if not ctrl or not tooltipText or tooltipText == "" then return end
+    ctrl:SetMouseEnabled(true)
+    ctrl:SetHandler("OnMouseEnter", function(c)
+        ZO_Tooltips_ShowTextTooltip(c, TOP, tooltipText)
+    end)
+    ctrl:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
+end
+
 function Widgets.CreateCheckButton(name, parent, labelText, onToggle)
     local btn = WINDOW_MANAGER:CreateControlFromVirtual(name, parent, "ZO_CheckButton")
     btn:SetDimensions(20, 20)

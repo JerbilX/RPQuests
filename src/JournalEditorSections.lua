@@ -311,6 +311,7 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
         end
     end)
     tab.btnCaptureTargetLoc:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 0, 148)
+    Addon.JournalWidgets.AttachTooltip(tab.btnCaptureTargetLoc, Addon.Locale:Get("TOOLTIP_CAPTURE_TARGET_LOC"))
 
     tab.btnClearTargetLoc = CreateIconButton(
         panelName .. "_BtnClearTargetLoc", targetBody, 28,
@@ -700,6 +701,7 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
         end
     end)
     tab.btnAddLastNpc:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 24)
+    Addon.JournalWidgets.AttachTooltip(tab.btnAddLastNpc, Addon.Locale:Get("TOOLTIP_ADD_LAST_NPC"))
 
     local dialogueDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_DialogueDropdown", dlgBody, "ZO_ComboBox")
     dialogueDropdown:SetDimensions(352, 28)
@@ -1362,6 +1364,7 @@ function EditorSections.BuildFooterButtons(tab, pane, panelName)
         tab:OnSaveDraftClicked()
     end)
     tab.btnSaveEditor:SetAnchor(TOPLEFT, pane, TOPLEFT, 0, 514)
+    Addon.JournalWidgets.AttachTooltip(tab.btnSaveEditor, Addon.Locale:Get("TOOLTIP_SAVE_DRAFT"))
 
     local sizeLbl = WINDOW_MANAGER:CreateControl(panelName .. "_EditorSizeLbl", pane, CT_LABEL)
     sizeLbl:SetDimensions(346, 34)

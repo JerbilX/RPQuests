@@ -237,6 +237,7 @@ local function BuildDetailMapControls(tab, contentParent, panelName)
                 end
             end
         end)
+        Addon.JournalWidgets.AttachTooltip(btn, Addon.Locale:Get("TOOLTIP_READ_PARCHMENT"))
         btn:SetHidden(true)
         tab.detailDlgParchmentButtons[i] = btn
         return btn
@@ -282,6 +283,7 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
         tab:OnCompleteQuestClicked()
     end)
     tab.btnComplete:SetAnchor(TOPLEFT, tab.btnActivate, TOPRIGHT, 12, 0)
+    Addon.JournalWidgets.AttachTooltip(tab.btnComplete, Addon.Locale:Get("TOOLTIP_COMPLETE_QUEST"))
     tab.btnComplete:SetHidden(true)
 
     tab.btnShareCoop = CreateStyledButton(panelName .. "_BtnShareCoop", contentParent, 160, 32, Addon.Locale:Get("BTN_SHARE_COOP"), function()
@@ -380,12 +382,14 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
         tab:AcceptSelectedOfferedQuest()
     end)
     tab.btnAcceptOffered:SetAnchor(TOPLEFT, objText, BOTTOMLEFT, -25, 16)
+    Addon.JournalWidgets.AttachTooltip(tab.btnAcceptOffered, Addon.Locale:Get("TOOLTIP_ACCEPT_OFFERED"))
     tab.btnAcceptOffered:SetHidden(true)
 
     tab.btnRejectOffered = CreateStyledButton(panelName .. "_BtnRejectOffered", contentParent, 160, 32, Addon.Locale:Get("BTN_MAIL_REJECT"), function()
         tab:RejectSelectedOfferedQuest()
     end)
     tab.btnRejectOffered:SetAnchor(TOPLEFT, tab.btnAcceptOffered, TOPRIGHT, 12, 0)
+    Addon.JournalWidgets.AttachTooltip(tab.btnRejectOffered, Addon.Locale:Get("TOOLTIP_REJECT_OFFERED"))
     tab.btnRejectOffered:SetHidden(true)
 
     tab.btnReadParchment = CreateStyledButton(panelName .. "_BtnReadParchment", contentParent, 160, 32, Addon.Locale:Get("BTN_READ_PARCHMENT"), function()
@@ -396,6 +400,7 @@ local function BuildDetailActionButtons(tab, contentParent, panelName)
         end
     end)
     tab.btnReadParchment:SetAnchor(TOPLEFT, tab.btnReset, BOTTOMLEFT, 0, 10)
+    Addon.JournalWidgets.AttachTooltip(tab.btnReadParchment, Addon.Locale:Get("TOOLTIP_READ_PARCHMENT"))
     tab.btnReadParchment:SetHidden(true)
 
     tab.btnResendReport = CreateStyledButton(panelName .. "_BtnResendReport", contentParent, 160, 32, Addon.Locale:Get("BTN_RESEND_REPORT"), function()
