@@ -1119,15 +1119,40 @@ local function RefreshEditorDiscoveries(tab, draft)
     end
 end
 
-local function FormatDialogueDropdownEntry(index, dlg)
-    local name = (dlg and dlg.npcName and dlg.npcName ~= "") and dlg.npcName or "?"
+local function GroupDialoguesByNpc(dialogues)
+    local groups = {}
+    local byKey = {}
+    local repo = Addon.QuestRepository
+    for i, dlg in ipairs(dialogues or {}) do
+        local name = (dlg and dlg.npcName and dlg.npcName ~= "") and dlg.npcName or "?"
+        local zone = math.floor(tonumber(dlg and dlg.zoneId) or 0)
+        local key = repo:NormalizeName(name):lower() .. ":" .. tostring(zone)
+        local group = byKey[key]
+        if not group then
+            group = { key = key, npcName = name, zoneId = zone, steps = {} }
+            byKey[key] = group
+            table.insert(groups, group)
+        end
+        table.insert(group.steps, { index = i, dlg = dlg })
+    end
+    return groups
+end
+
+local function FormatDialogueStepEntry(stepNum, dlg)
+    local clue = (dlg and type(dlg.clue) == "string") and dlg.clue:gsub("^%s+", ""):gsub("%s+$", "") or ""
+    if clue == "" then
+        clue = Addon.Locale:Get("DIALOGUE_STEP_NO_TEXT")
+    elseif #clue > 34 then
+        clue = clue:sub(1, 31) .. "..."
+    end
+    local tag = ""
     if dlg and type(dlg.choiceGroup) == "string" and dlg.choiceGroup ~= "" then
-        name = string.format("%s [%s]", name, Addon.Locale:Get("TAG_DIALOGUE_CHOICE_SHORT", dlg.choiceGroup))
+        tag = tag .. " [" .. Addon.Locale:Get("TAG_DIALOGUE_CHOICE_SHORT", dlg.choiceGroup) .. "]"
     end
     if dlg and dlg.required == true then
-        return string.format("#%d %s %s", index, name, Addon.Locale:Get("TAG_REQUIRED_SHORT"))
+        tag = tag .. " " .. Addon.Locale:Get("TAG_REQUIRED_SHORT")
     end
-    return string.format("#%d %s", index, name)
+    return Addon.Locale:Get("DIALOGUE_STEP_ENTRY_FORMAT", stepNum, clue) .. tag
 end
 
 function EditorPane.ResolveAutoChoiceGroup(draft, targetIndex)
@@ -1166,28 +1191,68 @@ function EditorPane.ResolveAutoChoiceGroup(draft, targetIndex)
 end
 
 function EditorPane.RefreshDialogueDropdown(tab, draft)
-    local combo = tab.dialogueComboBox
-    if not combo then return end
+    local npcCombo = tab.dialogueComboBox
+    local stepCombo = tab.dialogueStepComboBox
+    if not npcCombo then return end
     local dialogues = (draft and draft.dialogues) or {}
-    local hasDialogues = #dialogues > 0
-    combo:ClearItems()
-    if hasDialogues then
-        for i, dlg in ipairs(dialogues) do
-            local label = FormatDialogueDropdownEntry(i, dlg)
-            local entry = combo:CreateItemEntry(label, function()
-                tab.selectedDialogueIndex = i
+    local groups = GroupDialoguesByNpc(dialogues)
+    local hasDialogues = #groups > 0
+    npcCombo:ClearItems()
+    if stepCombo then
+        stepCombo:ClearItems()
+    end
+    if not hasDialogues then
+        npcCombo:SetEnabled(false)
+        npcCombo:SetSelectedItemText(Addon.Locale:Get("DIALOGUE_NOT_CAPTURED"))
+        if stepCombo then
+            stepCombo:SetEnabled(false)
+            stepCombo:SetSelectedItemText("")
+        end
+        return
+    end
+
+    local activeGroup = groups[1]
+    for _, group in ipairs(groups) do
+        for _, step in ipairs(group.steps) do
+            if step.index == tab.selectedDialogueIndex then
+                activeGroup = group
+                break
+            end
+        end
+    end
+
+    for _, group in ipairs(groups) do
+        local npcLabel = (#group.steps > 1)
+            and string.format("%s (%d)", group.npcName, #group.steps)
+            or group.npcName
+        local firstIdx = group.steps[1].index
+        local entry = npcCombo:CreateItemEntry(npcLabel, function()
+            tab.selectedDialogueIndex = firstIdx
+            tab:RefreshEditorPane()
+        end)
+        entry.npcKey = group.key
+        entry.dialogueIndex = firstIdx
+        npcCombo:AddItem(entry)
+    end
+    npcCombo:SetEnabled(true)
+    npcCombo:SetSelectedItemByEval(function(item)
+        return item.npcKey == activeGroup.key
+    end, true)
+
+    if stepCombo then
+        for stepNum, step in ipairs(activeGroup.steps) do
+            local label = FormatDialogueStepEntry(stepNum, step.dlg)
+            local entry = stepCombo:CreateItemEntry(label, function()
+                tab.selectedDialogueIndex = step.index
                 tab:RefreshEditorPane()
             end)
-            entry.dialogueIndex = i
-            combo:AddItem(entry)
+            entry.dialogueIndex = step.index
+            stepCombo:AddItem(entry)
         end
-        combo:SetEnabled(true)
-        combo:SetSelectedItemByEval(function(item)
+        stepCombo:SetEnabled(true)
+        stepCombo:SetSelectedItemByEval(function(item)
             return item.dialogueIndex == tab.selectedDialogueIndex
         end, true)
-    else
-        combo:SetEnabled(false)
-        combo:SetSelectedItemText(Addon.Locale:Get("DIALOGUE_NOT_CAPTURED"))
     end
 end
 
@@ -1262,7 +1327,7 @@ local function ApplyDialogueSubTab(tab, activeKey, selectedDlg)
     end
     local sec = tab.editorSectionsByKey and tab.editorSectionsByKey.dialogue
     if sec and activeCfg then
-        local targetHeight = 98 + activeCfg.fullHeight
+        local targetHeight = 132 + activeCfg.fullHeight
         if sec.bodyHeight ~= targetHeight then
             sec.bodyHeight = targetHeight
             if sec.body and sec.body.SetDimensions then

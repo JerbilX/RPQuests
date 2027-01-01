@@ -1790,25 +1790,37 @@ return function(T)
         AssertEqual(tab.lblCapturedDialogues, nil, "Legacy lblCapturedDialogues removed")
 
         AssertEqual(tab.btnAddLastNpc:GetWidth(), 115, "btnAddLastNpc is compact 115px button")
-        AssertTrue(tab.dialogueDropdown:GetWidth() >= 285, "dialogueDropdown is ~286px wide")
-        AssertEqual(tab.btnAddDialogueStep:GetWidth(), 28, "btnAddDialogueStep is 28x28 icon")
-        AssertEqual(tab.btnRemoveDialogue:GetWidth(), 28, "btnRemoveDialogue is 28x28 icon")
+        AssertTrue(tab.dialogueDropdown:GetWidth() >= 350, "dialogueDropdown is ~352px wide")
         AssertEqual(tab.btnClearDialogues:GetWidth(), 28, "btnClearDialogues is 28x28 icon")
+        AssertTrue(tab.dialogueStepDropdown:GetWidth() >= 385, "dialogueStepDropdown is ~390px wide")
+        AssertEqual(tab.btnAddDialogueStep:GetWidth(), 76, "btnAddDialogueStep is 76px text button")
+        AssertEqual(tab.btnRemoveDialogue:GetWidth(), 28, "btnRemoveDialogue is 28x28 icon")
 
         local dlgRow = {
             tab.btnAddLastNpc,
             tab.dialogueDropdown,
-            tab.btnAddDialogueStep,
-            tab.btnRemoveDialogue,
             tab.btnClearDialogues,
         }
         local dlgPrevRight = -1
         for i, ctrl in ipairs(dlgRow) do
             local _, _, _, _, x = ctrl:GetAnchor(1)
-            AssertTrue(x >= dlgPrevRight + 1, "Dialogue row control " .. i .. " does not overlap previous")
+            AssertTrue(x >= dlgPrevRight + 1, "Dialogue row 1 control " .. i .. " does not overlap previous")
             dlgPrevRight = x + ctrl:GetWidth()
         end
-        AssertTrue(dlgPrevRight <= 510, "Dialogue row fits within 510px container")
+        AssertTrue(dlgPrevRight <= 510, "Dialogue row 1 fits within 510px container")
+
+        local stepRow = {
+            tab.dialogueStepDropdown,
+            tab.btnAddDialogueStep,
+            tab.btnRemoveDialogue,
+        }
+        local stepPrevRight = -1
+        for i, ctrl in ipairs(stepRow) do
+            local _, _, _, _, x = ctrl:GetAnchor(1)
+            AssertTrue(x >= stepPrevRight + 1, "Dialogue step row control " .. i .. " does not overlap previous")
+            stepPrevRight = x + ctrl:GetWidth()
+        end
+        AssertTrue(stepPrevRight <= 510, "Dialogue step row fits within 510px container")
 
         local dialogueSec = tab.editorSectionsByKey and tab.editorSectionsByKey["dialogue"]
         AssertTrue(dialogueSec ~= nil and dialogueSec.bodyHeight >= 264, "dialogue section bodyHeight accommodates dialogue controls")
@@ -3098,7 +3110,7 @@ return function(T)
         ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
         AssertEqual(draft.dialogues[1].required, true, "chkDialogueRequired sets dialogue[1].required=true")
         AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("NPC Alpha", 1, true) ~= nil, "dialogueComboBox shows NPC Alpha")
-        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("[Req]", 1, true) ~= nil, "dialogueComboBox shows [Req] for required dialogue")
+        AssertTrue(tab.dialogueStepComboBox:GetSelectedItem():find("[Req]", 1, true) ~= nil, "dialogueStepComboBox shows [Req] for required dialogue")
 
         -- Save draft and reopen in editor to verify persistence
         local saved = repo:SaveDraft("Seq & Req Quest", "Test persistence")
@@ -4041,11 +4053,11 @@ return function(T)
         AssertEqual(tab.selectedDialogueIndex, 1, "Dropdown switches selection to NPC 1")
         AssertEqual(tab.dlgParchmentBodyContainer:IsHidden(), true, "Parchment accordion stays collapsed when switching NPCs")
 
-        -- Toggle Required updates dropdown entry suffix
+        -- Toggle Required updates step dropdown entry suffix
         ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
-        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("[Req]", 1, true) ~= nil, "Dropdown adds [Req] when required toggled on")
+        AssertTrue(tab.dialogueStepComboBox:GetSelectedItem():find("[Req]", 1, true) ~= nil, "Step dropdown adds [Req] when required toggled on")
         ZO_CheckButton_OnClicked(tab.chkDialogueRequired)
-        AssertTrue(tab.dialogueComboBox:GetSelectedItem():find("[Req]", 1, true) == nil, "Dropdown removes [Req] when required toggled off")
+        AssertTrue(tab.dialogueStepComboBox:GetSelectedItem():find("[Req]", 1, true) == nil, "Step dropdown removes [Req] when required toggled off")
 
         -- Remove selected NPC 1 -> selects valid remaining index 1 (Scholar Vane)
         tab.btnRemoveDialogue:GetHandler("OnClicked")()

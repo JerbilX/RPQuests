@@ -683,7 +683,7 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
     tab.btnAddLastNpc:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 24)
 
     local dialogueDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_DialogueDropdown", dlgBody, "ZO_ComboBox")
-    dialogueDropdown:SetDimensions(286, 28)
+    dialogueDropdown:SetDimensions(352, 28)
     dialogueDropdown:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 120, 24)
     tab.dialogueDropdown = dialogueDropdown
 
@@ -693,13 +693,34 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
         tab.dialogueComboBox = dialogueCombo
     end
 
-    tab.btnAddDialogueStep = CreateIconButton(
-        panelName .. "_BtnAddDialogueStep", dlgBody, 28,
-        "/esoui/art/buttons/plus_up.dds",
-        "/esoui/art/buttons/plus_down.dds",
-        "/esoui/art/buttons/plus_over.dds",
-        "/esoui/art/buttons/plus_disabled.dds",
-        Addon.Locale:Get("TOOLTIP_ADD_DIALOGUE_STEP"),
+    tab.btnClearDialogues = CreateIconButton(
+        panelName .. "_BtnClearDialogues", dlgBody, 28,
+        "/esoui/art/inventory/inventory_tabicon_trash_up.dds",
+        "/esoui/art/inventory/inventory_tabicon_trash_down.dds",
+        "/esoui/art/inventory/inventory_tabicon_trash_over.dds",
+        nil,
+        Addon.Locale:Get("TOOLTIP_CLEAR_DIALOGUES"),
+        function()
+            tab.selectedDialogueIndex = nil
+            Addon.QuestRepository:ClearDraftDialogues()
+        end
+    )
+    tab.btnClearDialogues:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 478, 24)
+
+    local dialogueStepDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_DialogueStepDropdown", dlgBody, "ZO_ComboBox")
+    dialogueStepDropdown:SetDimensions(390, 28)
+    dialogueStepDropdown:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 58)
+    tab.dialogueStepDropdown = dialogueStepDropdown
+
+    local dialogueStepCombo = ZO_ComboBox_ObjectFromContainer(dialogueStepDropdown)
+    if dialogueStepCombo then
+        dialogueStepCombo:SetSortsItems(false)
+        tab.dialogueStepComboBox = dialogueStepCombo
+    end
+
+    tab.btnAddDialogueStep = CreateStyledButton(
+        panelName .. "_BtnAddDialogueStep", dlgBody, 76, 28,
+        Addon.Locale:Get("BTN_ADD_DIALOGUE_STEP"),
         function()
             local draft = Addon.QuestRepository:GetDraft()
             local idx = tab.selectedDialogueIndex
@@ -728,7 +749,13 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
             end
         end
     )
-    tab.btnAddDialogueStep:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 410, 24)
+    tab.btnAddDialogueStep:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 396, 58)
+    tab.btnAddDialogueStep:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_ADD_DIALOGUE_STEP"))
+    end)
+    tab.btnAddDialogueStep:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     tab.btnRemoveDialogue = CreateIconButton(
         panelName .. "_BtnRemoveDialogue", dlgBody, 28,
@@ -746,21 +773,7 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
             tab:RefreshEditorPane()
         end
     )
-    tab.btnRemoveDialogue:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 444, 24)
-
-    tab.btnClearDialogues = CreateIconButton(
-        panelName .. "_BtnClearDialogues", dlgBody, 28,
-        "/esoui/art/inventory/inventory_tabicon_trash_up.dds",
-        "/esoui/art/inventory/inventory_tabicon_trash_down.dds",
-        "/esoui/art/inventory/inventory_tabicon_trash_over.dds",
-        nil,
-        Addon.Locale:Get("TOOLTIP_CLEAR_DIALOGUES"),
-        function()
-            tab.selectedDialogueIndex = nil
-            Addon.QuestRepository:ClearDraftDialogues()
-        end
-    )
-    tab.btnClearDialogues:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 478, 24)
+    tab.btnRemoveDialogue:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 478, 58)
 end
 
 local function CreateDialogueTab(dlgBody, panelName, suffix, buttonX, onSelect)
@@ -772,11 +785,11 @@ local function CreateDialogueTab(dlgBody, panelName, suffix, buttonX, onSelect)
         "",
         onSelect
     )
-    btn:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, buttonX, 60)
+    btn:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, buttonX, 94)
 
     local container = WINDOW_MANAGER:CreateControl(panelName .. "_Dlg" .. suffix .. "BodyContainer", dlgBody, CT_SCROLL)
     container:SetDimensions(510, 0)
-    container:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 94)
+    container:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 128)
     container:SetAlpha(0)
     container:SetHidden(true)
 
