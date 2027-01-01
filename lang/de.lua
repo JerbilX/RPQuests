@@ -188,12 +188,15 @@ RPQuest.Locales["de"] = {
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: Eine Wahlgruppe beim selben NSC erlaubt höchstens 2 Optionen.",
     BTN_ADD_DIALOGUE_STEP = "+ Schritt",
     DIALOGUE_STEP_ENTRY_FORMAT = "Schritt %d: %s",
+    DIALOGUE_STEP_CHOICE_LABEL = "Schritt %d: Endgültige Wahl",
     DIALOGUE_STEP_NO_TEXT = "(ohne Text)",
     TOOLTIP_ADD_DIALOGUE_STEP = "Dem ausgewählten NSC einen weiteren Schritt hinzufügen, ohne erneut zu interagieren.",
     CHK_DIALOGUE_IS_CHOICE = "Endgültige Wahl",
-    TOOLTIP_DIALOGUE_IS_CHOICE = "Paart 2 Optionen bei diesem NSC als einmalige Entscheidung; die andere wird dauerhaft gesperrt.",
-    TOOLTIP_DIALOGUE_CHOICE_GROUP = "Gruppen-ID zum Paaren von 2 Wahloptionen bei diesem NSC.",
-    TAG_DIALOGUE_CHOICE_SHORT = "Wahl %s",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "Macht diesen Schritt zu 2 gleichzeitigen Optionen bei diesem NSC; die andere wird dauerhaft gesperrt.",
+    LABEL_DIALOGUE_CHOICE_A_OPTION = "Spieleroption 1:",
+    LABEL_DIALOGUE_CHOICE_A_RESPONSE = "NSC-Antwort 1:",
+    LABEL_DIALOGUE_CHOICE_B_OPTION = "Spieleroption 2:",
+    LABEL_DIALOGUE_CHOICE_B_RESPONSE = "NSC-Antwort 2:",
     ALERT_DIALOGUE_ADDED = "RPQuest: Dialog-NSC hinzugefügt -> %s",
 
     -- Import View

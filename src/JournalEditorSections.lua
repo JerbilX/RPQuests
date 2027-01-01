@@ -767,7 +767,16 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
         function()
             local idx = tab.selectedDialogueIndex
             if not idx then return end
-            Addon.QuestRepository:RemoveDraftDialogue(idx)
+            local draft = Addon.QuestRepository:GetDraft()
+            local idxA, _, idxB = Addon.JournalEditorPane.FindDialogueChoicePair(draft, idx)
+            if idxA and idxB and idxA ~= idxB then
+                local hi = math.max(idxA, idxB)
+                local lo = math.min(idxA, idxB)
+                Addon.QuestRepository:RemoveDraftDialogue(hi)
+                Addon.QuestRepository:RemoveDraftDialogue(lo)
+            else
+                Addon.QuestRepository:RemoveDraftDialogue(idx)
+            end
             local count = #(Addon.QuestRepository:GetDraft().dialogues or {})
             tab.selectedDialogueIndex = (count > 0) and math.min(idx, count) or nil
             tab:RefreshEditorPane()
@@ -835,17 +844,49 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             local idx = tab.selectedDialogueIndex
             if not idx then return end
             local draft = Addon.QuestRepository:GetDraft()
+            local selected = draft.dialogues and draft.dialogues[idx]
+            if not selected then return end
+            local CHOICE_GROUP_ID = "1"
+            local idxA, _, idxB, entryB = Addon.JournalEditorPane.FindDialogueChoicePair(draft, idx)
             if isChecked then
-                local existing = draft.dialogues and draft.dialogues[idx]
-                local groupId = (existing and type(existing.choiceGroup) == "string" and existing.choiceGroup ~= "")
-                    and existing.choiceGroup
-                    or Addon.JournalEditorPane.ResolveAutoChoiceGroup(draft, idx)
-                local ok, err = Addon.QuestRepository:UpdateDraftDialogue(idx, { choiceGroup = groupId })
-                if not ok and type(err) == "string" and Addon.Announcements then
-                    Addon.Announcements:ShowAlert(err, true)
+                Addon.QuestRepository:UpdateDraftDialogue(idxA or idx, { choiceGroup = CHOICE_GROUP_ID }, true)
+                if not idxB then
+                    local _, newIdx = Addon.QuestRepository:AddDraftDialogue(
+                        selected.npcName,
+                        selected.zoneId,
+                        "",
+                        "",
+                        selected.required == true,
+                        selected.poiIndex,
+                        selected.masterPoiCompleted,
+                        nil,
+                        selected.mapId,
+                        selected.x,
+                        selected.y,
+                        selected.mapName,
+                        CHOICE_GROUP_ID
+                    )
+                    if type(newIdx) ~= "number" and Addon.Announcements and type(newIdx) == "string" then
+                        Addon.Announcements:ShowAlert(newIdx, true)
+                    end
                 end
+                tab.selectedDialogueIndex = idxA or idx
             else
-                Addon.QuestRepository:UpdateDraftDialogue(idx, { choiceGroup = false })
+                if idxA then
+                    Addon.QuestRepository:UpdateDraftDialogue(idxA, { choiceGroup = false }, true)
+                end
+                if idxB and entryB then
+                    local bClue = (entryB.clue or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                    local bResp = (entryB.response or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                    if bClue == "" and bResp == "" then
+                        Addon.QuestRepository:RemoveDraftDialogue(idxB)
+                        local count = #(Addon.QuestRepository:GetDraft().dialogues or {})
+                        tab.selectedDialogueIndex = (count > 0) and math.min(idxA or idx, count) or nil
+                    else
+                        Addon.QuestRepository:UpdateDraftDialogue(idxB, { choiceGroup = false }, true)
+                        tab.selectedDialogueIndex = idxA or idx
+                    end
+                end
             end
             tab:RefreshEditorPane()
         end
@@ -858,30 +899,6 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.chkDlgIsChoice:SetHandler("OnMouseExit", function()
         ZO_Tooltips_HideTextTooltip()
     end)
-
-    local dlgChoiceGroupBg, dlgChoiceGroupEdit = CreateEditBox(
-        panelName .. "_DlgChoiceGroupEdit", mainContainer, 98, 26, 16, false,
-        function(val)
-            local draft = Addon.QuestRepository:GetDraft()
-            local idx = tab.selectedDialogueIndex
-            if idx and draft.dialogues and draft.dialogues[idx] then
-                local ok, err = Addon.QuestRepository:UpdateDraftDialogue(idx, { choiceGroup = val }, true)
-                if not ok and type(err) == "string" and Addon.Announcements then
-                    Addon.Announcements:ShowAlert(err, true)
-                end
-            end
-        end
-    )
-    dlgChoiceGroupBg:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 412, 4)
-    dlgChoiceGroupBg:SetHidden(true)
-    dlgChoiceGroupEdit:SetHandler("OnMouseEnter", function(ctrl)
-        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_DIALOGUE_CHOICE_GROUP"))
-    end)
-    dlgChoiceGroupEdit:SetHandler("OnMouseExit", function()
-        ZO_Tooltips_HideTextTooltip()
-    end)
-    tab.dlgChoiceGroupBg = dlgChoiceGroupBg
-    tab.dlgChoiceGroupEdit = dlgChoiceGroupEdit
 
     local lblClue = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputClue", mainContainer, CT_LABEL)
     lblClue:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 34)
@@ -922,6 +939,56 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     dlgResponseBg:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 118)
     tab.dlgResponseBg = dlgResponseBg
     tab.dlgResponseEdit = dlgResponseEdit
+
+    local lblDlgChoiceBClue = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgChoiceBClue", mainContainer, CT_LABEL)
+    lblDlgChoiceBClue:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 210)
+    if lblDlgChoiceBClue.SetFont then lblDlgChoiceBClue:SetFont("ZoFontGameBold") end
+    lblDlgChoiceBClue:SetText(Addon.Locale:Get("LABEL_DIALOGUE_CHOICE_B_OPTION"))
+    lblDlgChoiceBClue:SetHidden(true)
+    tab.lblDlgChoiceBClue = lblDlgChoiceBClue
+
+    local dlgChoiceBClueBg, dlgChoiceBClueEdit = CreateEditBox(
+        panelName .. "_DlgChoiceBClueEdit", mainContainer, 510, 30, Addon.Constants.TEXT_LIMITS.DIALOGUE_OPTION, false,
+        function(val)
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDialogueIndex
+            if idx and draft.dialogues and draft.dialogues[idx] then
+                local _, _, idxB = Addon.JournalEditorPane.FindDialogueChoicePair(draft, idx)
+                if idxB then
+                    Addon.QuestRepository:UpdateDraftDialogue(idxB, { clue = val }, true)
+                end
+            end
+        end
+    )
+    dlgChoiceBClueBg:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 232)
+    dlgChoiceBClueBg:SetHidden(true)
+    tab.dlgChoiceBClueBg = dlgChoiceBClueBg
+    tab.dlgChoiceBClueEdit = dlgChoiceBClueEdit
+
+    local lblDlgChoiceBResponse = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgChoiceBResponse", mainContainer, CT_LABEL)
+    lblDlgChoiceBResponse:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 270)
+    if lblDlgChoiceBResponse.SetFont then lblDlgChoiceBResponse:SetFont("ZoFontGameBold") end
+    lblDlgChoiceBResponse:SetText(Addon.Locale:Get("LABEL_DIALOGUE_CHOICE_B_RESPONSE"))
+    lblDlgChoiceBResponse:SetHidden(true)
+    tab.lblDlgChoiceBResponse = lblDlgChoiceBResponse
+
+    local dlgChoiceBResponseBg, dlgChoiceBResponseEdit = CreateEditBox(
+        panelName .. "_DlgChoiceBResponseEdit", mainContainer, 510, 86, Addon.Constants.TEXT_LIMITS.DIALOGUE_RESPONSE, true,
+        function(val)
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDialogueIndex
+            if idx and draft.dialogues and draft.dialogues[idx] then
+                local _, _, idxB = Addon.JournalEditorPane.FindDialogueChoicePair(draft, idx)
+                if idxB then
+                    Addon.QuestRepository:UpdateDraftDialogue(idxB, { response = val }, true)
+                end
+            end
+        end
+    )
+    dlgChoiceBResponseBg:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 292)
+    dlgChoiceBResponseBg:SetHidden(true)
+    tab.dlgChoiceBResponseBg = dlgChoiceBResponseBg
+    tab.dlgChoiceBResponseEdit = dlgChoiceBResponseEdit
 
     local lblDlgAnnouncement = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgAnnouncement", mainContainer, CT_LABEL)
     lblDlgAnnouncement:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 268)

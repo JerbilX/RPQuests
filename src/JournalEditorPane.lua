@@ -1119,75 +1119,85 @@ local function RefreshEditorDiscoveries(tab, draft)
     end
 end
 
+local CHOICE_PAIR_FULL_HEIGHT = 446
+local SINGLE_DLG_FULL_HEIGHT = 328
+
+local function GetNpcKeyForDialogue(dlg)
+    local repo = Addon.QuestRepository
+    local name = (dlg and dlg.npcName and dlg.npcName ~= "") and dlg.npcName or "?"
+    local zone = math.floor(tonumber(dlg and dlg.zoneId) or 0)
+    return repo:NormalizeName(name):lower() .. ":" .. tostring(zone)
+end
+
+function EditorPane.FindDialogueChoicePair(draft, targetIndex)
+    local dialogues = (draft and draft.dialogues) or {}
+    local target = dialogues[targetIndex]
+    if not target then return nil, nil, nil, nil end
+    local targetKey = GetNpcKeyForDialogue(target)
+    local targetGroup = (type(target.choiceGroup) == "string" and target.choiceGroup ~= "") and target.choiceGroup or nil
+    if not targetGroup then
+        return targetIndex, target, nil, nil
+    end
+    local firstIdx, firstEntry, secondIdx, secondEntry = nil, nil, nil, nil
+    for idx, entry in ipairs(dialogues) do
+        if type(entry) == "table" and entry.choiceGroup == targetGroup and GetNpcKeyForDialogue(entry) == targetKey then
+            if not firstIdx then
+                firstIdx, firstEntry = idx, entry
+            elseif not secondIdx then
+                secondIdx, secondEntry = idx, entry
+                break
+            end
+        end
+    end
+    return firstIdx or targetIndex, firstEntry or target, secondIdx, secondEntry
+end
+
 local function GroupDialoguesByNpc(dialogues)
     local groups = {}
     local byKey = {}
-    local repo = Addon.QuestRepository
     for i, dlg in ipairs(dialogues or {}) do
         local name = (dlg and dlg.npcName and dlg.npcName ~= "") and dlg.npcName or "?"
         local zone = math.floor(tonumber(dlg and dlg.zoneId) or 0)
-        local key = repo:NormalizeName(name):lower() .. ":" .. tostring(zone)
+        local key = GetNpcKeyForDialogue(dlg)
         local group = byKey[key]
         if not group then
-            group = { key = key, npcName = name, zoneId = zone, steps = {} }
+            group = { key = key, npcName = name, zoneId = zone, steps = {}, choiceBuckets = {} }
             byKey[key] = group
             table.insert(groups, group)
         end
-        table.insert(group.steps, { index = i, dlg = dlg })
+        local cGroup = (dlg and type(dlg.choiceGroup) == "string" and dlg.choiceGroup ~= "") and dlg.choiceGroup or nil
+        if cGroup and group.choiceBuckets[cGroup] then
+            group.choiceBuckets[cGroup].pairedIndex = i
+            group.choiceBuckets[cGroup].pairedDlg = dlg
+        else
+            local stepRec = { index = i, dlg = dlg, isChoice = (cGroup ~= nil) }
+            if cGroup then
+                group.choiceBuckets[cGroup] = stepRec
+            end
+            table.insert(group.steps, stepRec)
+        end
     end
     return groups
 end
 
-local function FormatDialogueStepEntry(stepNum, dlg)
-    local clue = (dlg and type(dlg.clue) == "string") and dlg.clue:gsub("^%s+", ""):gsub("%s+$", "") or ""
-    if clue == "" then
-        clue = Addon.Locale:Get("DIALOGUE_STEP_NO_TEXT")
-    elseif #clue > 34 then
-        clue = clue:sub(1, 31) .. "..."
-    end
-    local tag = ""
-    if dlg and type(dlg.choiceGroup) == "string" and dlg.choiceGroup ~= "" then
-        tag = tag .. " [" .. Addon.Locale:Get("TAG_DIALOGUE_CHOICE_SHORT", dlg.choiceGroup) .. "]"
+local function FormatDialogueStepEntry(stepNum, stepRec)
+    local dlg = stepRec.dlg
+    local label
+    if stepRec.isChoice then
+        label = Addon.Locale:Get("DIALOGUE_STEP_CHOICE_LABEL", stepNum)
+    else
+        local clue = (dlg and type(dlg.clue) == "string") and dlg.clue:gsub("^%s+", ""):gsub("%s+$", "") or ""
+        if clue == "" then
+            clue = Addon.Locale:Get("DIALOGUE_STEP_NO_TEXT")
+        elseif #clue > 34 then
+            clue = clue:sub(1, 31) .. "..."
+        end
+        label = Addon.Locale:Get("DIALOGUE_STEP_ENTRY_FORMAT", stepNum, clue)
     end
     if dlg and dlg.required == true then
-        tag = tag .. " " .. Addon.Locale:Get("TAG_REQUIRED_SHORT")
+        label = label .. " " .. Addon.Locale:Get("TAG_REQUIRED_SHORT")
     end
-    return Addon.Locale:Get("DIALOGUE_STEP_ENTRY_FORMAT", stepNum, clue) .. tag
-end
-
-function EditorPane.ResolveAutoChoiceGroup(draft, targetIndex)
-    local dialogues = (draft and draft.dialogues) or {}
-    local target = dialogues[targetIndex]
-    if not target then return "1" end
-    local repo = Addon.QuestRepository
-    local targetName = repo:NormalizeName(target.npcName or ""):lower()
-    local targetZone = math.floor(tonumber(target.zoneId) or 0)
-    local counts = {}
-    local order = {}
-    for idx, entry in ipairs(dialogues) do
-        if idx ~= targetIndex and type(entry) == "table" and type(entry.choiceGroup) == "string" and entry.choiceGroup ~= "" then
-            local eName = repo:NormalizeName(entry.npcName or ""):lower()
-            local eZone = math.floor(tonumber(entry.zoneId) or 0)
-            if eName == targetName and (eZone == targetZone or targetZone == 0 or eZone == 0) then
-                local g = entry.choiceGroup
-                if not counts[g] then
-                    counts[g] = 0
-                    table.insert(order, g)
-                end
-                counts[g] = counts[g] + 1
-            end
-        end
-    end
-    for _, g in ipairs(order) do
-        if counts[g] < 2 then
-            return g
-        end
-    end
-    local nextNum = 1
-    while counts[tostring(nextNum)] do
-        nextNum = nextNum + 1
-    end
-    return tostring(nextNum)
+    return label
 end
 
 function EditorPane.RefreshDialogueDropdown(tab, draft)
@@ -1212,10 +1222,12 @@ function EditorPane.RefreshDialogueDropdown(tab, draft)
     end
 
     local activeGroup = groups[1]
+    local activeStepIndex = groups[1].steps[1].index
     for _, group in ipairs(groups) do
         for _, step in ipairs(group.steps) do
-            if step.index == tab.selectedDialogueIndex then
+            if step.index == tab.selectedDialogueIndex or step.pairedIndex == tab.selectedDialogueIndex then
                 activeGroup = group
+                activeStepIndex = step.index
                 break
             end
         end
@@ -1241,7 +1253,7 @@ function EditorPane.RefreshDialogueDropdown(tab, draft)
 
     if stepCombo then
         for stepNum, step in ipairs(activeGroup.steps) do
-            local label = FormatDialogueStepEntry(stepNum, step.dlg)
+            local label = FormatDialogueStepEntry(stepNum, step)
             local entry = stepCombo:CreateItemEntry(label, function()
                 tab.selectedDialogueIndex = step.index
                 tab:RefreshEditorPane()
@@ -1251,7 +1263,7 @@ function EditorPane.RefreshDialogueDropdown(tab, draft)
         end
         stepCombo:SetEnabled(true)
         stepCombo:SetSelectedItemByEval(function(item)
-            return item.dialogueIndex == tab.selectedDialogueIndex
+            return item.dialogueIndex == activeStepIndex
         end, true)
     end
 end
@@ -1399,11 +1411,40 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         ZO_CheckButton_SetCheckState(tab.chkDlgIsChoice, hasChoiceGroup)
         ZO_CheckButton_SetEnableState(tab.chkDlgIsChoice, selectedDlg ~= nil)
     end
-    if tab.dlgChoiceGroupBg and tab.dlgChoiceGroupEdit then
-        tab.dlgChoiceGroupBg:SetHidden(not hasChoiceGroup)
-        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgChoiceGroupBg, tab.dlgChoiceGroupEdit, hasChoiceGroup)
+    local _, _, _, entryB = (selectedDlg and hasChoiceGroup)
+        and EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
+        or nil, nil, nil, nil
+    local showChoicePair = (hasChoiceGroup and entryB ~= nil)
+    DIALOGUE_ACCORDIONS.main.fullHeight = showChoicePair and CHOICE_PAIR_FULL_HEIGHT or SINGLE_DLG_FULL_HEIGHT
+    if tab.dlgResponseBg then
+        tab.dlgResponseBg:SetDimensions(510, showChoicePair and 86 or Addon.JournalWidgets.MULTILINE_EDIT_HEIGHT)
+        tab.dlgResponseBg:ClearAnchors()
+        tab.dlgResponseBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, showChoicePair and 116 or 118)
     end
-    SyncUnfocusedEdit(tab.dlgChoiceGroupEdit, hasChoiceGroup and selectedDlg.choiceGroup or "")
+    if tab.lblDlgResponse then
+        tab.lblDlgResponse:ClearAnchors()
+        tab.lblDlgResponse:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, showChoicePair and 94 or 96)
+    end
+    if tab.lblDlgChoiceBClue then tab.lblDlgChoiceBClue:SetHidden(not showChoicePair) end
+    if tab.dlgChoiceBClueBg then tab.dlgChoiceBClueBg:SetHidden(not showChoicePair) end
+    if tab.lblDlgChoiceBResponse then tab.lblDlgChoiceBResponse:SetHidden(not showChoicePair) end
+    if tab.dlgChoiceBResponseBg then tab.dlgChoiceBResponseBg:SetHidden(not showChoicePair) end
+    if tab.dlgChoiceBClueBg and tab.dlgChoiceBClueEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgChoiceBClueBg, tab.dlgChoiceBClueEdit, showChoicePair)
+    end
+    if tab.dlgChoiceBResponseBg and tab.dlgChoiceBResponseEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgChoiceBResponseBg, tab.dlgChoiceBResponseEdit, showChoicePair)
+    end
+    SyncUnfocusedEdit(tab.dlgChoiceBClueEdit, showChoicePair and (entryB.clue or "") or "")
+    SyncUnfocusedEdit(tab.dlgChoiceBResponseEdit, showChoicePair and (entryB.response or "") or "")
+    if tab.lblDlgAnnouncement then
+        tab.lblDlgAnnouncement:ClearAnchors()
+        tab.lblDlgAnnouncement:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, showChoicePair and 386 or 268)
+    end
+    if tab.dlgAnnouncementBg then
+        tab.dlgAnnouncementBg:ClearAnchors()
+        tab.dlgAnnouncementBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, showChoicePair and 408 or 290)
+    end
     local dlgVampireEnabled = (selectedDlg ~= nil and selectedDlg.vampireAltEnabled == true)
     local dlgParchEnabled = (selectedDlg ~= nil and selectedDlg.parchmentEnabled == true)
 
@@ -1442,10 +1483,18 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     if tab.lblDlgParchmentBody then tab.lblDlgParchmentBody:SetHidden(hideDlgParchFields) end
     if tab.dlgParchmentBodyBg then tab.dlgParchmentBodyBg:SetHidden(hideDlgParchFields) end
     if tab.lblInputClue then
-        tab.lblInputClue:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_OPTION_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_INPUT_CLUE"))
+        if showChoicePair then
+            tab.lblInputClue:SetText(Addon.Locale:Get("LABEL_DIALOGUE_CHOICE_A_OPTION"))
+        else
+            tab.lblInputClue:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_OPTION_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_INPUT_CLUE"))
+        end
     end
     if tab.lblDlgResponse then
-        tab.lblDlgResponse:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_RESPONSE_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_DIALOGUE_RESPONSE"))
+        if showChoicePair then
+            tab.lblDlgResponse:SetText(Addon.Locale:Get("LABEL_DIALOGUE_CHOICE_A_RESPONSE"))
+        else
+            tab.lblDlgResponse:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_RESPONSE_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_DIALOGUE_RESPONSE"))
+        end
     end
     if tab.lblDlgAnnouncement then
         tab.lblDlgAnnouncement:SetText(selectedDlg and Addon.Locale:Get("DIALOGUE_ANNOUNCEMENT_FOR_NPC_FORMAT", selectedDlg.npcName or "") or Addon.Locale:Get("LABEL_DIALOGUE_ANNOUNCEMENT"))

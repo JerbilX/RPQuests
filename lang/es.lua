@@ -188,12 +188,15 @@ RPQuest.Locales["es"] = {
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: Un grupo de elección en el mismo NPC admite hasta 2 opciones.",
     BTN_ADD_DIALOGUE_STEP = "+ Paso",
     DIALOGUE_STEP_ENTRY_FORMAT = "Paso %d: %s",
+    DIALOGUE_STEP_CHOICE_LABEL = "Paso %d: Elección irreversible",
     DIALOGUE_STEP_NO_TEXT = "(sin texto)",
     TOOLTIP_ADD_DIALOGUE_STEP = "Añadir otro paso al NPC seleccionado sin volver a interactuar con él.",
     CHK_DIALOGUE_IS_CHOICE = "Elección irreversible",
-    TOOLTIP_DIALOGUE_IS_CHOICE = "Empareja 2 opciones en este NPC como decisión única; elegir una bloquea la otra.",
-    TOOLTIP_DIALOGUE_CHOICE_GROUP = "ID de grupo para emparejar 2 opciones de elección en este NPC.",
-    TAG_DIALOGUE_CHOICE_SHORT = "Elección %s",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "Convierte este paso en 2 opciones simultáneas en este NPC; elegir una bloquea la otra.",
+    LABEL_DIALOGUE_CHOICE_A_OPTION = "Opción del jugador 1:",
+    LABEL_DIALOGUE_CHOICE_A_RESPONSE = "Respuesta del NPC 1:",
+    LABEL_DIALOGUE_CHOICE_B_OPTION = "Opción del jugador 2:",
+    LABEL_DIALOGUE_CHOICE_B_RESPONSE = "Respuesta del NPC 2:",
     ALERT_DIALOGUE_ADDED = "RPQuest: NPC de diálogo agregado -> %s",
 
     -- Import View

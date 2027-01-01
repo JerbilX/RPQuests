@@ -188,12 +188,15 @@ RPQuest.Locales["ru"] = {
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: Группа выбора у одного НИП допускает не более 2 вариантов.",
     BTN_ADD_DIALOGUE_STEP = "+ Шаг",
     DIALOGUE_STEP_ENTRY_FORMAT = "Шаг %d: %s",
+    DIALOGUE_STEP_CHOICE_LABEL = "Шаг %d: Необратимый выбор",
     DIALOGUE_STEP_NO_TEXT = "(без текста)",
     TOOLTIP_ADD_DIALOGUE_STEP = "Добавить ещё один шаг выбранному НИП без повторного взаимодействия.",
     CHK_DIALOGUE_IS_CHOICE = "Необратимый выбор",
-    TOOLTIP_DIALOGUE_IS_CHOICE = "Объединяет 2 варианта у этого НИП в разовый выбор; второй вариант навсегда блокируется.",
-    TOOLTIP_DIALOGUE_CHOICE_GROUP = "ID группы для объединения 2 вариантов выбора у этого НИП.",
-    TAG_DIALOGUE_CHOICE_SHORT = "Выбор %s",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "Превращает этот шаг в 2 одновременных варианта; второй вариант навсегда блокируется.",
+    LABEL_DIALOGUE_CHOICE_A_OPTION = "Вариант игрока 1:",
+    LABEL_DIALOGUE_CHOICE_A_RESPONSE = "Ответ НИП 1:",
+    LABEL_DIALOGUE_CHOICE_B_OPTION = "Вариант игрока 2:",
+    LABEL_DIALOGUE_CHOICE_B_RESPONSE = "Ответ НИП 2:",
     ALERT_DIALOGUE_ADDED = "RPQuest: НИП для диалога добавлен -> %s",
 
     -- Import View

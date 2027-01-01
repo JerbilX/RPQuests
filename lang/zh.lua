@@ -188,12 +188,15 @@ RPQuest.Locales["zh"] = {
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest：同一 NPC 的选择组最多允许 2 个选项。",
     BTN_ADD_DIALOGUE_STEP = "+ 步骤",
     DIALOGUE_STEP_ENTRY_FORMAT = "步骤 %d：%s",
+    DIALOGUE_STEP_CHOICE_LABEL = "步骤 %d：不可逆选择",
     DIALOGUE_STEP_NO_TEXT = "(无文本)",
     TOOLTIP_ADD_DIALOGUE_STEP = "无需再次交互，直接为所选 NPC 添加新步骤。",
     CHK_DIALOGUE_IS_CHOICE = "不可逆选择",
-    TOOLTIP_DIALOGUE_IS_CHOICE = "将该 NPC 的 2 个选项配对为一次性选择；选择其一后另一项永久锁定。",
-    TOOLTIP_DIALOGUE_CHOICE_GROUP = "用于配对该 NPC 的 2 个选择项的组 ID。",
-    TAG_DIALOGUE_CHOICE_SHORT = "选择 %s",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "将此步骤变为 2 个同时选项；选择其一后另一项永久锁定。",
+    LABEL_DIALOGUE_CHOICE_A_OPTION = "玩家选项 1：",
+    LABEL_DIALOGUE_CHOICE_A_RESPONSE = "NPC 回复 1：",
+    LABEL_DIALOGUE_CHOICE_B_OPTION = "玩家选项 2：",
+    LABEL_DIALOGUE_CHOICE_B_RESPONSE = "NPC 回复 2：",
     ALERT_DIALOGUE_ADDED = "RPQuest：已添加对话 NPC -> %s",
 
     -- Import View

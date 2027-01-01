@@ -188,12 +188,15 @@ RPQuest.Locales["jp"] = {
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: 同一NPCの選択グループは最大2つまでです。",
     BTN_ADD_DIALOGUE_STEP = "+ 手順",
     DIALOGUE_STEP_ENTRY_FORMAT = "手順 %d: %s",
+    DIALOGUE_STEP_CHOICE_LABEL = "手順 %d: 不可逆の選択",
     DIALOGUE_STEP_NO_TEXT = "(テキストなし)",
     TOOLTIP_ADD_DIALOGUE_STEP = "再度話しかけずに選択中のNPCへ手順を追加します。",
     CHK_DIALOGUE_IS_CHOICE = "不可逆の選択",
-    TOOLTIP_DIALOGUE_IS_CHOICE = "このNPCの2つの選択肢を一度きりの分岐にします。片方を選ぶともう片方はロックされます。",
-    TOOLTIP_DIALOGUE_CHOICE_GROUP = "このNPCの2つの選択肢を紐付けるグループID。",
-    TAG_DIALOGUE_CHOICE_SHORT = "選択 %s",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "この手順を2つの同時選択肢にします。片方を選ぶともう片方はロックされます。",
+    LABEL_DIALOGUE_CHOICE_A_OPTION = "選択肢 1:",
+    LABEL_DIALOGUE_CHOICE_A_RESPONSE = "NPCの返答 1:",
+    LABEL_DIALOGUE_CHOICE_B_OPTION = "選択肢 2:",
+    LABEL_DIALOGUE_CHOICE_B_RESPONSE = "NPCの返答 2:",
     ALERT_DIALOGUE_ADDED = "RPQuest: 会話NPCを追加しました -> %s",
 
     -- Import View
