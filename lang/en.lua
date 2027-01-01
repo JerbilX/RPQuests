@@ -448,13 +448,7 @@ RPQuest.Locales["en"] = {
     RP_MODE_ROW = "RP Mode",
     RP_MODE_STATE_ON = "On",
     RP_MODE_STATE_OFF = "Off",
-    OPT_RECOMMEND_RP_MODE = "Recommend RP Mode to player",
-    DETAIL_RP_MODE_RECOMMENDED = "Show RP Mode: recommended",
-    MASTER_RP_MODE_RECOMMENDED = "• RP Mode: Recommend hiding game UI",
     HIDE_NPC_IDENTITY_ROW = "Hide NPC Identity",
     HIDE_NPC_IDENTITY_STATE_ON = "On",
     HIDE_NPC_IDENTITY_STATE_OFF = "Off",
-    OPT_RECOMMEND_HIDE_NPC_IDENTITY = "Recommend hiding NPC identity to player",
-    DETAIL_HIDE_NPC_IDENTITY_RECOMMENDED = "Hide NPC Identity: recommended",
-    MASTER_HIDE_NPC_IDENTITY_RECOMMENDED = "• Hide NPC Identity: Recommend hiding NPC names and markers",
 }

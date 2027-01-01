@@ -1370,12 +1370,6 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     if tab.chkAllowCoop then
         ZO_CheckButton_SetCheckState(tab.chkAllowCoop, draft.allowCoop == true)
     end
-    if tab.chkRecommendRpMode then
-        ZO_CheckButton_SetCheckState(tab.chkRecommendRpMode, draft.recommendRpMode == true)
-    end
-    if tab.chkRecommendHideNpcIdentity then
-        ZO_CheckButton_SetCheckState(tab.chkRecommendHideNpcIdentity, draft.recommendHideNpcIdentity == true)
-    end
     local questParchEnabled = (draft.parchmentEnabled == true)
     if tab.chkParchmentEnabled then
         ZO_CheckButton_SetCheckState(tab.chkParchmentEnabled, questParchEnabled)
