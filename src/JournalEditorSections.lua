@@ -683,7 +683,7 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
     tab.btnAddLastNpc:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 0, 24)
 
     local dialogueDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_DialogueDropdown", dlgBody, "ZO_ComboBox")
-    dialogueDropdown:SetDimensions(318, 28)
+    dialogueDropdown:SetDimensions(286, 28)
     dialogueDropdown:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 120, 24)
     tab.dialogueDropdown = dialogueDropdown
 
@@ -692,6 +692,43 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
         dialogueCombo:SetSortsItems(false)
         tab.dialogueComboBox = dialogueCombo
     end
+
+    tab.btnAddDialogueStep = CreateIconButton(
+        panelName .. "_BtnAddDialogueStep", dlgBody, 28,
+        "/esoui/art/buttons/plus_up.dds",
+        "/esoui/art/buttons/plus_down.dds",
+        "/esoui/art/buttons/plus_over.dds",
+        "/esoui/art/buttons/plus_disabled.dds",
+        Addon.Locale:Get("TOOLTIP_ADD_DIALOGUE_STEP"),
+        function()
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = tab.selectedDialogueIndex
+            local selected = idx and draft.dialogues and draft.dialogues[idx]
+            if not selected then return end
+            local _, resultOrErr = Addon.QuestRepository:AddDraftDialogue(
+                selected.npcName,
+                selected.zoneId,
+                "",
+                "",
+                selected.required == true,
+                selected.poiIndex,
+                selected.masterPoiCompleted,
+                nil,
+                selected.mapId,
+                selected.x,
+                selected.y,
+                selected.mapName
+            )
+            if type(resultOrErr) == "number" then
+                tab.selectedDialogueIndex = resultOrErr
+                Addon.Announcements:ShowAlert(Addon.Locale:Get("ALERT_DIALOGUE_ADDED", selected.npcName), false)
+                tab:RefreshEditorPane()
+            elseif type(resultOrErr) == "string" then
+                Addon.Announcements:ShowAlert(resultOrErr, true)
+            end
+        end
+    )
+    tab.btnAddDialogueStep:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 410, 24)
 
     tab.btnRemoveDialogue = CreateIconButton(
         panelName .. "_BtnRemoveDialogue", dlgBody, 28,
@@ -778,13 +815,36 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     )
     tab.chkDialogueRequired:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 2, 6)
 
-    local lblDlgChoiceGroup = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgChoiceGroup", mainContainer, CT_LABEL)
-    lblDlgChoiceGroup:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 210, 8)
-    lblDlgChoiceGroup:SetDimensions(196, 20)
-    if lblDlgChoiceGroup.SetHorizontalAlignment then lblDlgChoiceGroup:SetHorizontalAlignment(TEXT_ALIGN_RIGHT) end
-    if lblDlgChoiceGroup.SetFont then lblDlgChoiceGroup:SetFont("ZoFontGameBold") end
-    lblDlgChoiceGroup:SetText(Addon.Locale:Get("LABEL_DIALOGUE_CHOICE_GROUP"))
-    tab.lblDlgChoiceGroup = lblDlgChoiceGroup
+    tab.chkDlgIsChoice = CreateCheckButton(
+        panelName .. "_ChkDlgIsChoice", mainContainer,
+        Addon.Locale:Get("CHK_DIALOGUE_IS_CHOICE"),
+        function(isChecked)
+            local idx = tab.selectedDialogueIndex
+            if not idx then return end
+            local draft = Addon.QuestRepository:GetDraft()
+            if isChecked then
+                local existing = draft.dialogues and draft.dialogues[idx]
+                local groupId = (existing and type(existing.choiceGroup) == "string" and existing.choiceGroup ~= "")
+                    and existing.choiceGroup
+                    or Addon.JournalEditorPane.ResolveAutoChoiceGroup(draft, idx)
+                local ok, err = Addon.QuestRepository:UpdateDraftDialogue(idx, { choiceGroup = groupId })
+                if not ok and type(err) == "string" and Addon.Announcements then
+                    Addon.Announcements:ShowAlert(err, true)
+                end
+            else
+                Addon.QuestRepository:UpdateDraftDialogue(idx, { choiceGroup = false })
+            end
+            tab:RefreshEditorPane()
+        end
+    )
+    tab.chkDlgIsChoice:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 165, 6)
+    tab.chkDlgIsChoice:SetMouseEnabled(true)
+    tab.chkDlgIsChoice:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_DIALOGUE_IS_CHOICE"))
+    end)
+    tab.chkDlgIsChoice:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
 
     local dlgChoiceGroupBg, dlgChoiceGroupEdit = CreateEditBox(
         panelName .. "_DlgChoiceGroupEdit", mainContainer, 98, 26, 16, false,
@@ -800,6 +860,13 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         end
     )
     dlgChoiceGroupBg:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 412, 4)
+    dlgChoiceGroupBg:SetHidden(true)
+    dlgChoiceGroupEdit:SetHandler("OnMouseEnter", function(ctrl)
+        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_DIALOGUE_CHOICE_GROUP"))
+    end)
+    dlgChoiceGroupEdit:SetHandler("OnMouseExit", function()
+        ZO_Tooltips_HideTextTooltip()
+    end)
     tab.dlgChoiceGroupBg = dlgChoiceGroupBg
     tab.dlgChoiceGroupEdit = dlgChoiceGroupEdit
 

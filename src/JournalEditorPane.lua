@@ -1122,12 +1122,47 @@ end
 local function FormatDialogueDropdownEntry(index, dlg)
     local name = (dlg and dlg.npcName and dlg.npcName ~= "") and dlg.npcName or "?"
     if dlg and type(dlg.choiceGroup) == "string" and dlg.choiceGroup ~= "" then
-        name = string.format("%s [%s]", name, dlg.choiceGroup)
+        name = string.format("%s [%s]", name, Addon.Locale:Get("TAG_DIALOGUE_CHOICE_SHORT", dlg.choiceGroup))
     end
     if dlg and dlg.required == true then
         return string.format("#%d %s %s", index, name, Addon.Locale:Get("TAG_REQUIRED_SHORT"))
     end
     return string.format("#%d %s", index, name)
+end
+
+function EditorPane.ResolveAutoChoiceGroup(draft, targetIndex)
+    local dialogues = (draft and draft.dialogues) or {}
+    local target = dialogues[targetIndex]
+    if not target then return "1" end
+    local repo = Addon.QuestRepository
+    local targetName = repo:NormalizeName(target.npcName or ""):lower()
+    local targetZone = math.floor(tonumber(target.zoneId) or 0)
+    local counts = {}
+    local order = {}
+    for idx, entry in ipairs(dialogues) do
+        if idx ~= targetIndex and type(entry) == "table" and type(entry.choiceGroup) == "string" and entry.choiceGroup ~= "" then
+            local eName = repo:NormalizeName(entry.npcName or ""):lower()
+            local eZone = math.floor(tonumber(entry.zoneId) or 0)
+            if eName == targetName and (eZone == targetZone or targetZone == 0 or eZone == 0) then
+                local g = entry.choiceGroup
+                if not counts[g] then
+                    counts[g] = 0
+                    table.insert(order, g)
+                end
+                counts[g] = counts[g] + 1
+            end
+        end
+    end
+    for _, g in ipairs(order) do
+        if counts[g] < 2 then
+            return g
+        end
+    end
+    local nextNum = 1
+    while counts[tostring(nextNum)] do
+        nextNum = nextNum + 1
+    end
+    return tostring(nextNum)
 end
 
 function EditorPane.RefreshDialogueDropdown(tab, draft)
@@ -1284,16 +1319,26 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     SyncUnfocusedEdit(tab.dlgAnnouncementEdit, dlgAnnText)
 
+    if tab.btnAddDialogueStep and tab.btnAddDialogueStep.SetEnabled then
+        tab.btnAddDialogueStep:SetEnabled(selectedDlg ~= nil)
+    end
+
     EditorPane.RefreshDialogueDropdown(tab, draft)
 
     if tab.chkDialogueRequired then
         ZO_CheckButton_SetCheckState(tab.chkDialogueRequired, selectedDlg and selectedDlg.required == true or false)
         ZO_CheckButton_SetEnableState(tab.chkDialogueRequired, selectedDlg ~= nil)
     end
-    if tab.dlgChoiceGroupBg and tab.dlgChoiceGroupEdit then
-        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgChoiceGroupBg, tab.dlgChoiceGroupEdit, selectedDlg ~= nil)
+    local hasChoiceGroup = (selectedDlg ~= nil and type(selectedDlg.choiceGroup) == "string" and selectedDlg.choiceGroup ~= "")
+    if tab.chkDlgIsChoice then
+        ZO_CheckButton_SetCheckState(tab.chkDlgIsChoice, hasChoiceGroup)
+        ZO_CheckButton_SetEnableState(tab.chkDlgIsChoice, selectedDlg ~= nil)
     end
-    SyncUnfocusedEdit(tab.dlgChoiceGroupEdit, selectedDlg and (selectedDlg.choiceGroup or "") or "")
+    if tab.dlgChoiceGroupBg and tab.dlgChoiceGroupEdit then
+        tab.dlgChoiceGroupBg:SetHidden(not hasChoiceGroup)
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgChoiceGroupBg, tab.dlgChoiceGroupEdit, hasChoiceGroup)
+    end
+    SyncUnfocusedEdit(tab.dlgChoiceGroupEdit, hasChoiceGroup and selectedDlg.choiceGroup or "")
     local dlgVampireEnabled = (selectedDlg ~= nil and selectedDlg.vampireAltEnabled == true)
     local dlgParchEnabled = (selectedDlg ~= nil and selectedDlg.parchmentEnabled == true)
 

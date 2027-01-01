@@ -186,7 +186,11 @@ RPQuest.Locales["ru"] = {
     ALERT_TARGET_LIMIT = "RPQuest: Достигнут максимум (%d) целей.",
     ALERT_DISCOVERY_LIMIT = "RPQuest: Достигнут максимум (%d) точек исследования.",
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: Группа выбора у одного НИП допускает не более 2 вариантов.",
-    LABEL_DIALOGUE_CHOICE_GROUP = "Группа выбора:",
+    TOOLTIP_ADD_DIALOGUE_STEP = "Добавить ещё один шаг выбранному НИП без повторного взаимодействия.",
+    CHK_DIALOGUE_IS_CHOICE = "Необратимый выбор",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "Объединяет 2 варианта у этого НИП в разовый выбор; второй вариант навсегда блокируется.",
+    TOOLTIP_DIALOGUE_CHOICE_GROUP = "ID группы для объединения 2 вариантов выбора у этого НИП.",
+    TAG_DIALOGUE_CHOICE_SHORT = "Выбор %s",
     ALERT_DIALOGUE_ADDED = "RPQuest: НИП для диалога добавлен -> %s",
 
     -- Import View

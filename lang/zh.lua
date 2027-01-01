@@ -186,7 +186,11 @@ RPQuest.Locales["zh"] = {
     ALERT_TARGET_LIMIT = "RPQuest：已达到最多 %d 个目标的上限。",
     ALERT_DISCOVERY_LIMIT = "RPQuest：已达到最多 %d 个探索点的上限。",
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest：同一 NPC 的选择组最多允许 2 个选项。",
-    LABEL_DIALOGUE_CHOICE_GROUP = "选择组：",
+    TOOLTIP_ADD_DIALOGUE_STEP = "无需再次交互，直接为所选 NPC 添加新步骤。",
+    CHK_DIALOGUE_IS_CHOICE = "不可逆选择",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "将该 NPC 的 2 个选项配对为一次性选择；选择其一后另一项永久锁定。",
+    TOOLTIP_DIALOGUE_CHOICE_GROUP = "用于配对该 NPC 的 2 个选择项的组 ID。",
+    TAG_DIALOGUE_CHOICE_SHORT = "选择 %s",
     ALERT_DIALOGUE_ADDED = "RPQuest：已添加对话 NPC -> %s",
 
     -- Import View

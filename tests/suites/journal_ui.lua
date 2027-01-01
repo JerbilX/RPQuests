@@ -1790,13 +1790,15 @@ return function(T)
         AssertEqual(tab.lblCapturedDialogues, nil, "Legacy lblCapturedDialogues removed")
 
         AssertEqual(tab.btnAddLastNpc:GetWidth(), 115, "btnAddLastNpc is compact 115px button")
-        AssertTrue(tab.dialogueDropdown:GetWidth() >= 315, "dialogueDropdown is ~320px wide")
+        AssertTrue(tab.dialogueDropdown:GetWidth() >= 285, "dialogueDropdown is ~286px wide")
+        AssertEqual(tab.btnAddDialogueStep:GetWidth(), 28, "btnAddDialogueStep is 28x28 icon")
         AssertEqual(tab.btnRemoveDialogue:GetWidth(), 28, "btnRemoveDialogue is 28x28 icon")
         AssertEqual(tab.btnClearDialogues:GetWidth(), 28, "btnClearDialogues is 28x28 icon")
 
         local dlgRow = {
             tab.btnAddLastNpc,
             tab.dialogueDropdown,
+            tab.btnAddDialogueStep,
             tab.btnRemoveDialogue,
             tab.btnClearDialogues,
         }

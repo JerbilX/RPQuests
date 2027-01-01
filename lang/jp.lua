@@ -186,7 +186,11 @@ RPQuest.Locales["jp"] = {
     ALERT_TARGET_LIMIT = "RPQuest: ターゲットの上限 (%d体) に達しました。",
     ALERT_DISCOVERY_LIMIT = "RPQuest: 発見ポイントの上限 (%d箇所) に達しました。",
     ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: 同一NPCの選択グループは最大2つまでです。",
-    LABEL_DIALOGUE_CHOICE_GROUP = "選択グループ:",
+    TOOLTIP_ADD_DIALOGUE_STEP = "再度話しかけずに選択中のNPCへ手順を追加します。",
+    CHK_DIALOGUE_IS_CHOICE = "不可逆の選択",
+    TOOLTIP_DIALOGUE_IS_CHOICE = "このNPCの2つの選択肢を一度きりの分岐にします。片方を選ぶともう片方はロックされます。",
+    TOOLTIP_DIALOGUE_CHOICE_GROUP = "このNPCの2つの選択肢を紐付けるグループID。",
+    TAG_DIALOGUE_CHOICE_SHORT = "選択 %s",
     ALERT_DIALOGUE_ADDED = "RPQuest: 会話NPCを追加しました -> %s",
 
     -- Import View
