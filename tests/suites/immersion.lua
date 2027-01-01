@@ -616,4 +616,53 @@ return function(T)
         AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), false, "Detail checkbox restores NPC reticleover name")
         IM:SetHideNpcIdentityEnabled(false)
     end)
+
+    RunTest("Issue #581: nameplateSnapshot persists across reload and reticleover always restores visible for active target", function()
+        ResetNpcIdentityTestState()
+        local repo = RPQuest.QuestRepository
+        local IM = RPQuest.ImmersionManager
+
+        -- Simulate reticleover labels hidden before enabling hideNpcIdentity
+        mockState.reticleExists = true
+        mockState.reticleIsPlayer = false
+        mockState.reticleFrame.nameLabel:SetHidden(true)
+        mockState.reticleFrame.healthBar:SetHidden(true)
+        mockState.reticleFrame.levelLabel:SetHidden(true)
+
+        IM:SetHideNpcIdentityEnabled(true)
+        local persisted = repo:GetSetting("nameplateSnapshot")
+        AssertTrue(type(persisted) == "table", "nameplateSnapshot persisted in SavedVariables")
+
+        -- Simulate /reloadui losing in-memory snapshot while setting stays true
+        IM._nameplateSnapshot = nil
+        IM:Initialize()
+        for _, id in ipairs(NAMEPLATE_IDS) do
+            AssertEqual(mockState.nameplateSettings[id], tostring(NAMEPLATE_CHOICE_NEVER), "Reload keeps nameplates hidden without overwriting snapshot")
+        end
+
+        -- Completing/disabling restores exact original settings and shows reticleover controls
+        IM:SetHideNpcIdentityEnabled(false)
+        AssertEqual(repo:GetSetting("nameplateSnapshot"), nil, "nameplateSnapshot cleared on restore")
+        for index, id in ipairs(NAMEPLATE_IDS) do
+            AssertEqual(mockState.nameplateSettings[id], tostring(10 + index), "Original nameplate restored from persisted snapshot")
+        end
+        AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), false, "reticleover nameLabel restored visible")
+        AssertEqual(mockState.reticleFrame.healthBar:IsHidden(), false, "reticleover healthBar restored visible")
+        AssertEqual(mockState.reticleFrame.levelLabel:IsHidden(), false, "reticleover levelLabel restored visible")
+
+        -- Orphaned snapshot with hideNpcIdentity=false is auto-restored and cleared on Initialize()
+        local orphan = {}
+        for index, id in ipairs(NAMEPLATE_IDS) do
+            orphan[id] = tostring(30 + index)
+            mockState.nameplateSettings[id] = tostring(NAMEPLATE_CHOICE_NEVER)
+        end
+        repo:SetSetting("hideNpcIdentity", false)
+        repo:SetSetting("nameplateSnapshot", orphan)
+        IM._nameplateSnapshot = nil
+        IM:Initialize()
+        AssertEqual(repo:GetSetting("nameplateSnapshot"), nil, "Orphaned snapshot cleared on Initialize")
+        for index, id in ipairs(NAMEPLATE_IDS) do
+            AssertEqual(mockState.nameplateSettings[id], tostring(30 + index), "Orphaned nameplate restored on Initialize")
+        end
+    end)
 end
