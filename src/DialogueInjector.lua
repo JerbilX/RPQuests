@@ -219,6 +219,17 @@ local function HookInteractionClass(cls)
                         end
                     end
                     if shouldRefresh and type(interactionSelf.UpdateChatterOptions) == "function" and interactionSelf.itemList == nil then
+                        if type(interactionSelf.optionControls) == "table" then
+                            local maxOptions = MAX_CHATTER_OPTIONS or 10
+                            for i = 1, maxOptions do
+                                local optCtrl = interactionSelf.optionControls[i]
+                                if optCtrl then
+                                    if optCtrl.SetHandler then optCtrl:SetHandler("OnUpdate", nil) end
+                                    optCtrl.optionIndex = nil
+                                    if optCtrl.SetHidden then optCtrl:SetHidden(true) end
+                                end
+                            end
+                        end
                         interactionSelf:UpdateChatterOptions(optionCount, backToTOCOption)
                     end
                 end

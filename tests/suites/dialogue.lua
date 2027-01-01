@@ -1176,6 +1176,38 @@ return function(T)
         AssertEqual(#afterChoice, 1, "Only 1 option returned after canonical choice")
         AssertEqual(afterChoice[1].dialogueIndex, 3, "Only the chosen option (index 3) remains")
 
+        -- Verify stale optionControls (e.g. duplicate Goodbye after shrinking 3 -> 2 options) are cleared on refresh
+        local staleHidden = false
+        local staleCleared = false
+        local staleCtrl = {
+            optionIndex = 99,
+            SetHandler = function() end,
+            SetHidden = function(_, hidden) staleHidden = hidden end,
+        }
+        MockInteraction.optionControls[3] = staleCtrl
+        local qChoice = {
+            id = 58899,
+            title = "Stale Option Test",
+            role = RPQuest.Constants.QUEST_ROLE.RECEIVED,
+            lifecycle = RPQuest.Constants.QUEST_LIFECYCLE.RECEIVED,
+            resolution = "accepted",
+            targets = {
+                { name = "Bandit", requiredCount = 1, currentCount = 0 },
+            },
+            dialogues = {
+                { npcName = "Captain Vance", zoneId = 381, clue = "Opt A", response = "Resp A", choiceGroup = "1", required = false },
+                { npcName = "Captain Vance", zoneId = 381, clue = "Opt B", response = "Resp B", choiceGroup = "1", required = false },
+            },
+        }
+        repo.savedVars.quests = repo.savedVars.quests or {}
+        table.insert(repo.savedVars.quests, qChoice)
+        repo:SetActiveQuest(58899)
+        MockInteraction:PopulateChatterOptions(1)
+        populatedOptions[1].optionIndex()
+        staleCleared = (staleCtrl.optionIndex == nil)
+        AssertEqual(staleHidden, true, "Stale option control hidden when UpdateChatterOptions shrinks option count")
+        AssertEqual(staleCleared, true, "Stale option control optionIndex cleared on refresh")
+
         -- 5. Reset clears executed and lockedOut so sequence restarts cleanly
         repo:ResetQuest(imported.id)
         AssertEqual(imported.dialogues[1].executed, false, "Reset clears step 1 executed")
