@@ -215,9 +215,9 @@ local function BuildDetailMapControls(tab, contentParent, panelName)
     tab.detailDlgParchmentsHeader = dlgParchHeader
 
     tab.detailDlgParchmentButtons = {}
-    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
-    local maxDiscoveries = (Addon.Constants and Addon.Constants.DISCOVERY and Addon.Constants.DISCOVERY.MAX_POINTS) or 10
-    for i = 1, maxNpcs + maxDiscoveries do
+    local function EnsureDlgParchmentButton(i)
+        local existing = tab.detailDlgParchmentButtons[i]
+        if existing then return existing end
         local btn
         btn = Addon.JournalWidgets.CreateStyledButton(panelName .. "_BtnDlgParchment" .. i, contentParent, 280, 28, "", function()
             if not tab.selectedQuestId then return end
@@ -240,6 +240,12 @@ local function BuildDetailMapControls(tab, contentParent, panelName)
         end)
         btn:SetHidden(true)
         tab.detailDlgParchmentButtons[i] = btn
+        return btn
+    end
+    tab._ensureDlgParchmentButton = EnsureDlgParchmentButton
+    local initialPool = (Addon.Constants and Addon.Constants.DISCOVERY and Addon.Constants.DISCOVERY.MAX_POINTS) or 10
+    for i = 1, initialPool do
+        EnsureDlgParchmentButton(i)
     end
 
     tab.mapMarkerSearchRow = CreateMapMarkerRow(

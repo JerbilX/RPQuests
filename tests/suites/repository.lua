@@ -1581,7 +1581,7 @@ return function(T)
 
         AssertEqual(RPQuest.Constants.TARGET.MAX_TARGETS, 4, "MAX_TARGETS is 4")
         AssertEqual(RPQuest.Constants.DISCOVERY.MAX_POINTS, 10, "MAX_POINTS is 10")
-        AssertEqual(RPQuest.Constants.DIALOGUE.MAX_NPCS, 4, "MAX_NPCS is 4")
+        AssertEqual(RPQuest.Constants.DIALOGUE.MAX_NPCS, nil, "MAX_NPCS removed in favor of dynamic mail budget")
 
         -- 1. Target cap (4) blocks 5th distinct target, but allows stacking existing target
         repo:ResetDraft()
@@ -1615,16 +1615,13 @@ return function(T)
         AssertEqual(discErr, RPQuest.Locale:Get("ALERT_DISCOVERY_LIMIT", 10), "Discovery limit returns ALERT_DISCOVERY_LIMIT")
         AssertEqual(#mockState.alerts, 1, "Discovery limit emits alert")
 
-        -- 3. Dialogue cap (4) allows 4 NPCs and blocks 5th with ALERT_DIALOGUE_LIMIT
-        for i = 1, 4 do
+        -- 3. Dialogues have no hard MAX_NPCS cap (protected by dynamic RPQ3 mail budget)
+        for i = 1, 5 do
             local d, idx = repo:AddDraftDialogue("NPC " .. tostring(i), 381, "Resp " .. tostring(i), "Clue " .. tostring(i))
             AssertTrue(d ~= nil and idx == i, "Dialogue " .. tostring(i) .. " added")
         end
-        local blockedDlg, dlgErr = repo:AddDraftDialogue("NPC 5", 381, "Resp 5", "Clue 5")
-        AssertEqual(blockedDlg, nil, "5th dialogue NPC rejected")
-        AssertEqual(dlgErr, RPQuest.Locale:Get("ALERT_DIALOGUE_LIMIT", 4), "Dialogue limit returns ALERT_DIALOGUE_LIMIT")
 
-        -- 4. Dynamic [%d/%d] badges in JournalEditorPane
+        -- 4. Dynamic badges in JournalEditorPane
         RPQuest.JournalTab:RefreshEditorPane()
         RPQuest.JournalTab:SelectEditorTab("target")
         local targetHdrText = RPQuest.JournalTab.editorTabButtons.target:GetText()
@@ -1634,7 +1631,7 @@ return function(T)
         local dlgHdrText = RPQuest.JournalTab.editorTabButtons.dialogue:GetText()
         AssertTrue(targetHdrText:find("[4/4]", 1, true) ~= nil, "Target section badge shows [4/4]")
         AssertTrue(discHdrText:find("[10/10]", 1, true) ~= nil, "Discovery section badge shows [10/10]")
-        AssertTrue(dlgHdrText:find("[4/4]", 1, true) ~= nil, "Dialogue section badge shows [4/4]")
+        AssertTrue(dlgHdrText:find("[5]", 1, true) ~= nil, "Dialogue section badge shows [5]")
 
         -- 5. Backwards compatibility: legacy quest exceeding new caps/lengths loads cleanly
         local longTitle = string.rep("T", 95)

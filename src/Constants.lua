@@ -120,7 +120,6 @@ Addon.Constants = {
         MAX_POINTS = 10,
     },
     DIALOGUE = {
-        MAX_NPCS = 4,
         SOURCE_LOCALE_KEYS = {
             dialogue = "LABEL_DIALOGUE_SOURCE_DIALOGUE",
             feed = "LABEL_DIALOGUE_SOURCE_FEED",

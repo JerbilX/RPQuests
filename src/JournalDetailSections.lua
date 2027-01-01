@@ -315,8 +315,7 @@ local function AppendExtraObjectiveLines(objLines, selectedQuest, isMasterSummar
             table.insert(objLines, clueLine)
         end
         if #dialogues > 0 then
-            local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
-            local dlgLine = Addon.Locale:Get("DIALOGUE_DETAIL_NPCS_FORMAT", #dialogues, maxNpcs):gsub("^•%s*", bullet)
+            local dlgLine = Addon.Locale:Get("DIALOGUE_DETAIL_NPCS_FORMAT", #dialogues):gsub("^•%s*", bullet)
             table.insert(objLines, dlgLine)
         end
         local hideRecommended = (selectedQuest.recommendHideMapAreas == true) or (selectedQuest.hideMapArea == true)
@@ -468,6 +467,9 @@ function DetailSections.UpdateUnlockedParchmentsSection(tab, selectedQuest, isMa
     local prevControl = tab.detailDlgParchmentsHeader
     for i, entry in ipairs(unlocked) do
         local btn = tab.detailDlgParchmentButtons[i]
+        if not btn and tab._ensureDlgParchmentButton then
+            btn = tab._ensureDlgParchmentButton(i)
+        end
         if not btn then break end
         local entity = entry.entity
         local fallbackName = (entry.kind == "discovery") and entity.message or entity.npcName

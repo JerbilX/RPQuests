@@ -313,9 +313,8 @@ function EditorPane.GetSectionBadge(draft, key)
         return ""
     elseif key == "dialogue" then
         local count = #(draft.dialogues or {})
-        local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
         if count > 0 then
-            return string.format("  |c33FF33[%d/%d]|r", count, maxNpcs)
+            return string.format("  |c33FF33[%d]|r", count)
         end
         return ""
     elseif key == "flow" then

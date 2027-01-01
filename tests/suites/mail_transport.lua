@@ -604,7 +604,7 @@ return function(T)
             }
         end
         local overDialogues = {}
-        for i = 1, RPQuest.Constants.DIALOGUE.MAX_NPCS do
+        for i = 1, 4 do
             overDialogues[i] = {
                 npcName = RandomAscii(32),
                 zoneId = 381,

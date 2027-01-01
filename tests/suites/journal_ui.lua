@@ -3181,7 +3181,7 @@ return function(T)
         -- Master summary (not testing) preserves author summary
         tab:SelectQuest(prep.id)
         local masterObjText = tab.detailObjText:GetText()
-        AssertTrue(masterObjText:find("Dialogue NPCs: 3 / 4", 1, true) ~= nil, "Master summary preserves Dialogue NPCs count")
+        AssertTrue(masterObjText:find("Dialogue NPCs: 3", 1, true) ~= nil, "Master summary preserves Dialogue NPCs count")
         AssertTrue(masterObjText:find("Clue: Speak with informants", 1, true) ~= nil, "Master summary preserves clue")
         AssertEqual(tab.detailDialoguesHeader:IsHidden(), true, "Spoken dialogues section hidden in Master summary")
 
@@ -3207,7 +3207,7 @@ return function(T)
         -- Deactivating Test Quest restores Master summary
         repo:SetActiveQuest(nil)
         tab:SelectQuest(prep.id)
-        AssertTrue(tab.detailObjText:GetText():find("Dialogue NPCs: 3 / 4", 1, true) ~= nil, "Deactivating Test Quest restores Master summary")
+        AssertTrue(tab.detailObjText:GetText():find("Dialogue NPCs: 3", 1, true) ~= nil, "Deactivating Test Quest restores Master summary")
         AssertEqual(tab.detailDialoguesHeader:IsHidden(), true, "Spoken dialogues section hidden again when returning to Master summary")
     end)
 
