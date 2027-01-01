@@ -435,9 +435,9 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     tab.rowBindings = {}
 
     local listScroll = WINDOW_MANAGER:CreateControlFromVirtual(PANEL_NAME .. "_ListScroll", leftCol, "ZO_ScrollContainer")
-    listScroll:SetDimensions(328, 560)
+    listScroll:SetDimensions(328, 500)
     listScroll:SetAnchor(TOPLEFT, leftCol, TOPLEFT, 0, 72)
-    listScroll:SetAnchor(BOTTOMRIGHT, leftCol, BOTTOMRIGHT, -12, -44)
+    listScroll:SetAnchor(BOTTOMRIGHT, leftCol, BOTTOMRIGHT, -12, -102)
     listScroll:SetHidden(true)
     tab.listScroll = listScroll
 
@@ -446,6 +446,56 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     tab.listScrollChild = listScrollChild
 
     Accordion:CreateSections(tab, listScrollChild)
+
+    local function CreateFooterImmersionRow(name, labelText, onToggle, stateOnKey, stateOffKey)
+        local row = WINDOW_MANAGER:CreateControl(name, leftCol, CT_CONTROL)
+        row:SetDimensions(LIST_WIDTH, 24)
+
+        local label = WINDOW_MANAGER:CreateControl(name .. "_Label", row, CT_LABEL)
+        label:SetDimensions(150, 22)
+        label:SetAnchor(LEFT, row, LEFT, 0, 0)
+        if label.SetFont then label:SetFont("ZoFontWinH4") end
+        if label.SetColor then label:SetColor(0.77, 0.76, 0.62, 1) end
+        label:SetText(labelText)
+        row._label = label
+
+        local chk
+        chk = Addon.JournalWidgets.CreateCheckButton(name .. "_Chk", row, "", function(isChecked)
+            onToggle(isChecked)
+            ZO_CheckButton_SetLabelText(chk, Addon.Locale:Get(isChecked and stateOnKey or stateOffKey))
+        end)
+        chk:SetAnchor(LEFT, label, RIGHT, 12, 0)
+        row._chk = chk
+        return row
+    end
+
+    local rpModeRow = CreateFooterImmersionRow(
+        PANEL_NAME .. "_RpModeRow",
+        Addon.Locale:Get("RP_MODE_ROW"),
+        function(isChecked)
+            if Addon.ImmersionManager then
+                Addon.ImmersionManager:SetRpModeEnabled(isChecked)
+            end
+        end,
+        "RP_MODE_STATE_ON",
+        "RP_MODE_STATE_OFF"
+    )
+    rpModeRow:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -70)
+    tab.rpModeRow = rpModeRow
+
+    local hideNpcRow = CreateFooterImmersionRow(
+        PANEL_NAME .. "_HideNpcIdentityRow",
+        Addon.Locale:Get("HIDE_NPC_IDENTITY_ROW"),
+        function(isChecked)
+            if Addon.ImmersionManager then
+                Addon.ImmersionManager:SetHideNpcIdentityEnabled(isChecked)
+            end
+        end,
+        "HIDE_NPC_IDENTITY_STATE_ON",
+        "HIDE_NPC_IDENTITY_STATE_OFF"
+    )
+    hideNpcRow:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -44)
+    tab.hideNpcIdentityRow = hideNpcRow
 
     local chkAutoOpen = Addon.JournalWidgets.CreateCheckButton(
         PANEL_NAME .. "_ChkAutoOpenOnReceive",
@@ -468,13 +518,37 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
     if chkLabel and chkLabel.SetWidth then
         chkLabel:SetWidth(280)
     end
-    ZO_CheckButton_SetCheckState(
-        chkAutoOpen,
-        Addon.QuestRepository and Addon.QuestRepository:GetSetting("autoOpenJournalOnReceive") == true
-    )
     tab.chkAutoOpenJournalOnReceive = chkAutoOpen
 
+    self:SyncFooterSettings(tab)
     EnsureShareWorldProfileDialog()
+end
+
+function JournalQuestList:SyncFooterSettings(tab)
+    if not tab then return end
+    local repo = Addon.QuestRepository
+    if tab.chkAutoOpenJournalOnReceive then
+        ZO_CheckButton_SetCheckState(
+            tab.chkAutoOpenJournalOnReceive,
+            repo and repo:GetSetting("autoOpenJournalOnReceive") == true
+        )
+    end
+    if tab.rpModeRow and tab.rpModeRow._chk then
+        local isOn = repo and repo:GetSetting("rpModeEnabled") == true
+        ZO_CheckButton_SetCheckState(tab.rpModeRow._chk, isOn)
+        ZO_CheckButton_SetLabelText(
+            tab.rpModeRow._chk,
+            Addon.Locale:Get(isOn and "RP_MODE_STATE_ON" or "RP_MODE_STATE_OFF")
+        )
+    end
+    if tab.hideNpcIdentityRow and tab.hideNpcIdentityRow._chk then
+        local isNpcHidden = repo and repo:GetSetting("hideNpcIdentity") == true
+        ZO_CheckButton_SetCheckState(tab.hideNpcIdentityRow._chk, isNpcHidden)
+        ZO_CheckButton_SetLabelText(
+            tab.hideNpcIdentityRow._chk,
+            Addon.Locale:Get(isNpcHidden and "HIDE_NPC_IDENTITY_STATE_ON" or "HIDE_NPC_IDENTITY_STATE_OFF")
+        )
+    end
 end
 
 function JournalQuestList:ToggleSection(tab, sectionKey)
@@ -544,7 +618,7 @@ function JournalQuestList:RefreshQuestList(tab, allQuests, activeQuest)
     if tab.listScroll and tab.leftCol then
         tab.listScroll:ClearAnchors()
         tab.listScroll:SetAnchor(TOPLEFT, tab.leftCol, TOPLEFT, 0, 72)
-        tab.listScroll:SetAnchor(BOTTOMRIGHT, tab.leftCol, BOTTOMRIGHT, -12, -44)
+        tab.listScroll:SetAnchor(BOTTOMRIGHT, tab.leftCol, BOTTOMRIGHT, -12, -102)
     end
 
     self:EnsureExpandedSectionWithQuests(tab, buckets, activeQuest)
