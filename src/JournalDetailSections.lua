@@ -98,31 +98,40 @@ function DetailSections.ApplyDetailStatusAndActivateLabel(tab, selectedQuest, is
     local isShowcase = (selectedQuest.isTutorial == true)
     local activateLabel = (isPrepared and not isShowcase) and Addon.Locale:Get("BTN_TEST_QUEST") or Addon.Locale:Get("BTN_ACTIVATE")
     local deactivateLabel = (isPrepared and not isShowcase) and Addon.Locale:Get("BTN_STOP_TEST") or Addon.Locale:Get("BTN_DEACTIVATE")
+    local activateTooltip = (isPrepared and not isShowcase) and Addon.Locale:Get("TOOLTIP_TEST_QUEST") or Addon.Locale:Get("TOOLTIP_ACTIVATE_QUEST")
+    local deactivateTooltip = (isPrepared and not isShowcase) and Addon.Locale:Get("TOOLTIP_STOP_TEST_QUEST") or Addon.Locale:Get("TOOLTIP_DEACTIVATE_QUEST")
 
     if isOffered then
         tab.detailStatus:SetText(Addon.Locale:Get("STATUS_PENDING"))
+        tab.btnActivate._tooltipText = activateTooltip
     elseif isPrepared and selectedQuest.needsMigration then
         local statusText = Addon.Locale:Get("STATUS_NEEDS_MIGRATION")
         if type(selectedQuest.migrationReason) == "string" and selectedQuest.migrationReason ~= "" then
             statusText = statusText .. "\n|cC5C29E" .. selectedQuest.migrationReason .. "|r"
         end
         tab.detailStatus:SetText(statusText)
+        tab.btnActivate._tooltipText = activateTooltip
     elseif isPrepared and not isShowcase then
         tab.detailStatus:SetText(FormatPreparedStatusText(selectedQuest))
         tab.btnActivate:SetText(isCurrentActive and deactivateLabel or activateLabel)
+        tab.btnActivate._tooltipText = isCurrentActive and deactivateTooltip or activateTooltip
     else
         local resolution = Addon.QuestRepository:GetQuestResolution(selectedQuest)
         if not isShowcase and resolution == nil then
             tab.detailStatus:SetText(Addon.Locale:Get("STATUS_PENDING"))
+            tab.btnActivate._tooltipText = activateTooltip
         elseif resolution == "failed" or selectedQuest.failed then
             tab.detailStatus:SetText(Addon.Locale:Get("STATUS_FAILED"))
             tab.btnActivate:SetText(activateLabel)
+            tab.btnActivate._tooltipText = activateTooltip
         elseif isCurrentActive then
             tab.detailStatus:SetText(Addon.Locale:Get("STATUS_ACTIVE"))
             tab.btnActivate:SetText(deactivateLabel)
+            tab.btnActivate._tooltipText = deactivateTooltip
         elseif resolution == "completed" or selectedQuest.completed then
             tab.detailStatus:SetText(Addon.Locale:Get("STATUS_COMPLETED"))
             tab.btnActivate:SetText(activateLabel)
+            tab.btnActivate._tooltipText = activateTooltip
         else
             tab.detailStatus:SetText(Addon.Locale:Get("STATUS_AVAILABLE"))
             tab.btnActivate:SetText(activateLabel)
