@@ -568,8 +568,7 @@ function DetailSections.UpdateDetailMapControls(tab, selectedQuest, isOffered, i
                 else
                     row:SetAnchor(TOPLEFT, prevControl, BOTTOMLEFT, 0, 6)
                 end
-                ZO_CheckButton_SetCheckState(row._chk, isOn)
-                ZO_CheckButton_SetLabelText(row._chk, Addon.Locale:Get(isOn and "MAP_MARKER_STATE_SHOW" or "MAP_MARKER_STATE_OFF"))
+                Addon.JournalWidgets.SetToggleState(row._chk, isOn, "MAP_MARKER_STATE_SHOW", "MAP_MARKER_STATE_OFF")
                 row:SetHidden(false)
                 prevControl = row
                 visibleCount = visibleCount + 1

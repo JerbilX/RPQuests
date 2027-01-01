@@ -172,28 +172,27 @@ local function BuildDetailHeaderAndBody(tab, pane, panelName)
 end
 
 local function CreateMapMarkerRow(tab, contentParent, name, labelText, settingKey)
-    local row = WINDOW_MANAGER:CreateControl(name, contentParent, CT_CONTROL)
-    row:SetDimensions(495, 24)
+    local row = Addon.JournalWidgets.CreateToggleRow(
+        name,
+        contentParent,
+        labelText,
+        function(isChecked)
+            if not tab.selectedQuestId then return end
+            local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
+            if not q then return end
+            Addon.QuestRepository:SetQuestMapVisibility(q.id, settingKey, isChecked)
+            Addon.WorldMapArea:RefreshPins()
+        end,
+        {
+            width = 495,
+            labelWidth = 150,
+            font = "ZoFontWinH4",
+            color = { 0.77, 0.76, 0.62, 1 },
+            stateOnKey = "MAP_MARKER_STATE_SHOW",
+            stateOffKey = "MAP_MARKER_STATE_OFF",
+        }
+    )
     row:SetHidden(true)
-
-    local label = WINDOW_MANAGER:CreateControl(name .. "_Label", row, CT_LABEL)
-    label:SetDimensions(150, 22)
-    label:SetAnchor(LEFT, row, LEFT, 0, 0)
-    if label.SetFont then label:SetFont("ZoFontWinH4") end
-    if label.SetColor then label:SetColor(0.77, 0.76, 0.62, 1) end
-    label:SetText(labelText)
-    row._label = label
-
-    local chk = Addon.JournalWidgets.CreateCheckButton(name .. "_Chk", row, "", function(isChecked)
-        if not tab.selectedQuestId then return end
-        local q = Addon.QuestRepository:GetQuestById(tab.selectedQuestId)
-        if not q then return end
-        Addon.QuestRepository:SetQuestMapVisibility(q.id, settingKey, isChecked)
-        ZO_CheckButton_SetLabelText(row._chk, Addon.Locale:Get(isChecked and "MAP_MARKER_STATE_SHOW" or "MAP_MARKER_STATE_OFF"))
-        Addon.WorldMapArea:RefreshPins()
-    end)
-    chk:SetAnchor(LEFT, label, RIGHT, 12, 0)
-    row._chk = chk
     return row
 end
 

@@ -536,9 +536,9 @@ local function RefreshEditorTargetConfig(tab, draft)
 
     if tab.lblAreaSize then tab.lblAreaSize:SetHidden(not hasTargets) end
     if tab.areaSizeDropdown then tab.areaSizeDropdown:SetHidden(not hasTargets) end
+    if tab.targetOptionalRow then tab.targetOptionalRow:SetHidden(not hasTargets) end
     if tab.chkTargetOptional then
-        tab.chkTargetOptional:SetHidden(not hasTargets)
-        ZO_CheckButton_SetCheckState(tab.chkTargetOptional, selTarget and selTarget.optional == true or false)
+        Addon.JournalWidgets.SetToggleState(tab.chkTargetOptional, selTarget and selTarget.optional == true or false)
         ZO_CheckButton_SetEnableState(tab.chkTargetOptional, hasTargets)
     end
 
@@ -553,9 +553,9 @@ local function RefreshEditorTargetConfig(tab, draft)
 
     if tab.targetLocDivider then tab.targetLocDivider:SetHidden(not hasTargets) end
     if tab.lblTargetLocHeader then tab.lblTargetLocHeader:SetHidden(not hasTargets) end
+    if tab.targetLocRequiredRow then tab.targetLocRequiredRow:SetHidden(not (hasTargets and hasTargetLoc)) end
     if tab.chkTargetLocRequired then
-        tab.chkTargetLocRequired:SetHidden(not hasTargets)
-        ZO_CheckButton_SetCheckState(tab.chkTargetLocRequired, isLocRequired)
+        Addon.JournalWidgets.SetToggleState(tab.chkTargetLocRequired, isLocRequired)
         ZO_CheckButton_SetEnableState(tab.chkTargetLocRequired, hasTargetLoc)
     end
 
@@ -1055,13 +1055,31 @@ local function RefreshEditorDiscoveries(tab, draft)
     end
 
     EditorPane.RefreshDiscoveryDropdown(tab, draft)
+    local showSequential = totalDisc > 1
+    if tab.discRadDropdown then tab.discRadDropdown:SetHidden(not hasDiscoveries) end
+    if tab.discoveryRequiredRow then tab.discoveryRequiredRow:SetHidden(not hasDiscoveries) end
     if tab.chkDiscoveryRequired then
-        ZO_CheckButton_SetCheckState(tab.chkDiscoveryRequired, selectedPoint and selectedPoint.required == true or false)
+        Addon.JournalWidgets.SetToggleState(tab.chkDiscoveryRequired, selectedPoint and selectedPoint.required == true or false)
         ZO_CheckButton_SetEnableState(tab.chkDiscoveryRequired, hasDiscoveries)
     end
+    if tab.discoverySequentialRow then tab.discoverySequentialRow:SetHidden(not showSequential) end
     if tab.chkDiscoverySequential then
-        ZO_CheckButton_SetCheckState(tab.chkDiscoverySequential, draft.sequentialDiscoveries == true)
+        Addon.JournalWidgets.SetToggleState(tab.chkDiscoverySequential, draft.sequentialDiscoveries == true)
+        ZO_CheckButton_SetEnableState(tab.chkDiscoverySequential, showSequential)
     end
+    if tab.lblDiscoveryMsg then
+        tab.lblDiscoveryMsg:SetHidden(not hasDiscoveries)
+        tab.lblDiscoveryMsg:ClearAnchors()
+        tab.lblDiscoveryMsg:SetAnchor(TOPLEFT, tab.lblDiscoveryMsg:GetParent(), TOPLEFT, 0, showSequential and 100 or 74)
+    end
+    if tab.discoveryMsgBg then
+        tab.discoveryMsgBg:SetHidden(not hasDiscoveries)
+        tab.discoveryMsgBg:ClearAnchors()
+        tab.discoveryMsgBg:SetAnchor(TOPLEFT, tab.discoveryMsgBg:GetParent(), TOPLEFT, 0, showSequential and 122 or 96)
+    end
+    if tab.discParchmentDivider then tab.discParchmentDivider:SetHidden(not hasDiscoveries) end
+    if tab.lblDiscParchmentHeader then tab.lblDiscParchmentHeader:SetHidden(not hasDiscoveries) end
+    if tab.discParchmentEnabledRow then tab.discParchmentEnabledRow:SetHidden(not hasDiscoveries) end
     SetButtonEnabled(tab.btnMoveDiscoveryUp, hasDiscoveries and tab.selectedDiscoveryIndex and tab.selectedDiscoveryIndex > 1)
     SetButtonEnabled(tab.btnMoveDiscoveryDown, hasDiscoveries and tab.selectedDiscoveryIndex and tab.selectedDiscoveryIndex < totalDisc)
     SetButtonEnabled(tab.btnRemoveDiscovery, hasDiscoveries)
@@ -1069,7 +1087,7 @@ local function RefreshEditorDiscoveries(tab, draft)
 
     local discParchEnabled = (selectedPoint ~= nil and selectedPoint.parchmentEnabled == true)
     if tab.chkDiscParchmentEnabled then
-        ZO_CheckButton_SetCheckState(tab.chkDiscParchmentEnabled, discParchEnabled)
+        Addon.JournalWidgets.SetToggleState(tab.chkDiscParchmentEnabled, discParchEnabled)
         ZO_CheckButton_SetEnableState(tab.chkDiscParchmentEnabled, hasDiscoveries)
     end
     if tab.discParchmentTitleBg and tab.discParchmentTitleEdit then
@@ -1104,7 +1122,8 @@ local function RefreshEditorDiscoveries(tab, draft)
     if tab.discParchmentBodyBg then tab.discParchmentBodyBg:SetHidden(hideDiscParchFields) end
     local discSec = tab.editorSectionsByKey and tab.editorSectionsByKey["discovery"]
     if discSec then
-        local targetHeight = hideDiscParchFields and 226 or 452
+        local baseHeight = showSequential and 226 or 200
+        local targetHeight = (not hasDiscoveries) and 48 or (hideDiscParchFields and baseHeight or (baseHeight + 226))
         if discSec.bodyHeight ~= targetHeight then
             discSec.bodyHeight = targetHeight
             if discSec.body and discSec.body.SetDimensions then
@@ -1403,12 +1422,12 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     EditorPane.RefreshDialogueDropdown(tab, draft)
 
     if tab.chkDialogueRequired then
-        ZO_CheckButton_SetCheckState(tab.chkDialogueRequired, selectedDlg and selectedDlg.required == true or false)
+        Addon.JournalWidgets.SetToggleState(tab.chkDialogueRequired, selectedDlg and selectedDlg.required == true or false)
         ZO_CheckButton_SetEnableState(tab.chkDialogueRequired, selectedDlg ~= nil)
     end
     local hasChoiceGroup = (selectedDlg ~= nil and type(selectedDlg.choiceGroup) == "string" and selectedDlg.choiceGroup ~= "")
     if tab.chkDlgIsChoice then
-        ZO_CheckButton_SetCheckState(tab.chkDlgIsChoice, hasChoiceGroup)
+        Addon.JournalWidgets.SetToggleState(tab.chkDlgIsChoice, hasChoiceGroup)
         ZO_CheckButton_SetEnableState(tab.chkDlgIsChoice, selectedDlg ~= nil)
     end
     local entryB = nil
@@ -1451,7 +1470,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     local dlgParchEnabled = (selectedDlg ~= nil and selectedDlg.parchmentEnabled == true)
 
     if tab.chkDlgParchmentEnabled then
-        ZO_CheckButton_SetCheckState(tab.chkDlgParchmentEnabled, dlgParchEnabled)
+        Addon.JournalWidgets.SetToggleState(tab.chkDlgParchmentEnabled, dlgParchEnabled)
         ZO_CheckButton_SetEnableState(tab.chkDlgParchmentEnabled, selectedDlg ~= nil)
     end
     if tab.dlgParchmentTitleBg and tab.dlgParchmentTitleEdit then
@@ -1507,7 +1526,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     SetButtonEnabled(tab.btnClearDialogues, hasDialogues)
 
     if tab.chkDlgVampireAltEnabled then
-        ZO_CheckButton_SetCheckState(tab.chkDlgVampireAltEnabled, dlgVampireEnabled)
+        Addon.JournalWidgets.SetToggleState(tab.chkDlgVampireAltEnabled, dlgVampireEnabled)
         ZO_CheckButton_SetEnableState(tab.chkDlgVampireAltEnabled, selectedDlg ~= nil)
     end
     if tab.dlgVampireAltTextBg and tab.dlgVampireAltTextEdit then
@@ -1532,14 +1551,14 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
 
     if tab.chkHideMapArea then
         local recHide = (draft.recommendHideMapAreas ~= nil) and (draft.recommendHideMapAreas == true) or (draft.hideMapArea == true)
-        ZO_CheckButton_SetCheckState(tab.chkHideMapArea, recHide)
+        Addon.JournalWidgets.SetToggleState(tab.chkHideMapArea, recHide)
     end
     if tab.chkAllowCoop then
-        ZO_CheckButton_SetCheckState(tab.chkAllowCoop, draft.allowCoop == true)
+        Addon.JournalWidgets.SetToggleState(tab.chkAllowCoop, draft.allowCoop == true)
     end
     local questParchEnabled = (draft.parchmentEnabled == true)
     if tab.chkParchmentEnabled then
-        ZO_CheckButton_SetCheckState(tab.chkParchmentEnabled, questParchEnabled)
+        Addon.JournalWidgets.SetToggleState(tab.chkParchmentEnabled, questParchEnabled)
     end
     if tab.parchmentMediumComboBox then
         local targetMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(draft.parchmentMedium)
@@ -1558,6 +1577,17 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     )
     if tab.lblParchmentMedium then tab.lblParchmentMedium:SetHidden(not questParchEnabled) end
     if tab.parchmentMediumDropdown then tab.parchmentMediumDropdown:SetHidden(not questParchEnabled) end
+    local presSec = tab.editorSectionsByKey and tab.editorSectionsByKey["presentation"]
+    if presSec then
+        local targetHeight = questParchEnabled and 204 or 148
+        if presSec.bodyHeight ~= targetHeight then
+            presSec.bodyHeight = targetHeight
+            if presSec.body and presSec.body.SetDimensions then
+                presSec.body:SetDimensions(510, targetHeight)
+            end
+            EditorPane.LayoutSections(tab)
+        end
+    end
 end
 
 function EditorPane.RefreshWorldProfileStatus(tab, draft)

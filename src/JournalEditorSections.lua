@@ -179,7 +179,7 @@ end
 
 function EditorSections.BuildTargetAreaControls(tab, targetBody, panelName)
     local CreateIconButton = Addon.JournalWidgets.CreateIconButton
-    local CreateCheckButton = Addon.JournalWidgets.CreateCheckButton
+    local CreateToggleRow = Addon.JournalWidgets.CreateToggleRow
 
     local targetDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_TargetDropdown", targetBody, "ZO_ComboBox")
     targetDropdown:SetDimensions(436, 28)
@@ -242,23 +242,28 @@ function EditorSections.BuildTargetAreaControls(tab, targetBody, panelName)
         end
     end)
 
-    tab.chkTargetOptional = CreateCheckButton(
-        panelName .. "_ChkTargetOptional", targetBody,
+    tab.targetOptionalRow, tab.chkTargetOptional = CreateToggleRow(
+        panelName .. "_TargetOptionalRow", targetBody,
         Addon.Locale:Get("CHK_TARGET_OPTIONAL"),
         function(isChecked)
             local idx = tab.selectedTargetIndex
             if idx then
                 Addon.QuestRepository:UpdateDraftTarget(idx, { optional = isChecked })
             end
-        end
+        end,
+        {
+            width = 270,
+            labelWidth = 175,
+            tooltipText = Addon.Locale:Get("TOOLTIP_TARGET_OPTIONAL"),
+        }
     )
-    tab.chkTargetOptional:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 248, 66)
+    tab.targetOptionalRow:SetAnchor(TOPLEFT, targetBody, TOPLEFT, 240, 64)
 end
 
 local function BuildTargetLocationControls(tab, targetBody, panelName)
     local CreateStyledButton = Addon.JournalWidgets.CreateStyledButton
     local CreateIconButton = Addon.JournalWidgets.CreateIconButton
-    local CreateCheckButton = Addon.JournalWidgets.CreateCheckButton
+    local CreateToggleRow = Addon.JournalWidgets.CreateToggleRow
     local CreateEditBox = Addon.JournalWidgets.CreateEditBoxWithBackdrop
 
     local locDivider = WINDOW_MANAGER:CreateControl(panelName .. "_TargetLocDivider", targetBody, CT_TEXTURE)
@@ -273,24 +278,22 @@ local function BuildTargetLocationControls(tab, targetBody, panelName)
     lblLocHeader:SetText(Addon.Locale:Get("LABEL_TARGET_LOC_SECTION"))
     tab.lblTargetLocHeader = lblLocHeader
 
-    tab.chkTargetLocRequired = CreateCheckButton(
-        panelName .. "_ChkTargetLocRequired", targetBody,
+    tab.targetLocRequiredRow, tab.chkTargetLocRequired = CreateToggleRow(
+        panelName .. "_TargetLocRequiredRow", targetBody,
         Addon.Locale:Get("CHK_TARGET_LOC_REQUIRED"),
         function(isChecked)
             local idx = tab.selectedTargetIndex
             if idx then
                 Addon.QuestRepository:UpdateDraftTarget(idx, { locationRequired = isChecked })
             end
-        end
+        end,
+        {
+            width = 220,
+            labelWidth = 120,
+            tooltipText = Addon.Locale:Get("NOTE_TARGET_LOC_REQUIRED"),
+        }
     )
-    tab.chkTargetLocRequired:SetAnchor(LEFT, lblLocHeader, RIGHT, 16, 0)
-    tab.chkTargetLocRequired:SetMouseEnabled(true)
-    tab.chkTargetLocRequired:SetHandler("OnMouseEnter", function(ctrl)
-        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("NOTE_TARGET_LOC_REQUIRED"))
-    end)
-    tab.chkTargetLocRequired:SetHandler("OnMouseExit", function()
-        ZO_Tooltips_HideTextTooltip()
-    end)
+    tab.targetLocRequiredRow:SetAnchor(LEFT, lblLocHeader, RIGHT, 24, 0)
 
     tab.btnCaptureTargetLoc = CreateStyledButton(panelName .. "_BtnCaptureTargetLoc", targetBody, 140, 28, Addon.Locale:Get("BTN_CAPTURE_TARGET_LOC"), function()
         local idx = tab.selectedTargetIndex
@@ -486,7 +489,7 @@ end
 
 function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
     local CreateEditBox = Addon.JournalWidgets.CreateEditBoxWithBackdrop
-    local CreateCheckButton = Addon.JournalWidgets.CreateCheckButton
+    local CreateToggleRow = Addon.JournalWidgets.CreateToggleRow
 
     local function SetDiscRad(radius)
         local draft = Addon.QuestRepository:GetDraft()
@@ -507,26 +510,36 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
         SetDiscRad(radiusVal)
     end)
 
-    tab.chkDiscoveryRequired = CreateCheckButton(
-        panelName .. "_ChkDiscoveryRequired", discBody,
+    tab.discoveryRequiredRow, tab.chkDiscoveryRequired = CreateToggleRow(
+        panelName .. "_DiscoveryRequiredRow", discBody,
         Addon.Locale:Get("CHK_OBJECTIVE_REQUIRED"),
         function(isChecked)
             local idx = tab.selectedDiscoveryIndex
             if idx then
                 Addon.QuestRepository:UpdateDraftDiscoveryPoint(idx, { required = isChecked })
             end
-        end
+        end,
+        {
+            width = 270,
+            labelWidth = 175,
+            tooltipText = Addon.Locale:Get("TOOLTIP_DISCOVERY_REQUIRED"),
+        }
     )
-    tab.chkDiscoveryRequired:SetAnchor(TOPLEFT, discBody, TOPLEFT, 232, 40)
+    tab.discoveryRequiredRow:SetAnchor(TOPLEFT, discBody, TOPLEFT, 240, 38)
 
-    tab.chkDiscoverySequential = CreateCheckButton(
-        panelName .. "_ChkDiscoverySequential", discBody,
+    tab.discoverySequentialRow, tab.chkDiscoverySequential = CreateToggleRow(
+        panelName .. "_DiscoverySequentialRow", discBody,
         Addon.Locale:Get("CHK_DISCOVERY_SEQUENTIAL"),
         function(isChecked)
             Addon.QuestRepository:UpdateDraftFields({ sequentialDiscoveries = isChecked })
-        end
+        end,
+        {
+            width = 510,
+            labelWidth = 260,
+            tooltipText = Addon.Locale:Get("TOOLTIP_DISCOVERY_SEQUENTIAL"),
+        }
     )
-    tab.chkDiscoverySequential:SetAnchor(TOPLEFT, discBody, TOPLEFT, 2, 72)
+    tab.discoverySequentialRow:SetAnchor(TOPLEFT, discBody, TOPLEFT, 0, 72)
 
     local lblDiscoveryMsg = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscoveryMsg", discBody, CT_LABEL)
     lblDiscoveryMsg:SetAnchor(TOPLEFT, discBody, TOPLEFT, 0, 100)
@@ -560,6 +573,7 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
     discDivider:SetAnchor(TOPLEFT, discMsgBg, BOTTOMLEFT, 0, 12)
     discDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
     if discDivider.SetAlpha then discDivider:SetAlpha(0.5) end
+    tab.discParchmentDivider = discDivider
 
     local lblDiscParchHeader = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentHeader", discBody, CT_LABEL)
     lblDiscParchHeader:SetDimensions(510, 22)
@@ -568,21 +582,26 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
     lblDiscParchHeader:SetText(string.format("|cE8D5A0%s|r", Addon.Locale:Get("LABEL_DISCOVERY_ACCORDION_PARCHMENT")))
     tab.lblDiscParchmentHeader = lblDiscParchHeader
 
-    tab.chkDiscParchmentEnabled = CreateCheckButton(
-        panelName .. "_ChkDiscParchmentEnabled", discBody,
+    tab.discParchmentEnabledRow, tab.chkDiscParchmentEnabled = CreateToggleRow(
+        panelName .. "_DiscParchmentEnabledRow", discBody,
         Addon.Locale:Get("OPT_DISCOVERY_PARCHMENT_ENABLED"),
         function(isChecked)
             local idx = tab.selectedDiscoveryIndex
             if idx then
                 Addon.QuestRepository:UpdateDraftDiscoveryPoint(idx, { parchmentEnabled = isChecked })
             end
-        end
+        end,
+        {
+            width = 510,
+            labelWidth = 260,
+            tooltipText = Addon.Locale:Get("TOOLTIP_DISCOVERY_PARCHMENT_ENABLED"),
+        }
     )
-    tab.chkDiscParchmentEnabled:SetAnchor(TOPLEFT, lblDiscParchHeader, BOTTOMLEFT, 2, 4)
+    tab.discParchmentEnabledRow:SetAnchor(TOPLEFT, lblDiscParchHeader, BOTTOMLEFT, 0, 4)
 
     local lblDiscParchmentMedium = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentMedium", discBody, CT_LABEL)
     lblDiscParchmentMedium:SetDimensions(180, 20)
-    lblDiscParchmentMedium:SetAnchor(TOPLEFT, tab.chkDiscParchmentEnabled, BOTTOMLEFT, -2, 10)
+    lblDiscParchmentMedium:SetAnchor(TOPLEFT, tab.discParchmentEnabledRow, BOTTOMLEFT, 0, 10)
     if lblDiscParchmentMedium.SetFont then lblDiscParchmentMedium:SetFont("ZoFontGameBold") end
     lblDiscParchmentMedium:SetText(Addon.Locale:Get("LABEL_PARCHMENT_MEDIUM"))
     tab.lblDiscParchmentMedium = lblDiscParchmentMedium
@@ -807,7 +826,7 @@ end
 
 function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     local CreateEditBox = Addon.JournalWidgets.CreateEditBoxWithBackdrop
-    local CreateCheckButton = Addon.JournalWidgets.CreateCheckButton
+    local CreateToggleRow = Addon.JournalWidgets.CreateToggleRow
     local limits = Addon.Constants.TEXT_LIMITS
 
     local mainHeaderBtn, mainContainer = CreateDialogueTab(
@@ -825,20 +844,25 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgMainBodyContainer = mainContainer
     tab.dlgMainIsOpen = true
 
-    tab.chkDialogueRequired = CreateCheckButton(
-        panelName .. "_ChkDialogueRequired", mainContainer,
+    tab.dialogueRequiredRow, tab.chkDialogueRequired = CreateToggleRow(
+        panelName .. "_DialogueRequiredRow", mainContainer,
         Addon.Locale:Get("CHK_OBJECTIVE_REQUIRED"),
         function(isChecked)
             local idx = tab.selectedDialogueIndex
             if idx then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { required = isChecked })
             end
-        end
+        end,
+        {
+            width = 210,
+            labelWidth = 110,
+            tooltipText = Addon.Locale:Get("TOOLTIP_DIALOGUE_REQUIRED"),
+        }
     )
-    tab.chkDialogueRequired:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 2, 6)
+    tab.dialogueRequiredRow:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 6)
 
-    tab.chkDlgIsChoice = CreateCheckButton(
-        panelName .. "_ChkDlgIsChoice", mainContainer,
+    tab.dlgIsChoiceRow, tab.chkDlgIsChoice = CreateToggleRow(
+        panelName .. "_DlgIsChoiceRow", mainContainer,
         Addon.Locale:Get("CHK_DIALOGUE_IS_CHOICE"),
         function(isChecked)
             local idx = tab.selectedDialogueIndex
@@ -889,16 +913,14 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
                 end
             end
             tab:RefreshEditorPane()
-        end
+        end,
+        {
+            width = 284,
+            labelWidth = 180,
+            tooltipText = Addon.Locale:Get("TOOLTIP_DIALOGUE_IS_CHOICE"),
+        }
     )
-    tab.chkDlgIsChoice:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 165, 6)
-    tab.chkDlgIsChoice:SetMouseEnabled(true)
-    tab.chkDlgIsChoice:SetHandler("OnMouseEnter", function(ctrl)
-        ZO_Tooltips_ShowTextTooltip(ctrl, TOP, Addon.Locale:Get("TOOLTIP_DIALOGUE_IS_CHOICE"))
-    end)
-    tab.chkDlgIsChoice:SetHandler("OnMouseExit", function()
-        ZO_Tooltips_HideTextTooltip()
-    end)
+    tab.dlgIsChoiceRow:SetAnchor(LEFT, tab.dialogueRequiredRow, RIGHT, 16, 0)
 
     local lblClue = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputClue", mainContainer, CT_LABEL)
     lblClue:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 34)
@@ -1024,17 +1046,22 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgVampireBodyContainer = vampireContainer
     tab.dlgVampireIsOpen = false
 
-    tab.chkDlgVampireAltEnabled = CreateCheckButton(
-        panelName .. "_ChkDlgVampireAltEnabled", vampireContainer,
+    tab.dlgVampireAltEnabledRow, tab.chkDlgVampireAltEnabled = CreateToggleRow(
+        panelName .. "_DlgVampireAltEnabledRow", vampireContainer,
         Addon.Locale:Get("OPT_DIALOGUE_VAMPIRE_ALT_ENABLED"),
         function(isChecked)
             local idx = tab.selectedDialogueIndex
             if idx then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltEnabled = isChecked })
             end
-        end
+        end,
+        {
+            width = 510,
+            labelWidth = 260,
+            tooltipText = Addon.Locale:Get("TOOLTIP_DIALOGUE_VAMPIRE_ALT_ENABLED"),
+        }
     )
-    tab.chkDlgVampireAltEnabled:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 2, 6)
+    tab.dlgVampireAltEnabledRow:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 6)
 
     local lblDlgVampireAltText = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireAltText", vampireContainer, CT_LABEL)
     lblDlgVampireAltText:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 34)
@@ -1069,17 +1096,22 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgParchmentBodyContainer = parchmentContainer
     tab.dlgParchmentIsOpen = false
 
-    tab.chkDlgParchmentEnabled = CreateCheckButton(
-        panelName .. "_ChkDlgParchmentEnabled", parchmentContainer,
+    tab.dlgParchmentEnabledRow, tab.chkDlgParchmentEnabled = CreateToggleRow(
+        panelName .. "_DlgParchmentEnabledRow", parchmentContainer,
         Addon.Locale:Get("OPT_DIALOGUE_PARCHMENT_ENABLED"),
         function(isChecked)
             local idx = tab.selectedDialogueIndex
             if idx then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentEnabled = isChecked })
             end
-        end
+        end,
+        {
+            width = 510,
+            labelWidth = 260,
+            tooltipText = Addon.Locale:Get("TOOLTIP_DIALOGUE_PARCHMENT_ENABLED"),
+        }
     )
-    tab.chkDlgParchmentEnabled:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 2, 6)
+    tab.dlgParchmentEnabledRow:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 6)
 
     local lblDlgParchmentMedium = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgParchmentMedium", parchmentContainer, CT_LABEL)
     lblDlgParchmentMedium:SetDimensions(180, 20)
@@ -1231,23 +1263,33 @@ function EditorSections.BuildRulesSection(tab, rulesBody, panelName)
     if rulesDivider1.SetAlpha then rulesDivider1:SetAlpha(0.5) end
     tab.optionsDivider1 = rulesDivider1
 
-    tab.chkHideMapArea = Addon.JournalWidgets.CreateCheckButton(
-        panelName .. "_ChkHideMapArea", rulesBody,
+    tab.hideMapAreaRow, tab.chkHideMapArea = Addon.JournalWidgets.CreateToggleRow(
+        panelName .. "_HideMapAreaRow", rulesBody,
         Addon.Locale:Get("OPT_HIDE_MAP_AREA"),
         function(isChecked)
             Addon.QuestRepository:UpdateDraftFields({ recommendHideMapAreas = isChecked })
-        end
+        end,
+        {
+            width = 510,
+            labelWidth = 260,
+            tooltipText = Addon.Locale:Get("TOOLTIP_HIDE_MAP_AREA"),
+        }
     )
-    tab.chkHideMapArea:SetAnchor(TOPLEFT, rulesBody, TOPLEFT, 2, 76)
+    tab.hideMapAreaRow:SetAnchor(TOPLEFT, rulesBody, TOPLEFT, 0, 76)
 
-    tab.chkAllowCoop = Addon.JournalWidgets.CreateCheckButton(
-        panelName .. "_ChkAllowCoop", rulesBody,
+    tab.allowCoopRow, tab.chkAllowCoop = Addon.JournalWidgets.CreateToggleRow(
+        panelName .. "_AllowCoopRow", rulesBody,
         Addon.Locale:Get("OPT_ALLOW_COOP"),
         function(isChecked)
             Addon.QuestRepository:UpdateDraftFields({ allowCoop = isChecked })
-        end
+        end,
+        {
+            width = 510,
+            labelWidth = 260,
+            tooltipText = Addon.Locale:Get("TOOLTIP_ALLOW_COOP"),
+        }
     )
-    tab.chkAllowCoop:SetAnchor(TOPLEFT, rulesBody, TOPLEFT, 2, 106)
+    tab.allowCoopRow:SetAnchor(TOPLEFT, rulesBody, TOPLEFT, 0, 106)
 end
 
 function EditorSections.BuildPresentationSection(tab, presBody, panelName)
@@ -1274,14 +1316,19 @@ function EditorSections.BuildPresentationSection(tab, presBody, panelName)
     if presDivider.SetAlpha then presDivider:SetAlpha(0.5) end
     tab.optionsDivider2 = presDivider
 
-    tab.chkParchmentEnabled = Addon.JournalWidgets.CreateCheckButton(
-        panelName .. "_ChkParchmentEnabled", presBody,
+    tab.parchmentEnabledRow, tab.chkParchmentEnabled = Addon.JournalWidgets.CreateToggleRow(
+        panelName .. "_ParchmentEnabledRow", presBody,
         Addon.Locale:Get("OPT_PARCHMENT_ENABLED"),
         function(isChecked)
             Addon.QuestRepository:UpdateDraftFields({ parchmentEnabled = isChecked })
-        end
+        end,
+        {
+            width = 510,
+            labelWidth = 260,
+            tooltipText = Addon.Locale:Get("TOOLTIP_PARCHMENT_ENABLED"),
+        }
     )
-    tab.chkParchmentEnabled:SetAnchor(TOPLEFT, presBody, TOPLEFT, 2, 112)
+    tab.parchmentEnabledRow:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 112)
 
     local lblParchment = WINDOW_MANAGER:CreateControl(panelName .. "_LblParchmentMedium", presBody, CT_LABEL)
     lblParchment:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 142)

@@ -273,3 +273,69 @@ function Widgets.CreateCheckButton(name, parent, labelText, onToggle)
     end)
     return btn
 end
+
+function Widgets.SetToggleState(chk, isChecked, stateOnKey, stateOffKey)
+    if not chk then return end
+    local checked = (isChecked == true)
+    ZO_CheckButton_SetCheckState(chk, checked)
+    local onKey = stateOnKey or chk._stateOnKey or "TOGGLE_STATE_ON"
+    local offKey = stateOffKey or chk._stateOffKey or "TOGGLE_STATE_OFF"
+    ZO_CheckButton_SetLabelText(chk, Addon.Locale:Get(checked and onKey or offKey))
+end
+
+function Widgets.CreateToggleRow(name, parent, labelText, onToggle, opts)
+    opts = opts or {}
+    local width = opts.width or 510
+    local height = opts.height or 24
+    local labelWidth = opts.labelWidth or 240
+    local gap = opts.gap or 12
+    local stateOnKey = opts.stateOnKey or "TOGGLE_STATE_ON"
+    local stateOffKey = opts.stateOffKey or "TOGGLE_STATE_OFF"
+    local tooltipText = opts.tooltipText
+
+    local row = WINDOW_MANAGER:CreateControl(name, parent, CT_CONTROL)
+    row:SetDimensions(width, height)
+    if tooltipText and tooltipText ~= "" then
+        row:SetMouseEnabled(true)
+        row:SetHandler("OnMouseEnter", function(ctrl)
+            ZO_Tooltips_ShowTextTooltip(ctrl, TOP, tooltipText)
+        end)
+        row:SetHandler("OnMouseExit", function()
+            ZO_Tooltips_HideTextTooltip()
+        end)
+    end
+
+    local label = WINDOW_MANAGER:CreateControl(name .. "_Label", row, CT_LABEL)
+    label:SetDimensions(labelWidth, 22)
+    label:SetAnchor(LEFT, row, LEFT, 0, 0)
+    if label.SetFont then label:SetFont(opts.font or "ZoFontGameBold") end
+    if opts.color and label.SetColor then
+        label:SetColor(opts.color[1], opts.color[2], opts.color[3], opts.color[4] or 1)
+    end
+    if label.SetMaxLineCount then label:SetMaxLineCount(1) end
+    if label.SetVerticalAlignment then label:SetVerticalAlignment(TEXT_ALIGN_CENTER) end
+    label:SetText(labelText or "")
+    row._label = label
+
+    local chk
+    chk = Widgets.CreateCheckButton(name .. "_Chk", row, "", function(isChecked)
+        if onToggle then onToggle(isChecked) end
+        Widgets.SetToggleState(chk, isChecked, stateOnKey, stateOffKey)
+    end)
+    chk._stateOnKey = stateOnKey
+    chk._stateOffKey = stateOffKey
+    chk:SetAnchor(LEFT, label, RIGHT, gap, 0)
+    if tooltipText and tooltipText ~= "" then
+        chk:SetMouseEnabled(true)
+        chk:SetHandler("OnMouseEnter", function(ctrl)
+            ZO_Tooltips_ShowTextTooltip(ctrl, TOP, tooltipText)
+        end)
+        chk:SetHandler("OnMouseExit", function()
+            ZO_Tooltips_HideTextTooltip()
+        end)
+    end
+    Widgets.SetToggleState(chk, false, stateOnKey, stateOffKey)
+    row._chk = chk
+
+    return row, chk
+end
