@@ -121,8 +121,6 @@ end
 
 function ImmersionManager:Initialize()
     self._guiHiddenApplied = false
-    self._hideNpcIdentity = false
-    self:RestoreNpcIdentity()
     self._rpModeEnabled = (Addon.QuestRepository:GetSetting("rpModeEnabled") == true)
     self._hideNpcIdentity = (Addon.QuestRepository:GetSetting("hideNpcIdentity") == true)
     if not self._eventsRegistered then
@@ -222,22 +220,33 @@ function ImmersionManager:ShouldHideInteractTitle()
 end
 
 function ImmersionManager:ApplyNameplateHidden()
-    if self._nameplateSnapshot then return end
-    local snapshot = {}
-    local neverValue = tostring(NAMEPLATE_CHOICE_NEVER)
-    for _, settingId in ipairs(Addon.Constants.IMMERSION.NAMEPLATE_TYPES) do
-        snapshot[settingId] = GetSetting(SETTING_TYPE_NAMEPLATES, settingId)
-        SetSetting(SETTING_TYPE_NAMEPLATES, settingId, neverValue)
+    local existing = self._nameplateSnapshot
+        or (Addon.QuestRepository and Addon.QuestRepository:GetSetting("nameplateSnapshot"))
+    local snapshot = existing
+    if not snapshot then
+        snapshot = {}
+        for _, settingId in ipairs(Addon.Constants.IMMERSION.NAMEPLATE_TYPES) do
+            snapshot[settingId] = GetSetting(SETTING_TYPE_NAMEPLATES, settingId)
+        end
+        Addon.QuestRepository:SetSetting("nameplateSnapshot", snapshot)
     end
     self._nameplateSnapshot = snapshot
+    local neverValue = tostring(NAMEPLATE_CHOICE_NEVER)
+    for _, settingId in ipairs(Addon.Constants.IMMERSION.NAMEPLATE_TYPES) do
+        SetSetting(SETTING_TYPE_NAMEPLATES, settingId, neverValue)
+    end
 end
 
 function ImmersionManager:RestoreNameplates()
     local snapshot = self._nameplateSnapshot
+        or (Addon.QuestRepository and Addon.QuestRepository:GetSetting("nameplateSnapshot"))
     if not snapshot then return end
     self._nameplateSnapshot = nil
+    Addon.QuestRepository:SetSetting("nameplateSnapshot", nil)
     for _, settingId in ipairs(Addon.Constants.IMMERSION.NAMEPLATE_TYPES) do
-        SetSetting(SETTING_TYPE_NAMEPLATES, settingId, tostring(snapshot[settingId]))
+        if snapshot[settingId] ~= nil then
+            SetSetting(SETTING_TYPE_NAMEPLATES, settingId, tostring(snapshot[settingId]))
+        end
     end
 end
 
@@ -249,7 +258,6 @@ function ImmersionManager:ApplyReticleFrameHidden(frame)
             if control then
                 snapshot[entry.key] = {
                     control = control,
-                    hidden = IsControlHidden(control),
                     preferHide = entry.preferHide,
                 }
             end
@@ -265,10 +273,14 @@ function ImmersionManager:RestoreReticleFrame()
     local snapshot = self._reticleFrameSnapshot
     if not snapshot then return end
     self._reticleFrameSnapshot = nil
-    for _, entry in pairs(snapshot) do
-        local hidden = entry.hidden
-        if hidden == nil then hidden = false end
+    local hasTarget = DoesUnitExist("reticleover") == true
+    for key, entry in pairs(snapshot) do
+        local hidden = (key == "frame") and (not hasTarget) or false
         SetControlHidden(entry.control, hidden, entry.preferHide)
+    end
+    local frame = UNIT_FRAMES and UNIT_FRAMES:GetFrame("reticleover")
+    if hasTarget and frame and type(frame.RefreshControls) == "function" then
+        frame:RefreshControls()
     end
 end
 
