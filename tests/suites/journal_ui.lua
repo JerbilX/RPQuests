@@ -5002,6 +5002,42 @@ return function(T)
         AssertEqual(locOffX, 0, "detailLocation X offset is 0")
         AssertEqual(locOffY, 10, "detailLocation keeps 10px gap after From label")
 
+        local prevGetTextHeight = tab.detailStatus.GetTextHeight
+        local observed = {}
+        tab.detailStatus.GetTextHeight = function(self)
+            observed.width = self:GetWidth()
+            observed.height = self:GetHeight()
+            observed.text = self:GetText()
+            return 72
+        end
+        tab:SelectQuest(57102)
+        tab:Refresh()
+        AssertEqual(observed.width, 500, "GetTextHeight runs after resetting status width")
+        AssertEqual(observed.height, 0, "GetTextHeight runs with status height reset to 0")
+        AssertTrue(observed.text and observed.text:find(warning, 1, true) ~= nil, "GetTextHeight runs after status text is set")
+        AssertEqual(tab.detailStatus:GetHeight(), 84, "measured status height adds 12px vertical slack")
+        tab.detailStatus.GetTextHeight = prevGetTextHeight
+
+        local recipientQuest = AddReceivedQuest(57103, true)
+        recipientQuest.recipientCharacterName = "Lady Laurent"
+        tab:SelectQuest(57103)
+        tab:Refresh()
+        AssertEqual(tab.detailTo:IsHidden(), false, "detailTo visible when recipientCharacterName is set")
+        local toOk, toPt, toRelTo, toRelPt, toOffX, toOffY = tab.detailTo:GetAnchor(1)
+        AssertTrue(toOk, "detailTo has anchor")
+        AssertEqual(toPt, TOPLEFT, "detailTo anchored at TOPLEFT")
+        AssertEqual(toRelTo, tab.detailFrom, "detailTo anchors below detailFrom")
+        AssertEqual(toRelPt, BOTTOMLEFT, "detailTo uses detailFrom BOTTOMLEFT")
+        AssertEqual(toOffX, 0, "detailTo X offset is 0")
+        AssertEqual(toOffY, 6, "detailTo keeps 6px gap after From label")
+        local recipientLocOk, recipientLocPt, recipientLocRelTo, recipientLocRelPt, recipientLocOffX, recipientLocOffY = tab.detailLocation:GetAnchor(1)
+        AssertTrue(recipientLocOk, "detailLocation has anchor with recipient")
+        AssertEqual(recipientLocPt, TOPLEFT, "detailLocation anchored at TOPLEFT with recipient")
+        AssertEqual(recipientLocRelTo, tab.detailTo, "detailLocation anchors below detailTo when recipient exists")
+        AssertEqual(recipientLocRelPt, BOTTOMLEFT, "detailLocation uses detailTo BOTTOMLEFT")
+        AssertEqual(recipientLocOffX, 0, "detailLocation X offset is 0 with recipient")
+        AssertEqual(recipientLocOffY, 10, "detailLocation keeps 10px gap after To label")
+
         mockState.numZones = origNumZones
         mockState.zoneIdToIndex = origZoneIdToIndex
         mockState.poisPerZone = origPoisPerZone

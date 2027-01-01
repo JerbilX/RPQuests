@@ -41,6 +41,7 @@ local DETAIL_ICON_OFFSET_X = 36
 local DETAIL_STATUS_WIDTH = 500
 local DETAIL_STATUS_MIN_HEIGHT = 24
 local DETAIL_STATUS_LINE_HEIGHT = 24
+local DETAIL_STATUS_VERTICAL_SLACK = 12
 local DETAIL_STATUS_WRAP_CHARS = 55
 local DETAIL_STATUS_WRAP_MODE = TEXT_WRAP_MODE_TRUNCATE
 
@@ -994,10 +995,11 @@ end
 local function RenderDetailMetadata(tab, selectedQuest, isPrepared)
     local statusText = tab.detailStatus:GetText() or ""
     tab.detailStatus:SetDimensions(DETAIL_STATUS_WIDTH, 0)
+    tab.detailStatus:SetText(statusText)
     local measuredStatusHeight = tab.detailStatus.GetTextHeight and tab.detailStatus:GetTextHeight()
     local statusHeight
     if measuredStatusHeight and measuredStatusHeight > 0 then
-        statusHeight = math.max(DETAIL_STATUS_MIN_HEIGHT, measuredStatusHeight)
+        statusHeight = math.max(DETAIL_STATUS_MIN_HEIGHT, measuredStatusHeight + DETAIL_STATUS_VERTICAL_SLACK)
     else
         local statusLines = CountWrappedLines(statusText, DETAIL_STATUS_WRAP_CHARS)
         statusHeight = math.max(DETAIL_STATUS_MIN_HEIGHT, statusLines * DETAIL_STATUS_LINE_HEIGHT)
