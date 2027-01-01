@@ -38,6 +38,21 @@ local DETAIL_TITLE_WIDTH_NO_ICON = 500
 local DETAIL_TITLE_WIDTH_WITH_ICON = 464
 local DETAIL_TITLE_MIN_HEIGHT = 34
 local DETAIL_ICON_OFFSET_X = 36
+local DETAIL_STATUS_WIDTH = 500
+local DETAIL_STATUS_MIN_HEIGHT = 24
+local DETAIL_STATUS_LINE_HEIGHT = 24
+local DETAIL_STATUS_VERTICAL_SLACK = 12
+local DETAIL_STATUS_WRAP_CHARS = 55
+local DETAIL_STATUS_WRAP_MODE = TEXT_WRAP_MODE_TRUNCATE
+
+local function CountWrappedLines(text, charsPerLine)
+    local visible = (text or ""):gsub("|c%x%x%x%x%x%x", ""):gsub("|r", "")
+    local lines = 0
+    for line in (visible .. "\n"):gmatch("(.-)\n") do
+        lines = lines + math.max(1, math.ceil(#line / charsPerLine))
+    end
+    return math.max(1, lines)
+end
 
 local function UpdateDetailTitleAndStatusAnchor(tab, titleText, hasIcon)
     local titleWidth = hasIcon and DETAIL_TITLE_WIDTH_WITH_ICON or DETAIL_TITLE_WIDTH_NO_ICON
@@ -87,7 +102,8 @@ local function BuildDetailHeaderAndBody(tab, pane, panelName)
     if titleLabel.SetWrapMode then titleLabel:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS) end
     tab.detailTitle = titleLabel
 
-    tab.detailStatus = CreateDetailLabel(contentParent, panelName .. "_DetailStatus", 500, 24, "ZoFontWinH4", titleLabel, BOTTOMLEFT, 0, 8)
+    tab.detailStatus = CreateDetailLabel(contentParent, panelName .. "_DetailStatus", DETAIL_STATUS_WIDTH, DETAIL_STATUS_MIN_HEIGHT, "ZoFontWinH4", titleLabel, BOTTOMLEFT, 0, 8)
+    if tab.detailStatus.SetWrapMode then tab.detailStatus:SetWrapMode(DETAIL_STATUS_WRAP_MODE) end
 
     local fromLabel = CreateDetailLabel(contentParent, panelName .. "_DetailFrom", 500, 22, "ZoFontWinH4", tab.detailStatus, BOTTOMLEFT, 0, 6)
     if fromLabel.SetColor then fromLabel:SetColor(0.77, 0.76, 0.62, 1) end
@@ -978,14 +994,17 @@ end
 
 local function RenderDetailMetadata(tab, selectedQuest, isPrepared)
     local statusText = tab.detailStatus:GetText() or ""
-    tab.detailStatus:SetDimensions(500, 0)
-    local statusHeight = tab.detailStatus.GetTextHeight and tab.detailStatus:GetTextHeight()
-    if not statusHeight then
-        local _, newlines = statusText:gsub("\n", "\n")
-        statusHeight = (newlines + 1) * 24
+    tab.detailStatus:SetDimensions(DETAIL_STATUS_WIDTH, 0)
+    tab.detailStatus:SetText(statusText)
+    local measuredStatusHeight = tab.detailStatus.GetTextHeight and tab.detailStatus:GetTextHeight()
+    local statusHeight
+    if measuredStatusHeight and measuredStatusHeight > 0 then
+        statusHeight = math.max(DETAIL_STATUS_MIN_HEIGHT, measuredStatusHeight + DETAIL_STATUS_VERTICAL_SLACK)
+    else
+        local statusLines = CountWrappedLines(statusText, DETAIL_STATUS_WRAP_CHARS)
+        statusHeight = math.max(DETAIL_STATUS_MIN_HEIGHT, statusLines * DETAIL_STATUS_LINE_HEIGHT)
     end
-    statusHeight = math.max(24, statusHeight)
-    tab.detailStatus:SetDimensions(500, statusHeight)
+    tab.detailStatus:SetDimensions(DETAIL_STATUS_WIDTH, statusHeight)
 
     local fromName = (type(selectedQuest.senderCharacterName) == "string" and selectedQuest.senderCharacterName ~= "")
         and selectedQuest.senderCharacterName
