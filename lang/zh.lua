@@ -470,7 +470,9 @@ RPQuest.Locales["zh"] = {
     RP_MODE_ROW = "RP 模式",
     RP_MODE_STATE_ON = "开启",
     RP_MODE_STATE_OFF = "关闭",
+    TOOLTIP_RP_MODE = "在活跃任务区域内隐藏游戏默认界面以提升角色扮演沉浸感。",
     HIDE_NPC_IDENTITY_ROW = "隐藏 NPC 身份",
     HIDE_NPC_IDENTITY_STATE_ON = "开启",
     HIDE_NPC_IDENTITY_STATE_OFF = "关闭",
+    TOOLTIP_HIDE_NPC_IDENTITY = "在活跃任务区域内隐藏 NPC 名称和目标框架。",
 }

@@ -470,7 +470,9 @@ RPQuest.Locales["jp"] = {
     RP_MODE_ROW = "RPモード",
     RP_MODE_STATE_ON = "オン",
     RP_MODE_STATE_OFF = "オフ",
+    TOOLTIP_RP_MODE = "アクティブなクエストゾーンでゲーム標準UIを非表示にして没入感を高めます。",
     HIDE_NPC_IDENTITY_ROW = "NPCの正体を隠す",
     HIDE_NPC_IDENTITY_STATE_ON = "オン",
     HIDE_NPC_IDENTITY_STATE_OFF = "オフ",
+    TOOLTIP_HIDE_NPC_IDENTITY = "アクティブなクエストゾーン内でNPC名とターゲットフレームを非表示にします。",
 }

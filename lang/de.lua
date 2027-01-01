@@ -470,7 +470,9 @@ RPQuest.Locales["de"] = {
     RP_MODE_ROW = "RP-Modus",
     RP_MODE_STATE_ON = "An",
     RP_MODE_STATE_OFF = "Aus",
+    TOOLTIP_RP_MODE = "Blendet die Standard-Spieloberfläche in aktiven Questgebieten für mehr Immersion aus.",
     HIDE_NPC_IDENTITY_ROW = "NSC-Identität ausblenden",
     HIDE_NPC_IDENTITY_STATE_ON = "An",
     HIDE_NPC_IDENTITY_STATE_OFF = "Aus",
+    TOOLTIP_HIDE_NPC_IDENTITY = "Verbirgt NSC-Namen und Zielrahmen in aktiven Questgebieten.",
 }

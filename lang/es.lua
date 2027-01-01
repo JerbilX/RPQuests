@@ -470,7 +470,9 @@ RPQuest.Locales["es"] = {
     RP_MODE_ROW = "Modo RP",
     RP_MODE_STATE_ON = "Activado",
     RP_MODE_STATE_OFF = "Desactivado",
+    TOOLTIP_RP_MODE = "Oculta la interfaz nativa del juego en zonas de misión activas para mayor inmersión de rol.",
     HIDE_NPC_IDENTITY_ROW = "Ocultar identidad de PNJ",
     HIDE_NPC_IDENTITY_STATE_ON = "Activado",
     HIDE_NPC_IDENTITY_STATE_OFF = "Desactivado",
+    TOOLTIP_HIDE_NPC_IDENTITY = "Oculta los nombres de PNJ y marcos de objetivo en zonas de misión activas.",
 }

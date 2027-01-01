@@ -470,7 +470,9 @@ RPQuest.Locales["fr"] = {
     RP_MODE_ROW = "Mode RP",
     RP_MODE_STATE_ON = "Activé",
     RP_MODE_STATE_OFF = "Désactivé",
+    TOOLTIP_RP_MODE = "Masque l'interface par défaut du jeu dans les zones de quête actives pour plus d'immersion.",
     HIDE_NPC_IDENTITY_ROW = "Masquer l'identité des PNJ",
     HIDE_NPC_IDENTITY_STATE_ON = "Activé",
     HIDE_NPC_IDENTITY_STATE_OFF = "Désactivé",
+    TOOLTIP_HIDE_NPC_IDENTITY = "Masque les noms des PNJ et les cadres de cible dans les zones de quête actives.",
 }

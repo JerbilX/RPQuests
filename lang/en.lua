@@ -470,7 +470,9 @@ RPQuest.Locales["en"] = {
     RP_MODE_ROW = "RP Mode",
     RP_MODE_STATE_ON = "On",
     RP_MODE_STATE_OFF = "Off",
+    TOOLTIP_RP_MODE = "Hide the default game UI while exploring active quest zones for roleplay immersion.",
     HIDE_NPC_IDENTITY_ROW = "Hide NPC Identity",
     HIDE_NPC_IDENTITY_STATE_ON = "On",
     HIDE_NPC_IDENTITY_STATE_OFF = "Off",
+    TOOLTIP_HIDE_NPC_IDENTITY = "Hide NPC names and target frames inside active quest zones to reduce metagaming.",
 }

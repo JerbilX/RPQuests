@@ -470,7 +470,9 @@ RPQuest.Locales["ru"] = {
     RP_MODE_ROW = "RP-режим",
     RP_MODE_STATE_ON = "Вкл.",
     RP_MODE_STATE_OFF = "Выкл.",
+    TOOLTIP_RP_MODE = "Скрывает стандартный интерфейс игры в активных зонах заданий для большего погружения.",
     HIDE_NPC_IDENTITY_ROW = "Скрыть личности NPC",
     HIDE_NPC_IDENTITY_STATE_ON = "Вкл.",
     HIDE_NPC_IDENTITY_STATE_OFF = "Выкл.",
+    TOOLTIP_HIDE_NPC_IDENTITY = "Скрывает имена НИП и рамки целей в активных зонах заданий.",
 }

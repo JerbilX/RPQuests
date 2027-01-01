@@ -470,6 +470,7 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
             color = footerRowOpts.color,
             stateOnKey = "RP_MODE_STATE_ON",
             stateOffKey = "RP_MODE_STATE_OFF",
+            tooltipText = Addon.Locale:Get("TOOLTIP_RP_MODE"),
         }
     )
     rpModeRow:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -70)
@@ -491,6 +492,7 @@ function JournalQuestList:BuildLeftColumn(tab, panel)
             color = footerRowOpts.color,
             stateOnKey = "HIDE_NPC_IDENTITY_STATE_ON",
             stateOffKey = "HIDE_NPC_IDENTITY_STATE_OFF",
+            tooltipText = Addon.Locale:Get("TOOLTIP_HIDE_NPC_IDENTITY"),
         }
     )
     hideNpcRow:SetAnchor(BOTTOMLEFT, leftCol, BOTTOMLEFT, 4, -44)
