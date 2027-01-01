@@ -448,13 +448,7 @@ RPQuest.Locales["jp"] = {
     RP_MODE_ROW = "RPモード",
     RP_MODE_STATE_ON = "オン",
     RP_MODE_STATE_OFF = "オフ",
-    OPT_RECOMMEND_RP_MODE = "プレイヤーにRPモードを推奨",
-    DETAIL_RP_MODE_RECOMMENDED = "RPモード表示：推奨",
-    MASTER_RP_MODE_RECOMMENDED = "• RPモード：ゲームUI非表示を推奨",
     HIDE_NPC_IDENTITY_ROW = "NPCの正体を隠す",
     HIDE_NPC_IDENTITY_STATE_ON = "オン",
     HIDE_NPC_IDENTITY_STATE_OFF = "オフ",
-    OPT_RECOMMEND_HIDE_NPC_IDENTITY = "プレイヤーにNPCの正体を隠すことを推奨",
-    DETAIL_HIDE_NPC_IDENTITY_RECOMMENDED = "NPCの正体を隠す：推奨",
-    MASTER_HIDE_NPC_IDENTITY_RECOMMENDED = "• NPCの正体を隠す：NPC名とマーカーの非表示を推奨",
 }

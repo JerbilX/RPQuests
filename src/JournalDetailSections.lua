@@ -174,12 +174,6 @@ function DetailSections.BuildMissionDetailLines(selectedQuest, bullet)
     if hideRecommended then
         table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_MAP_MARKERS_NOT_RECOMMENDED"))
     end
-    if selectedQuest.recommendRpMode == true then
-        table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_RP_MODE_RECOMMENDED"))
-    end
-    if selectedQuest.recommendHideNpcIdentity == true then
-        table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_HIDE_NPC_IDENTITY_RECOMMENDED"))
-    end
     local stealthKey = ResolveStealthStatusKey(selectedQuest, false, false, nil)
     if stealthKey then
         table.insert(lines, bullet .. Addon.Locale:Get(stealthKey))
@@ -329,12 +323,6 @@ local function AppendExtraObjectiveLines(objLines, selectedQuest, isMasterSummar
         local mapRecKey = hideRecommended and "MASTER_MAP_MARKERS_HIDE" or "MASTER_MAP_MARKERS_SHOW"
         local mapRecLine = Addon.Locale:Get(mapRecKey):gsub("^•%s*", bullet)
         table.insert(objLines, mapRecLine)
-        if selectedQuest.recommendRpMode == true then
-            table.insert(objLines, bullet .. Addon.Locale:Get("MASTER_RP_MODE_RECOMMENDED"))
-        end
-        if selectedQuest.recommendHideNpcIdentity == true then
-            table.insert(objLines, bullet .. Addon.Locale:Get("MASTER_HIDE_NPC_IDENTITY_RECOMMENDED"))
-        end
         if selectedQuest.allowCoop == true then
             table.insert(objLines, bullet .. Addon.Locale:Get("MASTER_COOP_ALLOWED"))
         end

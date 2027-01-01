@@ -44,8 +44,8 @@ function QuestRepository:GetDefaults()
             showSearchAreas = false,
             showLocationAreas = false,
             showDiscoveryAreas = false,
-            rpModeEnabled = false,
-            hideNpcIdentity = false,
+            rpModeEnabled = true,
+            hideNpcIdentity = true,
         },
         uiState = {
             lastSectionKey = nil,
@@ -82,8 +82,8 @@ function QuestRepository:Initialize(savedVars)
         showSearchAreas = false,
         showLocationAreas = false,
         showDiscoveryAreas = false,
-        rpModeEnabled = false,
-        hideNpcIdentity = false,
+        rpModeEnabled = true,
+        hideNpcIdentity = true,
     }
     for k, v in pairs(defaultSettings) do
         if self.savedVars.settings[k] == nil then
@@ -201,13 +201,15 @@ function QuestRepository:GetSetting(key)
     return self.savedVars.settings[key]
 end
 
-function QuestRepository:SetSetting(key, value)
+function QuestRepository:SetSetting(key, value, silent)
     if not self.savedVars then return end
     if type(self.savedVars.settings) ~= "table" then
         self.savedVars.settings = {}
     end
     self.savedVars.settings[key] = value
-    self:NotifyListeners("SETTINGS_UPDATED", self.savedVars.settings)
+    if not silent then
+        self:NotifyListeners("SETTINGS_UPDATED", self.savedVars.settings)
+    end
 end
 
 function QuestRepository:GetJournalUiState()

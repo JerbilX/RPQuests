@@ -333,6 +333,9 @@ function QuestLifecycle:SetActiveQuest(repo, questId)
 
     repo.savedVars.activeQuestId = q.id
     repo:InvalidateActiveTargetCache()
+    if Addon.ImmersionManager then
+        Addon.ImmersionManager:OnActiveQuestChanged()
+    end
     repo:NotifyListeners("ACTIVE_QUEST_CHANGED", q)
     return true
 end
@@ -392,7 +395,9 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
 
     repo:InvalidateActiveTargetCache()
     repo:NotifyListeners("QUEST_RESET", q)
-    if not shouldActivate and wasActive then
+    if shouldActivate and Addon.ImmersionManager then
+        Addon.ImmersionManager:OnActiveQuestChanged()
+    elseif not shouldActivate and wasActive then
         if Addon.ImmersionManager then
             Addon.ImmersionManager:OnActiveQuestEnded()
         end

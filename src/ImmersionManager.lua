@@ -119,8 +119,97 @@ local function HasSuppressedReticleContext(context)
     return state ~= nil and state.suppressed == true
 end
 
+local function AddPositiveId(set, value)
+    local num = tonumber(value) or 0
+    if num > 0 then
+        set[num] = true
+    end
+end
+
+local function CollectEntryZones(mapIds, zoneIds, entry)
+    if type(entry) ~= "table" then return end
+    AddPositiveId(mapIds, entry.mapId)
+    local entryZoneId = tonumber(entry.mapZoneId) or tonumber(entry.zoneId) or 0
+    if entryZoneId > 0 then
+        zoneIds[entryZoneId] = true
+        AddPositiveId(mapIds, GetMapIdByZoneId(entryZoneId))
+    end
+end
+
+local function CollectQuestZones(quest)
+    local mapIds = {}
+    local zoneIds = {}
+    if type(quest) ~= "table" then
+        return mapIds, zoneIds
+    end
+    AddPositiveId(mapIds, quest.mapId)
+    local questZoneId = tonumber(quest.zoneId) or 0
+    if questZoneId > 0 then
+        zoneIds[questZoneId] = true
+        AddPositiveId(mapIds, GetMapIdByZoneId(questZoneId))
+    end
+    for _, listKey in ipairs({ "targets", "discoveries", "dialogues" }) do
+        local list = quest[listKey]
+        if type(list) == "table" then
+            for _, entry in ipairs(list) do
+                CollectEntryZones(mapIds, zoneIds, entry)
+            end
+        end
+    end
+    return mapIds, zoneIds
+end
+
+function ImmersionManager:GetActiveQuest()
+    return Addon.QuestRepository and Addon.QuestRepository:GetActiveQuest() or nil
+end
+
+function ImmersionManager:IsPlayerInQuestZone(quest)
+    if type(quest) ~= "table" then
+        return false
+    end
+    local mapIds, zoneIds = CollectQuestZones(quest)
+    if next(mapIds) == nil and next(zoneIds) == nil then
+        -- Unscoped quests (no map/zone metadata) remain active across zones.
+        return true
+    end
+    local currentMapId = tonumber(GetCurrentMapId()) or 0
+    if currentMapId > 0 and mapIds[currentMapId] then
+        return true
+    end
+    local zoneIndex = GetUnitZoneIndex("player") or GetCurrentMapZoneIndex()
+    local currentZoneId = (zoneIndex and zoneIndex > 0) and (tonumber(GetZoneId(zoneIndex)) or 0) or 0
+    if currentZoneId > 0 and zoneIds[currentZoneId] then
+        return true
+    end
+    return false
+end
+
+function ImmersionManager:IsEffectActive()
+    local activeQuest = self:GetActiveQuest()
+    if not activeQuest then
+        return false
+    end
+    return self:IsPlayerInQuestZone(activeQuest)
+end
+
+function ImmersionManager:SyncState()
+    local effectActive = self:IsEffectActive()
+    self._effectActive = effectActive
+    if self._rpModeEnabled and effectActive then
+        self:ApplyRpMode()
+    else
+        self:RestoreGuiHidden()
+    end
+    if self._hideNpcIdentity and effectActive then
+        self:ApplyNpcIdentity()
+    else
+        self:RestoreNpcIdentity()
+    end
+end
+
 function ImmersionManager:Initialize()
     self._guiHiddenApplied = false
+    self._effectActive = false
     self._rpModeEnabled = (Addon.QuestRepository:GetSetting("rpModeEnabled") == true)
     self._hideNpcIdentity = (Addon.QuestRepository:GetSetting("hideNpcIdentity") == true)
     if not self._eventsRegistered then
@@ -133,6 +222,9 @@ function ImmersionManager:Initialize()
         self._activatedHandler = self._activatedHandler or function()
             self:OnPlayerActivated()
         end
+        self._zoneChangedHandler = self._zoneChangedHandler or function()
+            self:OnZoneChanged()
+        end
         self._reticleTargetHandler = self._reticleTargetHandler or function()
             self:RefreshReticleFrame()
             self:RefreshReticleContext()
@@ -144,21 +236,13 @@ function ImmersionManager:Initialize()
         EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_LOGOUT_DEFERRED, self._logoutHandler)
         EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_PLAYER_DEACTIVATED, self._deactivatedHandler)
         EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_PLAYER_ACTIVATED, self._activatedHandler)
+        EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_ZONE_CHANGED, self._zoneChangedHandler)
         EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_RETICLE_TARGET_CHANGED, self._reticleTargetHandler)
         EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_CHATTER_BEGIN, self._chatterBeginHandler)
         self._eventsRegistered = true
     end
     self:EnsureNpcIdentityHooks()
-    if self._rpModeEnabled then
-        self:ApplyRpMode()
-    else
-        self:RestoreGuiHidden()
-    end
-    if self._hideNpcIdentity then
-        self:ApplyNpcIdentity()
-    else
-        self:RestoreNpcIdentity()
-    end
+    self:SyncState()
 end
 
 function ImmersionManager:IsRpModeEnabled()
@@ -181,11 +265,7 @@ function ImmersionManager:SetRpModeEnabled(enabled)
     local nextEnabled = (enabled == true)
     self._rpModeEnabled = nextEnabled
     Addon.QuestRepository:SetSetting("rpModeEnabled", nextEnabled)
-    if nextEnabled then
-        self:ApplyRpMode()
-    else
-        self:RestoreGuiHidden()
-    end
+    self:SyncState()
     return nextEnabled
 end
 
@@ -212,11 +292,11 @@ function ImmersionManager:IsInteractNpc()
 end
 
 function ImmersionManager:ShouldHideReticleContext()
-    return self._hideNpcIdentity == true and self:IsReticleOverNpc()
+    return self._hideNpcIdentity == true and self._effectActive == true and self:IsReticleOverNpc()
 end
 
 function ImmersionManager:ShouldHideInteractTitle()
-    return self._hideNpcIdentity == true and self:IsInteractNpc()
+    return self._hideNpcIdentity == true and self._effectActive == true and self:IsInteractNpc()
 end
 
 function ImmersionManager:ApplyNameplateHidden()
@@ -228,7 +308,7 @@ function ImmersionManager:ApplyNameplateHidden()
         for _, settingId in ipairs(Addon.Constants.IMMERSION.NAMEPLATE_TYPES) do
             snapshot[settingId] = GetSetting(SETTING_TYPE_NAMEPLATES, settingId)
         end
-        Addon.QuestRepository:SetSetting("nameplateSnapshot", snapshot)
+        Addon.QuestRepository:SetSetting("nameplateSnapshot", snapshot, true)
     end
     self._nameplateSnapshot = snapshot
     local neverValue = tostring(NAMEPLATE_CHOICE_NEVER)
@@ -242,7 +322,7 @@ function ImmersionManager:RestoreNameplates()
         or (Addon.QuestRepository and Addon.QuestRepository:GetSetting("nameplateSnapshot"))
     if not snapshot then return end
     self._nameplateSnapshot = nil
-    Addon.QuestRepository:SetSetting("nameplateSnapshot", nil)
+    Addon.QuestRepository:SetSetting("nameplateSnapshot", nil, true)
     for _, settingId in ipairs(Addon.Constants.IMMERSION.NAMEPLATE_TYPES) do
         if snapshot[settingId] ~= nil then
             SetSetting(SETTING_TYPE_NAMEPLATES, settingId, tostring(snapshot[settingId]))
@@ -285,7 +365,7 @@ function ImmersionManager:RestoreReticleFrame()
 end
 
 function ImmersionManager:RefreshReticleFrame()
-    if not self._hideNpcIdentity then
+    if not self._hideNpcIdentity or not self._effectActive then
         self:RestoreReticleFrame()
         return
     end
@@ -474,7 +554,7 @@ function ImmersionManager:EnsureReticleFrameHooks()
         if type(frame[methodName]) == "function" and not hookedReticleFrameMethods[methodName] then
             hookedReticleFrameMethods[methodName] = true
             ZO_PostHook(frame, methodName, function()
-                if ImmersionManager._hideNpcIdentity and ImmersionManager:IsReticleOverNpc() then
+                if ImmersionManager._hideNpcIdentity and ImmersionManager._effectActive and ImmersionManager:IsReticleOverNpc() then
                     ImmersionManager:ApplyReticleFrameHidden(frame)
                 end
             end)
@@ -528,48 +608,37 @@ function ImmersionManager:SetHideNpcIdentityEnabled(enabled)
     local nextEnabled = (enabled == true)
     self._hideNpcIdentity = nextEnabled
     Addon.QuestRepository:SetSetting("hideNpcIdentity", nextEnabled)
-    if nextEnabled then
-        self:ApplyNpcIdentity()
-    else
-        self:RestoreNpcIdentity()
-    end
+    self:SyncState()
     return nextEnabled
 end
 
+function ImmersionManager:OnActiveQuestChanged()
+    self:SyncState()
+end
+
 function ImmersionManager:OnActiveQuestEnded()
-    local hadRpMode = self._rpModeEnabled or self._guiHiddenApplied
-    local hadNpcIdentity = self._hideNpcIdentity or self:HasNpcIdentityOverlays()
-    if not hadRpMode and not hadNpcIdentity then
-        return false
-    end
-    if hadRpMode then
-        self:SetRpModeEnabled(false)
-    end
-    if hadNpcIdentity then
-        self:SetHideNpcIdentityEnabled(false)
-    end
+    self._effectActive = false
+    self:RestoreGuiHidden()
+    self:RestoreNpcIdentity()
     return false
 end
 
 function ImmersionManager:OnPlayerDeactivated()
+    self._effectActive = false
     self:RestoreGuiHidden()
     self:RestoreNpcIdentity()
 end
 
 function ImmersionManager:OnPlayerActivated()
-    if self._rpModeEnabled then
-        self:ApplyRpMode()
-    end
-    if self._hideNpcIdentity then
-        self:ApplyNpcIdentity()
-    end
+    self:SyncState()
+end
+
+function ImmersionManager:OnZoneChanged()
+    self:SyncState()
 end
 
 function ImmersionManager:OnSessionEnded()
-    self._rpModeEnabled = false
-    Addon.QuestRepository:SetSetting("rpModeEnabled", false)
+    self._effectActive = false
     self:RestoreGuiHidden()
-    self._hideNpcIdentity = false
-    Addon.QuestRepository:SetSetting("hideNpcIdentity", false)
     self:RestoreNpcIdentity()
 end

@@ -175,12 +175,10 @@ function Extensions.ComputePackState(ctx)
     local hasDlgVampireAlts = HasAnyFlagTrue(dialogues, "vampireAltEnabled")
     local hasDiscParchments = HasAnyFlagTrue(discoveries, "parchmentEnabled")
     local hasDlgCoords = HasDialogueMapCoords(dialogues)
-    local recommendRpMode = (quest.recommendRpMode == true)
-    local recommendHideNpcIdentity = (quest.recommendHideNpcIdentity == true)
     local targetMapOverrideBits, hasTargetMapOverrides = PackTargetMapOverrideBits(
         targets, ctx.rootMapId, ctx.rootMapZoneId, ctx.rootMapName
     )
-    local hasExtFlags3 = hasTargetMapOverrides or recommendRpMode or recommendHideNpcIdentity
+    local hasExtFlags3 = hasTargetMapOverrides
     local extFlags2 = (allowCoop and 1 or 0)
         + (parchmentEnabled and 2 or 0)
         + (hasDlgParchments and 4 or 0)
@@ -226,8 +224,6 @@ function Extensions.ComputePackState(ctx)
         hasFlow = ctx.hasFlow,
         hasTargetMapOverrides = hasTargetMapOverrides,
         hasExtFlags3 = hasExtFlags3,
-        recommendRpMode = recommendRpMode,
-        recommendHideNpcIdentity = recommendHideNpcIdentity,
         targetMapOverrideBits = targetMapOverrideBits,
     }
 end
@@ -337,8 +333,6 @@ local function WriteExtFlags2Block(buf, ctx, state)
     end
     if state.hasExtFlags3 then
         local extFlags3 = (state.hasTargetMapOverrides and 1 or 0)
-            + (state.recommendRpMode and 2 or 0)
-            + (state.recommendHideNpcIdentity and 4 or 0)
         BinaryCodec:WriteByte(buf, extFlags3)
         if state.hasTargetMapOverrides then
             PackTargetMapOverridesBlock(buf, ctx.targets, state.targetMapOverrideBits)
@@ -555,18 +549,11 @@ local function UnpackTargetMapOverridesBlock(data, pos, len, targets)
     return true, pos
 end
 
-local function UnpackExtFlags3Block(data, pos, len, ctx, state)
-    local floor = math.floor
+local function UnpackExtFlags3Block(data, pos, len, ctx, _state)
     local extFlags3
     extFlags3, pos = BinaryCodec:ReadByte(data, pos, len)
     if not extFlags3 then
         return nil, "ERR_IMPORT_INCOMPLETE_DATA"
-    end
-    if floor(extFlags3 / 2) % 2 == 1 then
-        state.recommendRpMode = true
-    end
-    if floor(extFlags3 / 4) % 2 == 1 then
-        state.recommendHideNpcIdentity = true
     end
     if (extFlags3 % 2) == 1 and #ctx.decodedTargets > 0 then
         return UnpackTargetMapOverridesBlock(data, pos, len, ctx.decodedTargets)

@@ -7,13 +7,22 @@ return function(T)
     local AssertTrue = T.AssertTrue
     local mockState = T.mockState
 
-    local function CreateActiveQuest(repo, title)
+    local function CreateActiveQuest(repo, title, opts)
+        opts = opts or {}
+        local mapId = opts.mapId or 32
+        local zoneId = opts.zoneId or 381
+        local mapName = opts.mapName or "Auridon"
+        if opts.skipZoneSync ~= true then
+            mockState.mapId = mapId
+            mockState.zoneId = zoneId
+            mockState.mapName = mapName
+        end
         repo:ResetDraft()
         repo:SetDraftCapturedTarget({
             targetName = "Bandit",
-            mapId = 32,
-            zoneId = 381,
-            mapName = "Auridon",
+            mapId = mapId,
+            zoneId = zoneId,
+            mapName = mapName,
             targetX = 0.5,
             targetY = 0.5,
         })
@@ -22,12 +31,14 @@ return function(T)
         return quest
     end
 
-    RunTest("Issue #572: recommendRpMode defaults, draft/quest persistence, and local rpModeEnabled preference default", function()
+    RunTest("Issue #583: local rpModeEnabled and hideNpcIdentity default to true and Master recommendations are removed", function()
         local repo = RPQuest.QuestRepository
         repo:Initialize(repo:GetDefaults())
-        AssertEqual(repo:GetSetting("rpModeEnabled"), false, "rpModeEnabled local preference defaults to false")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "rpModeEnabled local preference defaults to true")
+        AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "hideNpcIdentity local preference defaults to true")
         local draft = repo:GetDraft()
-        AssertEqual(draft.recommendRpMode, false, "Draft recommendRpMode defaults to false")
+        AssertEqual(draft.recommendRpMode, nil, "Draft no longer carries recommendRpMode")
+        AssertEqual(draft.recommendHideNpcIdentity, nil, "Draft no longer carries recommendHideNpcIdentity")
 
         repo:SetDraftCapturedTarget({
             targetName = "Bandit",
@@ -37,22 +48,27 @@ return function(T)
             targetX = 0.5,
             targetY = 0.5,
         })
-        repo:UpdateDraftFields({ recommendRpMode = true })
-        AssertEqual(repo:GetDraft().recommendRpMode, true, "UpdateDraftFields stores recommendRpMode")
+        repo:UpdateDraftFields({ recommendRpMode = true, recommendHideNpcIdentity = true })
+        AssertEqual(repo:GetDraft().recommendRpMode, nil, "UpdateDraftFields ignores removed recommendRpMode")
+        AssertEqual(repo:GetDraft().recommendHideNpcIdentity, nil, "UpdateDraftFields ignores removed recommendHideNpcIdentity")
         local quest = repo:SaveDraft("RP Mode Test", "Description.")
-        AssertEqual(quest.recommendRpMode, true, "Saved quest preserves recommendRpMode=true")
+        AssertEqual(quest.recommendRpMode, nil, "Saved quest has no recommendRpMode")
+        AssertEqual(quest.recommendHideNpcIdentity, nil, "Saved quest has no recommendHideNpcIdentity")
 
         repo:LoadQuestIntoDraft(quest.id)
-        AssertEqual(repo:GetDraft().recommendRpMode, true, "LoadQuestIntoDraft restores recommendRpMode")
+        AssertEqual(repo:GetDraft().recommendRpMode, nil, "LoadQuestIntoDraft has no recommendRpMode")
+        AssertEqual(repo:GetDraft().recommendHideNpcIdentity, nil, "LoadQuestIntoDraft has no recommendHideNpcIdentity")
 
         local duplicate = repo:DuplicateQuest(quest.id)
-        AssertEqual(duplicate.recommendRpMode, true, "DuplicateQuest preserves recommendRpMode")
+        AssertEqual(duplicate.recommendRpMode, nil, "DuplicateQuest has no recommendRpMode")
+        AssertEqual(duplicate.recommendHideNpcIdentity, nil, "DuplicateQuest has no recommendHideNpcIdentity")
 
         local defaultQuest = repo:BuildQuestRecord(999, "Default RP", "Desc", {}, {}, RPQuest.Constants.QUEST_ROLE.RECEIVED)
-        AssertEqual(defaultQuest.recommendRpMode, false, "BuildQuestRecord defaults recommendRpMode to false")
+        AssertEqual(defaultQuest.recommendRpMode, nil, "BuildQuestRecord has no recommendRpMode")
+        AssertEqual(defaultQuest.recommendHideNpcIdentity, nil, "BuildQuestRecord has no recommendHideNpcIdentity")
     end)
 
-    RunTest("Issue #572: ShareCodec serializes recommendRpMode and never serializes local rpModeEnabled", function()
+    RunTest("Issue #583: ShareCodec omits removed Master recommendations and never serializes local immersion settings", function()
         local repo = RPQuest.QuestRepository
         repo:Initialize(repo:GetDefaults())
 
@@ -67,8 +83,8 @@ return function(T)
             areaCenterX = 0.5,
             areaCenterY = 0.5,
             areaRadius = 0.075,
-            recommendRpMode = true,
             rpModeEnabled = true,
+            hideNpcIdentity = true,
             targets = {
                 {
                     name = "Boss",
@@ -88,26 +104,104 @@ return function(T)
         AssertTrue(code ~= nil, "EncodeQuest succeeds: " .. tostring(encodeErr))
         local decoded, decodeErr = RPQuest.ShareCodec:DecodeQuest(code)
         AssertTrue(decoded ~= nil, "DecodeQuest succeeds: " .. tostring(decodeErr))
-        AssertEqual(decoded.recommendRpMode, true, "recommendRpMode=true round-trips")
+        AssertEqual(decoded.recommendRpMode, nil, "recommendRpMode is not emitted by DecodeQuest")
+        AssertEqual(decoded.recommendHideNpcIdentity, nil, "recommendHideNpcIdentity is not emitted by DecodeQuest")
         AssertEqual(decoded.rpModeEnabled, nil, "rpModeEnabled local preference is never serialized")
-        AssertEqual(decoded.targets[1].mapId, 45, "Target map override preserved alongside recommendRpMode")
+        AssertEqual(decoded.hideNpcIdentity, nil, "hideNpcIdentity local preference is never serialized")
+        AssertEqual(decoded.targets[1].mapId, 45, "Target map override preserved in extFlags3")
         AssertEqual(
             RPQuest.ShareCodec:ComputeQuestSignature(quest),
             RPQuest.ShareCodec:ComputeQuestSignature(decoded),
-            "Quest signature matches with recommendRpMode and target map override"
+            "Quest signature matches with target map override"
         )
+    end)
 
-        quest.recommendRpMode = false
-        local codeOff, encOffErr = RPQuest.ShareCodec:EncodeQuest(quest)
-        AssertTrue(codeOff ~= nil, "EncodeQuest with recommendRpMode=false succeeds: " .. tostring(encOffErr))
-        local decodedOff = RPQuest.ShareCodec:DecodeQuest(codeOff)
-        AssertTrue(decodedOff ~= nil, "DecodeQuest with recommendRpMode=false succeeds")
-        AssertEqual(decodedOff.recommendRpMode, false, "recommendRpMode=false round-trips")
+    RunTest("Issue #583: without active quest, defaults ON never alter HUD or NPC identity", function()
+        local repo = RPQuest.QuestRepository
+        local IM = RPQuest.ImmersionManager
+        repo:Initialize(repo:GetDefaults())
+        mockState.mapId = 32
+        mockState.zoneId = 381
+        mockState.guiHidden = false
+        mockState.reticleExists = true
+        mockState.reticleIsPlayer = false
+        mockState.reticleFrame.nameLabel:SetHidden(false)
+        mockState.reticleContext:SetHidden(false)
+        mockState.keyboardInteractTitle:SetHidden(false)
+
+        IM:Initialize()
+        AssertEqual(IM:IsRpModeEnabled(), true, "rpModeEnabled preference is true by default")
+        AssertEqual(IM:IsHideNpcIdentityEnabled(), true, "hideNpcIdentity preference is true by default")
+        AssertEqual(mockState.guiHidden, false, "HUD remains visible without active quest")
+        AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), false, "Reticleover remains visible without active quest")
+        AssertEqual(mockState.reticleContext:IsHidden(), false, "Reticle context remains visible without active quest")
+        AssertEqual(mockState.keyboardInteractTitle:IsHidden(), false, "Dialog title remains visible without active quest")
+        AssertEqual(repo:GetSetting("nameplateSnapshot"), nil, "No nameplate snapshot created without active quest")
+    end)
+
+    RunTest("Issue #583: immersion effects scope to active quest zones and step zones", function()
+        local repo = RPQuest.QuestRepository
+        local IM = RPQuest.ImmersionManager
+        repo:Initialize(repo:GetDefaults())
+        mockState.guiHidden = false
+        mockState.reticleExists = true
+        mockState.reticleIsPlayer = false
+        mockState.reticleFrame.nameLabel:SetHidden(false)
+        mockState.zoneIdToMapId = { [57] = 45, [41] = 42, [381] = 32 }
+
+        -- Quest rooted in Deshaan (map 45, zone 57) with a second target in Stonefalls (map 42, zone 41)
+        mockState.mapId = 42
+        mockState.zoneId = 41
+        repo:ResetDraft()
+        repo:SetDraftCapturedTarget({
+            targetName = "Deshaan Target",
+            mapId = 45,
+            zoneId = 57,
+            mapName = "Deshaan",
+            targetX = 0.5,
+            targetY = 0.5,
+        })
+        local quest = repo:SaveDraft("Multi-Zone Mission", "Desc.")
+        table.insert(quest.targets, {
+            name = "Stonefalls Target",
+            requiredCount = 1,
+            mapId = 42,
+            mapZoneId = 41,
+            mapName = "Stonefalls",
+        })
+        IM:Initialize()
+        -- Player starts in Stonefalls (matches second target)
+        repo:SetActiveQuest(quest.id)
+        AssertEqual(mockState.guiHidden, true, "Active quest applies RP mode in step zone (Stonefalls)")
+        AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), true, "Active quest hides NPC identity in step zone")
+
+        -- Move to unrelated zone (Auridon: map 32, zone 381)
+        mockState.mapId = 32
+        mockState.zoneId = 381
+        EVENT_MANAGER:FireEvent(EVENT_ZONE_CHANGED)
+        AssertEqual(mockState.guiHidden, false, "Leaving quest zones restores HUD temporarily")
+        AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), false, "Leaving quest zones restores NPC identity temporarily")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Leaving quest zones preserves rpModeEnabled")
+        AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "Leaving quest zones preserves hideNpcIdentity")
+
+        -- Enter root quest zone (Deshaan: map 45, zone 57)
+        mockState.mapId = 45
+        mockState.zoneId = 57
+        EVENT_MANAGER:FireEvent(EVENT_ZONE_CHANGED)
+        AssertEqual(mockState.guiHidden, true, "Entering root quest zone re-applies RP mode")
+        AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), true, "Entering root quest zone re-applies hide NPC identity")
+
+        -- Subzone with different mapId but same quest zoneId still matches
+        mockState.mapId = 999
+        mockState.zoneId = 57
+        EVENT_MANAGER:FireEvent(EVENT_ZONE_CHANGED)
+        AssertEqual(mockState.guiHidden, true, "Subzone matching quest zoneId keeps RP mode applied")
     end)
 
     RunTest("Issue #572/#577: ImmersionManager toggles HUD fragment SetHiddenForReason and persists local rpModeEnabled", function()
         local repo = RPQuest.QuestRepository
         repo:Initialize(repo:GetDefaults())
+        CreateActiveQuest(repo, "Toggle Quest")
         RPQuest.ImmersionManager:Initialize()
         RPQuest.ImmersionManager:SetRpModeEnabled(false)
         mockState.guiHiddenCalls = {}
@@ -131,18 +225,19 @@ return function(T)
         AssertEqual(mockState.guiHiddenCalls[1].hidden, false, "SetHiddenForReason restore shows fragment")
     end)
 
-    RunTest("Issue #572: ImmersionManager restores GUI on logout, deactivation, active mission end, or abandon", function()
+    RunTest("Issue #583: ImmersionManager restores GUI without mutating rpModeEnabled on logout, deactivation, finish, failure, or abandon", function()
         local repo = RPQuest.QuestRepository
         repo:Initialize(repo:GetDefaults())
+        local q0 = CreateActiveQuest(repo, "Logout Active")
         RPQuest.ImmersionManager:Initialize()
 
-        -- Logout deferred
+        -- Logout deferred restores vanilla HUD while preserving SavedVariables preference
         RPQuest.ImmersionManager:SetRpModeEnabled(true)
         AssertEqual(mockState.guiHidden, true, "GUI hidden before logout")
         EVENT_MANAGER:FireEvent(EVENT_LOGOUT_DEFERRED)
         AssertEqual(mockState.guiHidden, false, "Logout restores GUI")
-        AssertEqual(RPQuest.ImmersionManager:IsRpModeEnabled(), false, "Logout disables RP mode")
-        AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Logout clears rpModeEnabled")
+        AssertEqual(RPQuest.ImmersionManager:IsRpModeEnabled(), true, "Logout preserves RP mode preference")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Logout preserves rpModeEnabled in SavedVariables")
 
         -- Player deactivated / loading screen: temporarily restores GUI, preserves rpModeEnabled across reloadui/zoning
         RPQuest.ImmersionManager:SetRpModeEnabled(true)
@@ -154,40 +249,41 @@ return function(T)
         EVENT_MANAGER:FireEvent(EVENT_PLAYER_ACTIVATED)
         AssertEqual(mockState.guiHidden, true, "Player activated re-applies RP mode")
 
-        -- Deactivating active quest
+        -- Deactivating active quest restores GUI without mutating setting
         local q1 = CreateActiveQuest(repo, "Active One")
         RPQuest.ImmersionManager:SetRpModeEnabled(true)
         repo:SetActiveQuest(nil)
         AssertEqual(mockState.guiHidden, false, "Deactivating active quest restores GUI")
-        AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Deactivating active quest disables RP mode")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Deactivating active quest preserves rpModeEnabled")
 
-        -- Completing active quest
+        -- Completing active quest restores GUI without mutating setting
         local q2 = CreateActiveQuest(repo, "Active Two")
         RPQuest.ImmersionManager:SetRpModeEnabled(true)
         RPQuest.QuestLifecycle:FinalizeCompletedQuest(repo, q2)
         AssertEqual(mockState.guiHidden, false, "Completing active quest restores GUI")
-        AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Completing active quest disables RP mode")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Completing active quest preserves rpModeEnabled")
 
-        -- Failing active quest
+        -- Failing active quest restores GUI without mutating setting
         local q3 = CreateActiveQuest(repo, "Active Three")
         RPQuest.ImmersionManager:SetRpModeEnabled(true)
         RPQuest.QuestLifecycle:FinalizeFailedQuest(repo, q3)
         AssertEqual(mockState.guiHidden, false, "Failing active quest restores GUI")
-        AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Failing active quest disables RP mode")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Failing active quest preserves rpModeEnabled")
 
-        -- Abandoning/deleting active quest
+        -- Abandoning/deleting active quest restores GUI without mutating setting
         local q4 = CreateActiveQuest(repo, "Active Four")
         RPQuest.ImmersionManager:SetRpModeEnabled(true)
         repo:DeleteQuest(q4.id)
         AssertEqual(mockState.guiHidden, false, "Abandoning active quest restores GUI")
-        AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Abandoning active quest disables RP mode")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Abandoning active quest preserves rpModeEnabled")
 
-        AssertTrue(q1 ~= nil, "Helper created first active quest")
+        AssertTrue(q0 ~= nil and q1 ~= nil, "Helpers created active quests")
     end)
 
-    RunTest("Issue #572: Detail pane and editor expose RP mode toggles and recommendation", function()
+    RunTest("Issue #583: Detail pane exposes local RP mode toggle and editor removes recommendation checkbox", function()
         local repo = RPQuest.QuestRepository
         repo:Initialize(repo:GetDefaults())
+        local q = CreateActiveQuest(repo, "Detail RP")
         RPQuest.ImmersionManager:Initialize()
         RPQuest.ImmersionManager:SetRpModeEnabled(false)
 
@@ -196,31 +292,20 @@ return function(T)
         tab.panel:SetHidden(false)
 
         tab:OpenCreateEditor()
-        AssertTrue(tab.chkRecommendRpMode ~= nil, "Editor has recommendRpMode checkbox")
-        AssertEqual(ZO_CheckButton_IsChecked(tab.chkRecommendRpMode), false, "recommendRpMode checkbox starts unchecked")
-        ZO_CheckButton_OnClicked(tab.chkRecommendRpMode)
-        AssertEqual(repo:GetDraft().recommendRpMode, true, "Clicking editor checkbox enables recommendRpMode")
-        ZO_CheckButton_OnClicked(tab.chkRecommendRpMode)
-        AssertEqual(repo:GetDraft().recommendRpMode, false, "Clicking editor checkbox disables recommendRpMode")
+        AssertEqual(tab.chkRecommendRpMode, nil, "Editor no longer has recommendRpMode checkbox")
+        AssertEqual(tab.chkRecommendHideNpcIdentity, nil, "Editor no longer has recommendHideNpcIdentity checkbox")
 
-        local q = CreateActiveQuest(repo, "Detail RP")
-        repo:UpdateDraftFields({ recommendRpMode = true })
-        q.recommendRpMode = true
         tab:SelectQuest(q.id)
         tab:Refresh()
         AssertTrue(tab.rpModeRow ~= nil, "Detail pane has RP mode row")
         AssertEqual(tab.rpModeRow:IsHidden(), false, "Detail RP mode row visible for selected quest")
-        AssertEqual(ZO_CheckButton_IsChecked(tab.rpModeRow._chk), false, "Detail RP mode checkbox starts off")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.rpModeRow._chk), false, "Detail RP mode checkbox reflects local setting off")
         AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_OFF"), "Detail RP mode label shows off state")
-        AssertTrue(
-            tab.detailMissionText:GetText():find(RPQuest.Locale:Get("DETAIL_RP_MODE_RECOMMENDED"), 1, true) ~= nil,
-            "Detail mission text shows RP mode recommendation"
-        )
 
         mockState.guiHiddenCalls = {}
         ZO_CheckButton_OnClicked(tab.rpModeRow._chk)
         AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Detail checkbox enables rpModeEnabled")
-        AssertEqual(mockState.guiHidden, true, "Detail toggle hides GUI")
+        AssertEqual(mockState.guiHidden, true, "Detail toggle hides GUI for active quest in zone")
         AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_ON"), "Detail RP mode label shows on state")
         ZO_CheckButton_OnClicked(tab.rpModeRow._chk)
         AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Detail checkbox disables rpModeEnabled")
@@ -270,6 +355,7 @@ return function(T)
     local function ResetNpcIdentityTestState()
         local IM = RPQuest.ImmersionManager
         RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
+        CreateActiveQuest(RPQuest.QuestRepository, "NPC Identity Active Quest")
         IM:Initialize()
         IM:SetRpModeEnabled(false)
         IM:SetHideNpcIdentityEnabled(false)
@@ -295,92 +381,6 @@ return function(T)
         end
         mockState.settingCalls = {}
     end
-
-    RunTest("Issue #573: recommendHideNpcIdentity defaults, draft/quest persistence, and local hideNpcIdentity preference default", function()
-        local repo = RPQuest.QuestRepository
-        repo:Initialize(repo:GetDefaults())
-        AssertEqual(repo:GetSetting("hideNpcIdentity"), false, "hideNpcIdentity local preference defaults to false")
-        local draft = repo:GetDraft()
-        AssertEqual(draft.recommendHideNpcIdentity, false, "Draft recommendHideNpcIdentity defaults to false")
-
-        repo:SetDraftCapturedTarget({
-            targetName = "Bandit",
-            mapId = 32,
-            zoneId = 381,
-            mapName = "Auridon",
-            targetX = 0.5,
-            targetY = 0.5,
-        })
-        repo:UpdateDraftFields({ recommendHideNpcIdentity = true })
-        AssertEqual(repo:GetDraft().recommendHideNpcIdentity, true, "UpdateDraftFields stores recommendHideNpcIdentity")
-        local quest = repo:SaveDraft("Hide Identity Test", "Description.")
-        AssertEqual(quest.recommendHideNpcIdentity, true, "Saved quest preserves recommendHideNpcIdentity=true")
-
-        repo:LoadQuestIntoDraft(quest.id)
-        AssertEqual(repo:GetDraft().recommendHideNpcIdentity, true, "LoadQuestIntoDraft restores recommendHideNpcIdentity")
-
-        local duplicate = repo:DuplicateQuest(quest.id)
-        AssertEqual(duplicate.recommendHideNpcIdentity, true, "DuplicateQuest preserves recommendHideNpcIdentity")
-
-        local defaultQuest = repo:BuildQuestRecord(998, "Default NPC", "Desc", {}, {}, RPQuest.Constants.QUEST_ROLE.RECEIVED)
-        AssertEqual(defaultQuest.recommendHideNpcIdentity, false, "BuildQuestRecord defaults recommendHideNpcIdentity to false")
-    end)
-
-    RunTest("Issue #573: ShareCodec serializes recommendHideNpcIdentity and never serializes local hideNpcIdentity", function()
-        local repo = RPQuest.QuestRepository
-        repo:Initialize(repo:GetDefaults())
-
-        local quest = {
-            title = "Hide Identity Quest",
-            description = "Immersive quest",
-            mapId = 32,
-            zoneId = 381,
-            mapName = "Auridon",
-            targetX = 0.5,
-            targetY = 0.5,
-            areaCenterX = 0.5,
-            areaCenterY = 0.5,
-            areaRadius = 0.075,
-            recommendRpMode = true,
-            recommendHideNpcIdentity = true,
-            hideNpcIdentity = true,
-            targets = {
-                {
-                    name = "Boss",
-                    requiredCount = 1,
-                    areaCenterX = 0.5,
-                    areaCenterY = 0.5,
-                    areaRadius = 0.075,
-                    mapId = 45,
-                    mapZoneId = 104,
-                    mapName = "Deshaan",
-                },
-            },
-            discoveries = {},
-            dialogues = {},
-        }
-        local code, encodeErr = RPQuest.ShareCodec:EncodeQuest(quest)
-        AssertTrue(code ~= nil, "EncodeQuest succeeds: " .. tostring(encodeErr))
-        local decoded, decodeErr = RPQuest.ShareCodec:DecodeQuest(code)
-        AssertTrue(decoded ~= nil, "DecodeQuest succeeds: " .. tostring(decodeErr))
-        AssertEqual(decoded.recommendHideNpcIdentity, true, "recommendHideNpcIdentity=true round-trips")
-        AssertEqual(decoded.recommendRpMode, true, "recommendRpMode=true preserved alongside recommendHideNpcIdentity")
-        AssertEqual(decoded.hideNpcIdentity, nil, "hideNpcIdentity local preference is never serialized")
-        AssertEqual(decoded.targets[1].mapId, 45, "Target map override preserved alongside extFlags3 bits")
-        AssertEqual(
-            RPQuest.ShareCodec:ComputeQuestSignature(quest),
-            RPQuest.ShareCodec:ComputeQuestSignature(decoded),
-            "Quest signature matches with recommendHideNpcIdentity"
-        )
-
-        quest.recommendHideNpcIdentity = false
-        quest.recommendRpMode = false
-        local codeOff, encOffErr = RPQuest.ShareCodec:EncodeQuest(quest)
-        AssertTrue(codeOff ~= nil, "EncodeQuest with recommendHideNpcIdentity=false succeeds: " .. tostring(encOffErr))
-        local decodedOff = RPQuest.ShareCodec:DecodeQuest(codeOff)
-        AssertTrue(decodedOff ~= nil, "DecodeQuest with recommendHideNpcIdentity=false succeeds")
-        AssertEqual(decodedOff.recommendHideNpcIdentity, false, "recommendHideNpcIdentity=false round-trips")
-    end)
 
     RunTest("Issue #573: ImmersionManager snapshots and restores all six NPC nameplate settings exactly", function()
         ResetNpcIdentityTestState()
@@ -517,13 +517,13 @@ return function(T)
         AssertEqual(keyboardTitle:GetText(), "Herrero", "Disabling restores latest suppressed keyboard title text")
     end)
 
-    RunTest("Issue #573: hide NPC identity restores on logout, deactivation, finish, failure, and abandon", function()
+    RunTest("Issue #583: hide NPC identity restores without mutating setting on logout, deactivation, finish, failure, or abandon", function()
         ResetNpcIdentityTestState()
         local repo = RPQuest.QuestRepository
         local IM = RPQuest.ImmersionManager
 
         local function AssertNpcIdentityRestored(messagePrefix)
-            AssertEqual(repo:GetSetting("hideNpcIdentity"), false, messagePrefix .. " clears local hideNpcIdentity")
+            AssertEqual(repo:GetSetting("hideNpcIdentity"), true, messagePrefix .. " preserves local hideNpcIdentity")
             for index, id in ipairs(NAMEPLATE_IDS) do
                 AssertEqual(mockState.nameplateSettings[id], tostring(10 + index), messagePrefix .. " restores nameplates")
             end
@@ -568,7 +568,7 @@ return function(T)
         AssertTrue(q1 ~= nil, "Helper created first active quest")
     end)
 
-    RunTest("Issue #573: Detail pane and editor expose hide NPC identity toggle and recommendation", function()
+    RunTest("Issue #583: Detail pane exposes local hide NPC identity toggle independently from RP mode", function()
         ResetNpcIdentityTestState()
         local repo = RPQuest.QuestRepository
         local IM = RPQuest.ImmersionManager
@@ -576,29 +576,16 @@ return function(T)
         tab:Initialize()
         tab.panel:SetHidden(false)
 
-        tab:OpenCreateEditor()
-        AssertTrue(tab.chkRecommendHideNpcIdentity ~= nil, "Editor has recommendHideNpcIdentity checkbox")
-        AssertEqual(ZO_CheckButton_IsChecked(tab.chkRecommendHideNpcIdentity), false, "recommendHideNpcIdentity checkbox starts unchecked")
-        ZO_CheckButton_OnClicked(tab.chkRecommendHideNpcIdentity)
-        AssertEqual(repo:GetDraft().recommendHideNpcIdentity, true, "Clicking editor checkbox enables recommendHideNpcIdentity")
-        ZO_CheckButton_OnClicked(tab.chkRecommendHideNpcIdentity)
-        AssertEqual(repo:GetDraft().recommendHideNpcIdentity, false, "Clicking editor checkbox disables recommendHideNpcIdentity")
-
         local q = CreateActiveQuest(repo, "Detail Hide NPC")
-        q.recommendHideNpcIdentity = true
         tab:SelectQuest(q.id)
         tab:Refresh()
         AssertTrue(tab.hideNpcIdentityRow ~= nil, "Detail pane has hide NPC identity row")
         AssertEqual(tab.hideNpcIdentityRow:IsHidden(), false, "Detail hide NPC identity row visible for selected quest")
-        AssertEqual(ZO_CheckButton_IsChecked(tab.hideNpcIdentityRow._chk), false, "Detail hide NPC identity checkbox starts off")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.hideNpcIdentityRow._chk), false, "Detail hide NPC identity checkbox reflects setting off")
         AssertEqual(
             tab.hideNpcIdentityRow._chk._labelText,
             RPQuest.Locale:Get("HIDE_NPC_IDENTITY_STATE_OFF"),
             "Detail hide NPC identity label shows off state"
-        )
-        AssertTrue(
-            tab.detailMissionText:GetText():find(RPQuest.Locale:Get("DETAIL_HIDE_NPC_IDENTITY_RECOMMENDED"), 1, true) ~= nil,
-            "Detail mission text shows hide NPC identity recommendation"
         )
 
         ZO_CheckButton_OnClicked(tab.hideNpcIdentityRow._chk)
