@@ -195,12 +195,7 @@ function JournalTab:Refresh()
 
     -- 1. Actualizar columna izquierda
     self:RefreshQuestList(allQuests, activeQuest)
-    if self.chkAutoOpenJournalOnReceive then
-        ZO_CheckButton_SetCheckState(
-            self.chkAutoOpenJournalOnReceive,
-            Addon.QuestRepository and Addon.QuestRepository:GetSetting("autoOpenJournalOnReceive") == true
-        )
-    end
+    QuestList:SyncFooterSettings(self)
 
     -- 2. Actualizar columna derecha según el modo de vista
     self.detailPane:SetHidden(true)

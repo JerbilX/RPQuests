@@ -64,6 +64,8 @@ function JournalActions:RegisterRepositoryListener(tab)
             if tab.viewMode ~= VIEW_MODE.EDITOR then
                 tab.viewMode = VIEW_MODE.EDITOR
             end
+        elseif eventType == "SETTINGS_UPDATED" then
+            QuestList:SyncFooterSettings(tab)
         elseif eventType == "DRAFT_UPDATED" or eventType == "LAST_NPC_UPDATED" or eventType == "WORLD_PROFILE_UPDATED" then
             if tab._suppressRepositoryRefresh then
                 return

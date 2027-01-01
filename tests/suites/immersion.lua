@@ -33,20 +33,34 @@ return function(T)
 
     RunTest("Issue #583: local rpModeEnabled and hideNpcIdentity default to true and Master recommendations are removed", function()
         local repo = RPQuest.QuestRepository
-        repo:Initialize(repo:GetDefaults())
+        local defaults = repo:GetDefaults()
+        AssertEqual(defaults.settings.immersionDefaultsApplied, nil, "GetDefaults omits legacy immersionDefaultsApplied")
+        AssertEqual(defaults.settings.immersionDefaultsV2Applied, nil, "GetDefaults omits immersionDefaultsV2Applied so ZO_SavedVars CopyDefaults cannot mask promotion")
+        repo:Initialize(defaults)
         AssertEqual(repo:GetSetting("rpModeEnabled"), true, "rpModeEnabled local preference defaults to true")
         AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "hideNpcIdentity local preference defaults to true")
-        AssertEqual(repo:GetSetting("immersionDefaultsApplied"), true, "immersionDefaultsApplied marked true for new defaults")
+        AssertEqual(repo:GetSetting("immersionDefaultsV2Applied"), true, "immersionDefaultsV2Applied marked true after Initialize")
 
-        -- Existing account with legacy false values is promoted to true once, then respects user opting out
-        local legacy = repo:GetDefaults()
-        legacy.settings.rpModeEnabled = false
-        legacy.settings.hideNpcIdentity = false
-        legacy.settings.immersionDefaultsApplied = nil
+        -- Existing account poisoned by #584 (CopyDefaults already wrote immersionDefaultsApplied = true with false toggles)
+        local svDefaults = repo:GetDefaults()
+        local legacy = {
+            settings = {
+                rpModeEnabled = false,
+                hideNpcIdentity = false,
+                immersionDefaultsApplied = true,
+            },
+        }
+        -- Simulate ZO_SavedVars CopyDefaults rawset semantics
+        for k, v in pairs(svDefaults.settings) do
+            if rawget(legacy.settings, k) == nil then
+                rawset(legacy.settings, k, v)
+            end
+        end
         repo:Initialize(legacy)
-        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Legacy false rpModeEnabled promoted to true once")
-        AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "Legacy false hideNpcIdentity promoted to true once")
-        AssertEqual(repo:GetSetting("immersionDefaultsApplied"), true, "immersionDefaultsApplied persisted after promotion")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Poisoned legacy false rpModeEnabled promoted to true once")
+        AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "Poisoned legacy false hideNpcIdentity promoted to true once")
+        AssertEqual(repo:GetSetting("immersionDefaultsApplied"), nil, "Poisoned legacy immersionDefaultsApplied cleared")
+        AssertEqual(repo:GetSetting("immersionDefaultsV2Applied"), true, "immersionDefaultsV2Applied persisted after promotion")
 
         repo:SetSetting("rpModeEnabled", false)
         repo:SetSetting("hideNpcIdentity", false)
@@ -299,7 +313,7 @@ return function(T)
         AssertTrue(q0 ~= nil and q1 ~= nil, "Helpers created active quests")
     end)
 
-    RunTest("Issue #583: Detail pane exposes local RP mode toggle and editor removes recommendation checkbox", function()
+    RunTest("Issue #585: left column footer exposes local RP mode toggle synced with keybind and removes right detail header", function()
         local repo = RPQuest.QuestRepository
         repo:Initialize(repo:GetDefaults())
         local q = CreateActiveQuest(repo, "Detail RP")
@@ -316,19 +330,39 @@ return function(T)
 
         tab:SelectQuest(q.id)
         tab:Refresh()
-        AssertTrue(tab.rpModeRow ~= nil, "Detail pane has RP mode row")
-        AssertEqual(tab.rpModeRow:IsHidden(), false, "Detail RP mode row visible for selected quest")
-        AssertEqual(ZO_CheckButton_IsChecked(tab.rpModeRow._chk), false, "Detail RP mode checkbox reflects local setting off")
-        AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_OFF"), "Detail RP mode label shows off state")
+        AssertEqual(tab.detailImmersionHeader, nil, "Immersion header removed from right detail pane")
+        AssertTrue(tab.rpModeRow ~= nil, "Left column footer has RP mode row")
+        AssertEqual(tab.rpModeRow:IsHidden(), false, "RP mode row visible in left column footer")
+        local _, rpPoint, rpRelTo, rpRelPoint, _, rpOffsetY = tab.rpModeRow:GetAnchor(1)
+        AssertEqual(rpPoint, BOTTOMLEFT, "rpModeRow anchors BOTTOMLEFT")
+        AssertTrue(rpRelTo == tab.leftCol, "rpModeRow anchors to leftCol")
+        AssertEqual(rpRelPoint, BOTTOMLEFT, "rpModeRow anchors to leftCol BOTTOMLEFT")
+        local _, hidePoint, hideRelTo, hideRelPoint, _, hideOffsetY = tab.hideNpcIdentityRow:GetAnchor(1)
+        AssertEqual(hidePoint, BOTTOMLEFT, "hideNpcIdentityRow anchors BOTTOMLEFT")
+        AssertTrue(hideRelTo == tab.leftCol, "hideNpcIdentityRow anchors to leftCol")
+        AssertEqual(hideRelPoint, BOTTOMLEFT, "hideNpcIdentityRow anchors to leftCol BOTTOMLEFT")
+        local _, autoPoint, _, _, _, autoOffsetY = tab.chkAutoOpenJournalOnReceive:GetAnchor(1)
+        AssertEqual(autoPoint, BOTTOMLEFT, "chkAutoOpenJournalOnReceive anchors BOTTOMLEFT")
+        local _, scrollBottomPoint, _, _, _, scrollBottomY = tab.listScroll:GetAnchor(2)
+        AssertEqual(scrollBottomPoint, BOTTOMRIGHT, "listScroll bottom anchors BOTTOMRIGHT")
+        AssertTrue(rpOffsetY < hideOffsetY and hideOffsetY < autoOffsetY, "Footer rows stack top-to-bottom without overlap")
+        AssertTrue(scrollBottomY < rpOffsetY - 20, "listScroll ends above rpModeRow without overlap")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.rpModeRow._chk), false, "RP mode checkbox reflects local setting off")
+        AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_OFF"), "RP mode label shows off state")
 
         mockState.guiHiddenCalls = {}
         ZO_CheckButton_OnClicked(tab.rpModeRow._chk)
-        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Detail checkbox enables rpModeEnabled")
-        AssertEqual(mockState.guiHidden, true, "Detail toggle hides GUI for active quest in zone")
-        AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_ON"), "Detail RP mode label shows on state")
-        ZO_CheckButton_OnClicked(tab.rpModeRow._chk)
-        AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Detail checkbox disables rpModeEnabled")
-        AssertEqual(mockState.guiHidden, false, "Detail toggle restores GUI")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Left column checkbox enables rpModeEnabled")
+        AssertEqual(mockState.guiHidden, true, "Left column toggle hides GUI for active quest in zone")
+        AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_ON"), "RP mode label shows on state")
+
+        -- Keybind syncs left column checkbox even when panel is hidden
+        tab.panel:SetHidden(true)
+        RPQuest:OnToggleRpModeKeybind()
+        AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Keybind disables rpModeEnabled")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.rpModeRow._chk), false, "Keybind syncs left column checkbox off while hidden")
+        AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_OFF"), "Keybind syncs left column label off while hidden")
+        AssertEqual(mockState.guiHidden, false, "Keybind restores GUI")
     end)
 
     RunTest("Issue #577: Announcements never calls illegal SetDrawWhenGuiHidden and immersion rows align", function()
@@ -587,7 +621,7 @@ return function(T)
         AssertTrue(q1 ~= nil, "Helper created first active quest")
     end)
 
-    RunTest("Issue #583: Detail pane exposes local hide NPC identity toggle independently from RP mode", function()
+    RunTest("Issue #585: Left column footer exposes local hide NPC identity toggle independently from RP mode", function()
         ResetNpcIdentityTestState()
         local repo = RPQuest.QuestRepository
         local IM = RPQuest.ImmersionManager
@@ -598,28 +632,28 @@ return function(T)
         local q = CreateActiveQuest(repo, "Detail Hide NPC")
         tab:SelectQuest(q.id)
         tab:Refresh()
-        AssertTrue(tab.hideNpcIdentityRow ~= nil, "Detail pane has hide NPC identity row")
-        AssertEqual(tab.hideNpcIdentityRow:IsHidden(), false, "Detail hide NPC identity row visible for selected quest")
-        AssertEqual(ZO_CheckButton_IsChecked(tab.hideNpcIdentityRow._chk), false, "Detail hide NPC identity checkbox reflects setting off")
+        AssertTrue(tab.hideNpcIdentityRow ~= nil, "Left column footer has hide NPC identity row")
+        AssertEqual(tab.hideNpcIdentityRow:IsHidden(), false, "Hide NPC identity row visible in left column footer")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.hideNpcIdentityRow._chk), false, "Hide NPC identity checkbox reflects setting off")
         AssertEqual(
             tab.hideNpcIdentityRow._chk._labelText,
             RPQuest.Locale:Get("HIDE_NPC_IDENTITY_STATE_OFF"),
-            "Detail hide NPC identity label shows off state"
+            "Hide NPC identity label shows off state"
         )
 
         ZO_CheckButton_OnClicked(tab.hideNpcIdentityRow._chk)
-        AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "Detail checkbox enables hideNpcIdentity")
-        AssertEqual(IM:IsHideNpcIdentityEnabled(), true, "Detail checkbox enables ImmersionManager hide NPC identity")
-        AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), true, "Detail checkbox hides NPC reticleover name immediately")
+        AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "Left column checkbox enables hideNpcIdentity")
+        AssertEqual(IM:IsHideNpcIdentityEnabled(), true, "Left column checkbox enables ImmersionManager hide NPC identity")
+        AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), true, "Left column checkbox hides NPC reticleover name immediately")
         AssertEqual(
             tab.hideNpcIdentityRow._chk._labelText,
             RPQuest.Locale:Get("HIDE_NPC_IDENTITY_STATE_ON"),
-            "Detail hide NPC identity label shows on state"
+            "Hide NPC identity label shows on state"
         )
         AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Hide NPC identity toggle is independent from rpModeEnabled")
         ZO_CheckButton_OnClicked(tab.hideNpcIdentityRow._chk)
-        AssertEqual(repo:GetSetting("hideNpcIdentity"), false, "Detail checkbox disables hideNpcIdentity")
-        AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), false, "Detail checkbox restores NPC reticleover name")
+        AssertEqual(repo:GetSetting("hideNpcIdentity"), false, "Left column checkbox disables hideNpcIdentity")
+        AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), false, "Left column checkbox restores NPC reticleover name")
         IM:SetHideNpcIdentityEnabled(false)
     end)
 
