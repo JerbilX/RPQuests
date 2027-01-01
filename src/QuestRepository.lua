@@ -46,6 +46,7 @@ function QuestRepository:GetDefaults()
             showDiscoveryAreas = false,
             rpModeEnabled = true,
             hideNpcIdentity = true,
+            immersionDefaultsApplied = true,
         },
         uiState = {
             lastSectionKey = nil,
@@ -89,6 +90,11 @@ function QuestRepository:Initialize(savedVars)
         if self.savedVars.settings[k] == nil then
             self.savedVars.settings[k] = v
         end
+    end
+    if not self.savedVars.settings.immersionDefaultsApplied then
+        self.savedVars.settings.rpModeEnabled = true
+        self.savedVars.settings.hideNpcIdentity = true
+        self.savedVars.settings.immersionDefaultsApplied = true
     end
     self.savedVars.draft = Addon.QuestDraftStore:EnsureDraft(self.savedVars.draft)
     self._questById = {}

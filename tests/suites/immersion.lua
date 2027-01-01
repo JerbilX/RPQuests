@@ -36,6 +36,25 @@ return function(T)
         repo:Initialize(repo:GetDefaults())
         AssertEqual(repo:GetSetting("rpModeEnabled"), true, "rpModeEnabled local preference defaults to true")
         AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "hideNpcIdentity local preference defaults to true")
+        AssertEqual(repo:GetSetting("immersionDefaultsApplied"), true, "immersionDefaultsApplied marked true for new defaults")
+
+        -- Existing account with legacy false values is promoted to true once, then respects user opting out
+        local legacy = repo:GetDefaults()
+        legacy.settings.rpModeEnabled = false
+        legacy.settings.hideNpcIdentity = false
+        legacy.settings.immersionDefaultsApplied = nil
+        repo:Initialize(legacy)
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Legacy false rpModeEnabled promoted to true once")
+        AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "Legacy false hideNpcIdentity promoted to true once")
+        AssertEqual(repo:GetSetting("immersionDefaultsApplied"), true, "immersionDefaultsApplied persisted after promotion")
+
+        repo:SetSetting("rpModeEnabled", false)
+        repo:SetSetting("hideNpcIdentity", false)
+        repo:Initialize(legacy)
+        AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Subsequent reloads preserve user turning rpModeEnabled off")
+        AssertEqual(repo:GetSetting("hideNpcIdentity"), false, "Subsequent reloads preserve user turning hideNpcIdentity off")
+
+        repo:Initialize(repo:GetDefaults())
         local draft = repo:GetDraft()
         AssertEqual(draft.recommendRpMode, nil, "Draft no longer carries recommendRpMode")
         AssertEqual(draft.recommendHideNpcIdentity, nil, "Draft no longer carries recommendHideNpcIdentity")
