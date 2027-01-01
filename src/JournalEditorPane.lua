@@ -1121,6 +1121,9 @@ end
 
 local function FormatDialogueDropdownEntry(index, dlg)
     local name = (dlg and dlg.npcName and dlg.npcName ~= "") and dlg.npcName or "?"
+    if dlg and type(dlg.choiceGroup) == "string" and dlg.choiceGroup ~= "" then
+        name = string.format("%s [%s]", name, dlg.choiceGroup)
+    end
     if dlg and dlg.required == true then
         return string.format("#%d %s %s", index, name, Addon.Locale:Get("TAG_REQUIRED_SHORT"))
     end
@@ -1287,6 +1290,10 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         ZO_CheckButton_SetCheckState(tab.chkDialogueRequired, selectedDlg and selectedDlg.required == true or false)
         ZO_CheckButton_SetEnableState(tab.chkDialogueRequired, selectedDlg ~= nil)
     end
+    if tab.dlgChoiceGroupBg and tab.dlgChoiceGroupEdit then
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgChoiceGroupBg, tab.dlgChoiceGroupEdit, selectedDlg ~= nil)
+    end
+    SyncUnfocusedEdit(tab.dlgChoiceGroupEdit, selectedDlg and (selectedDlg.choiceGroup or "") or "")
     local dlgVampireEnabled = (selectedDlg ~= nil and selectedDlg.vampireAltEnabled == true)
     local dlgParchEnabled = (selectedDlg ~= nil and selectedDlg.parchmentEnabled == true)
 

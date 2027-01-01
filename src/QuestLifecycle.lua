@@ -67,7 +67,7 @@ local function IsDiscoveryMandatory(d)
 end
 
 local function IsDialogueCompleted(dlg)
-    return dlg.executed == true
+    return dlg.executed == true or dlg.lockedOut == true
 end
 
 local function IsDialogueMandatory(dlg)
@@ -364,6 +364,7 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
     end
     for _, dlg in ipairs(q.dialogues or {}) do
         dlg.executed = false
+        dlg.lockedOut = false
         dlg.executedMethod = nil
         dlg.parchmentUnlocked = false
         dlg.vampireAltUnlocked = false

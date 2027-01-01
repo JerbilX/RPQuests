@@ -185,7 +185,8 @@ RPQuest.Locales["jp"] = {
     ALERT_DIALOGUE_NO_LAST_NPC = "RPQuest: 先にNPCと会話 ([E]) して登録してください。",
     ALERT_TARGET_LIMIT = "RPQuest: ターゲットの上限 (%d体) に達しました。",
     ALERT_DISCOVERY_LIMIT = "RPQuest: 発見ポイントの上限 (%d箇所) に達しました。",
-    ALERT_DIALOGUE_DUPLICATE = "RPQuest: そのNPCは既に会話リストに含まれています。",
+    ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: 同一NPCの選択グループは最大2つまでです。",
+    LABEL_DIALOGUE_CHOICE_GROUP = "選択グループ:",
     ALERT_DIALOGUE_ADDED = "RPQuest: 会話NPCを追加しました -> %s",
 
     -- Import View

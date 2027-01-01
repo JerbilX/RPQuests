@@ -185,7 +185,8 @@ RPQuest.Locales["de"] = {
     ALERT_DIALOGUE_NO_LAST_NPC = "RPQuest: Sprecht zuerst mit einem NSC ([E]), um ihn zu erfassen.",
     ALERT_TARGET_LIMIT = "RPQuest: Maximum von %d Zielen erreicht.",
     ALERT_DISCOVERY_LIMIT = "RPQuest: Maximum von %d Entdeckungspunkten erreicht.",
-    ALERT_DIALOGUE_DUPLICATE = "RPQuest: Dieser NSC befindet sich bereits in der Dialogliste.",
+    ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: Eine Wahlgruppe beim selben NSC erlaubt höchstens 2 Optionen.",
+    LABEL_DIALOGUE_CHOICE_GROUP = "Wahlgruppe:",
     ALERT_DIALOGUE_ADDED = "RPQuest: Dialog-NSC hinzugefügt -> %s",
 
     -- Import View

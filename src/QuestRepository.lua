@@ -197,7 +197,7 @@ BindDelegates(Addon.QuestRuntime, {
     "FindPendingTarget", "RecordTargetEliminated",
     "HasPendingDiscoveries", "MarkDiscoveryTriggered", "MarkDialogueTriggered",
     "GetDialogueSourceLocaleKey", "FindPendingVampireFeedDialogue",
-    "RecordPlayerDetected", "FindDialogueForActiveQuest",
+    "RecordPlayerDetected", "FindDialogueForActiveQuest", "FindDialoguesForActiveQuest",
 })
 
 function QuestRepository:GetSetting(key)

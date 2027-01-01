@@ -185,7 +185,8 @@ RPQuest.Locales["en"] = {
     ALERT_DIALOGUE_NO_LAST_NPC = "RPQuest: Talk to an NPC ([E]) first to capture them.",
     ALERT_TARGET_LIMIT = "RPQuest: Maximum of %d targets reached.",
     ALERT_DISCOVERY_LIMIT = "RPQuest: Maximum of %d discovery points reached.",
-    ALERT_DIALOGUE_DUPLICATE = "RPQuest: That NPC is already in the dialogue list.",
+    ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: A choice group on the same NPC allows at most 2 options.",
+    LABEL_DIALOGUE_CHOICE_GROUP = "Choice group:",
     ALERT_DIALOGUE_ADDED = "RPQuest: Dialogue NPC added -> %s",
 
     -- Import View

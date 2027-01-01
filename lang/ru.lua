@@ -185,7 +185,8 @@ RPQuest.Locales["ru"] = {
     ALERT_DIALOGUE_NO_LAST_NPC = "RPQuest: Сначала поговорите с НИП ([E]), чтобы захватить его.",
     ALERT_TARGET_LIMIT = "RPQuest: Достигнут максимум (%d) целей.",
     ALERT_DISCOVERY_LIMIT = "RPQuest: Достигнут максимум (%d) точек исследования.",
-    ALERT_DIALOGUE_DUPLICATE = "RPQuest: Этот НИП уже есть в списке диалогов.",
+    ALERT_DIALOGUE_CHOICE_LIMIT = "RPQuest: Группа выбора у одного НИП допускает не более 2 вариантов.",
+    LABEL_DIALOGUE_CHOICE_GROUP = "Группа выбора:",
     ALERT_DIALOGUE_ADDED = "RPQuest: НИП для диалога добавлен -> %s",
 
     -- Import View
