@@ -39,6 +39,9 @@ Addon.Constants = {
         OPTIONAL = "optional",
         REQUIRED = "required",
     },
+    IMMERSION = {
+        GUI_HIDDEN_USAGE = "ingame",
+    },
     QUEST_ICONS = {
         {
             id = "black_hand",

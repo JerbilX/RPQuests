@@ -44,6 +44,7 @@ function QuestRepository:GetDefaults()
             showSearchAreas = false,
             showLocationAreas = false,
             showDiscoveryAreas = false,
+            rpModeEnabled = false,
         },
         uiState = {
             lastSectionKey = nil,
@@ -80,6 +81,7 @@ function QuestRepository:Initialize(savedVars)
         showSearchAreas = false,
         showLocationAreas = false,
         showDiscoveryAreas = false,
+        rpModeEnabled = false,
     }
     for k, v in pairs(defaultSettings) do
         if self.savedVars.settings[k] == nil then
@@ -316,6 +318,9 @@ function QuestRepository:DeleteQuest(questId)
                         self.savedVars.activeQuestId = cand.id
                         break
                     end
+                end
+                if Addon.ImmersionManager then
+                    Addon.ImmersionManager:OnActiveQuestEnded()
                 end
             end
             self:NotifyListeners("QUEST_DELETED", q)

@@ -22,6 +22,7 @@ src/QuestLifecycle.lua
 src/QuestExchange.lua
 src/QuestRuntime.lua
 src/QuestRepository.lua
+src/ImmersionManager.lua
 src/TutorialQuest.lua
 src/Announcements.lua
 src/TargetCapture.lua

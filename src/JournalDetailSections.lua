@@ -174,6 +174,9 @@ function DetailSections.BuildMissionDetailLines(selectedQuest, bullet)
     if hideRecommended then
         table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_MAP_MARKERS_NOT_RECOMMENDED"))
     end
+    if selectedQuest.recommendRpMode == true then
+        table.insert(lines, bullet .. Addon.Locale:Get("DETAIL_RP_MODE_RECOMMENDED"))
+    end
     local stealthKey = ResolveStealthStatusKey(selectedQuest, false, false, nil)
     if stealthKey then
         table.insert(lines, bullet .. Addon.Locale:Get(stealthKey))
@@ -323,6 +326,9 @@ local function AppendExtraObjectiveLines(objLines, selectedQuest, isMasterSummar
         local mapRecKey = hideRecommended and "MASTER_MAP_MARKERS_HIDE" or "MASTER_MAP_MARKERS_SHOW"
         local mapRecLine = Addon.Locale:Get(mapRecKey):gsub("^•%s*", bullet)
         table.insert(objLines, mapRecLine)
+        if selectedQuest.recommendRpMode == true then
+            table.insert(objLines, bullet .. Addon.Locale:Get("MASTER_RP_MODE_RECOMMENDED"))
+        end
         if selectedQuest.allowCoop == true then
             table.insert(objLines, bullet .. Addon.Locale:Get("MASTER_COOP_ALLOWED"))
         end
@@ -588,4 +594,26 @@ function DetailSections.UpdateDetailMapControls(tab, selectedQuest, isOffered, i
         tab.detailMapMarkersHeader:SetHidden(true)
     end
     return baseAnchor, baseOffsetX, (baseAnchor == tab.detailObjText) and 16 or baseOffsetY, 0
+end
+
+function DetailSections.UpdateImmersionControls(tab, anchorControl, offsetX, offsetY)
+    local baseAnchor = anchorControl or tab.detailObjText
+    local baseOffsetX = offsetX or -25
+    local baseOffsetY = offsetY or 24
+    local header = tab.detailImmersionHeader
+    local row = tab.rpModeRow
+    if not header or not row then
+        return 0
+    end
+    header:ClearAnchors()
+    header:SetAnchor(TOPLEFT, baseAnchor, BOTTOMLEFT, baseOffsetX, baseOffsetY)
+    header:SetHidden(false)
+
+    row:ClearAnchors()
+    row:SetAnchor(TOPLEFT, header, BOTTOMLEFT, 25, 8)
+    local isOn = Addon.QuestRepository and Addon.QuestRepository:GetSetting("rpModeEnabled") == true
+    ZO_CheckButton_SetCheckState(row._chk, isOn)
+    ZO_CheckButton_SetLabelText(row._chk, Addon.Locale:Get(isOn and "RP_MODE_STATE_ON" or "RP_MODE_STATE_OFF"))
+    row:SetHidden(false)
+    return 38 + 30
 end

@@ -31,9 +31,16 @@ local mockState = {
     shiftKeyDown = false,
     scrollInViewFn = nil,
     scrollCalls = {},
+    guiHidden = false,
+    guiHiddenCalls = {},
 }
 
 _G.RPQuestTestState = mockState
+
+SetGuiHidden = function(usage, hidden)
+    mockState.guiHidden = hidden == true
+    table.insert(mockState.guiHiddenCalls, { usage = usage, hidden = hidden == true })
+end
 
 UNIT_REACTION_HOSTILE = 1
 UNIT_REACTION_NEUTRAL = 2
@@ -57,6 +64,8 @@ EVENT_DUEL_FINISHED = 131104
 EVENT_SYNERGY_ABILITY_CHANGED = 131105
 DUEL_RESULT_FORFEIT = 0
 DUEL_RESULT_WON = 1
+EVENT_LOGOUT_DEFERRED = 131070
+EVENT_PLAYER_DEACTIVATED = 131071
 EVENT_ZONE_CHANGED = 131072
 EVENT_GAMEPAD_PREFERRED_MODE_CHANGED = 131073
 EVENT_SCREEN_RESIZED = 131074
@@ -802,6 +811,7 @@ dofile("src/QuestLifecycle.lua")
 dofile("src/QuestExchange.lua")
 dofile("src/QuestRuntime.lua")
 dofile("src/QuestRepository.lua")
+dofile("src/ImmersionManager.lua")
 dofile("src/TutorialQuest.lua")
 dofile("src/Announcements.lua")
 dofile("src/TargetCapture.lua")
@@ -881,6 +891,7 @@ local suitePaths = {
     "tests/suites/flow_v12.lua",
     "tests/suites/flow_map_resolution.lua",
     "tests/suites/flow_editor_tab.lua",
+    "tests/suites/immersion.lua",
 }
 
 local origTutorialInit = RPQuest.TutorialQuest.InitializeForRepository

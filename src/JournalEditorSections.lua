@@ -1076,6 +1076,15 @@ function EditorSections.BuildRulesSection(tab, rulesBody, panelName)
         end
     )
     tab.chkAllowCoop:SetAnchor(TOPLEFT, rulesBody, TOPLEFT, 2, 106)
+
+    tab.chkRecommendRpMode = Addon.JournalWidgets.CreateCheckButton(
+        panelName .. "_ChkRecommendRpMode", rulesBody,
+        Addon.Locale:Get("OPT_RECOMMEND_RP_MODE"),
+        function(isChecked)
+            Addon.QuestRepository:UpdateDraftFields({ recommendRpMode = isChecked })
+        end
+    )
+    tab.chkRecommendRpMode:SetAnchor(TOPLEFT, rulesBody, TOPLEFT, 2, 136)
 end
 
 function EditorSections.BuildPresentationSection(tab, presBody, panelName)

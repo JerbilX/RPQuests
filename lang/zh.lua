@@ -11,6 +11,7 @@ RPQuest.Locales["zh"] = {
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "捕获准星下的目标 (NPC)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "打开 / 关闭自定义任务标签页",
     SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "打开 / 切换任务羊皮纸",
+    SI_BINDING_NAME_RPQUEST_TOGGLE_RP_MODE = "切换 RP 模式（隐藏游戏界面）",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
@@ -443,4 +444,11 @@ RPQuest.Locales["zh"] = {
     CSA_VAMPIRE_REFUSAL_FEED = "你的吸血鬼本质令人畏惧。你可以对该 NPC 进食（Feed）以获取线索。",
     OPT_DIALOGUE_VAMPIRE_ALT_ENABLED = "启用吸血鬼进食替代路线",
     LABEL_DIALOGUE_VAMPIRE_ALT_TEXT = "发现提示信息（进食）：",
+    LABEL_IMMERSION_HEADER = "沉浸",
+    RP_MODE_ROW = "RP 模式",
+    RP_MODE_STATE_ON = "开启",
+    RP_MODE_STATE_OFF = "关闭",
+    OPT_RECOMMEND_RP_MODE = "向玩家推荐 RP 模式",
+    DETAIL_RP_MODE_RECOMMENDED = "显示 RP 模式：推荐",
+    MASTER_RP_MODE_RECOMMENDED = "• RP 模式：建议隐藏游戏界面",
 }

@@ -11,6 +11,7 @@ RPQuest.Locales["ru"] = {
     SI_BINDING_NAME_RPQUEST_CAPTURE_TARGET = "Захватить цель под прицелом (НИП)",
     SI_BINDING_NAME_RPQUEST_TOGGLE_JOURNAL = "Открыть / Закрыть вкладку заданий RPQuest",
     SI_BINDING_NAME_RPQUEST_CYCLE_PARCHMENTS = "Открыть / Переключать свитки задания",
+    SI_BINDING_NAME_RPQUEST_TOGGLE_RP_MODE = "Переключить RP-режим (скрыть интерфейс)",
 
     -- Tab & General
     TAB_TITLE = "RPQuests",
@@ -443,4 +444,11 @@ RPQuest.Locales["ru"] = {
     CSA_VAMPIRE_REFUSAL_FEED = "Ваша вампирская природа пугает их. Вы можете насытиться (Feed) этим NPC, чтобы узнать нужное.",
     OPT_DIALOGUE_VAMPIRE_ALT_ENABLED = "Включить альтернативу (Питание вампира)",
     LABEL_DIALOGUE_VAMPIRE_ALT_TEXT = "Сообщение открытия (Питание):",
+    LABEL_IMMERSION_HEADER = "ПОГРУЖЕНИЕ",
+    RP_MODE_ROW = "RP-режим",
+    RP_MODE_STATE_ON = "Вкл.",
+    RP_MODE_STATE_OFF = "Выкл.",
+    OPT_RECOMMEND_RP_MODE = "Рекомендовать игроку RP-режим",
+    DETAIL_RP_MODE_RECOMMENDED = "Показывать RP-режим: рекомендуется",
+    MASTER_RP_MODE_RECOMMENDED = "• RP-режим: Рекомендовать скрыть интерфейс",
 }

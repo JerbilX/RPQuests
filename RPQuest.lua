@@ -37,6 +37,7 @@ function Addon:Initialize()
     if Addon.MailTransport then
         Addon.MailTransport:Initialize()
     end
+    Addon.ImmersionManager:Initialize()
     Addon.JournalTab:Initialize()
 end
 
@@ -50,6 +51,10 @@ end
 
 function Addon:OnCycleParchmentsKeybind()
     return Addon.Announcements:CycleQuestParchments()
+end
+
+function Addon:OnToggleRpModeKeybind()
+    return Addon.ImmersionManager:ToggleRpMode()
 end
 
 local function OnAddOnLoaded(_eventCode, addOnName)

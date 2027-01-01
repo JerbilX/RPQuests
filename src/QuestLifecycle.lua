@@ -127,10 +127,14 @@ function QuestLifecycle:FinalizeCompletedQuest(repo, quest)
     if repo:GetQuestLifecycle(quest) == Addon.Constants.QUEST_LIFECYCLE.RECEIVED then
         quest.resolution = Addon.Constants.QUEST_RESOLUTION.COMPLETED
     end
-    if repo.savedVars.activeQuestId == quest.id then
+    local wasActive = (repo.savedVars.activeQuestId == quest.id)
+    if wasActive then
         repo.savedVars.activeQuestId = nil
     end
     repo:InvalidateActiveTargetCache()
+    if wasActive and Addon.ImmersionManager then
+        Addon.ImmersionManager:OnActiveQuestEnded()
+    end
 end
 
 function QuestLifecycle:FinalizeFailedQuest(repo, quest)
@@ -138,10 +142,14 @@ function QuestLifecycle:FinalizeFailedQuest(repo, quest)
     if repo:GetQuestLifecycle(quest) == Addon.Constants.QUEST_LIFECYCLE.RECEIVED then
         quest.resolution = Addon.Constants.QUEST_RESOLUTION.FAILED
     end
-    if repo.savedVars and repo.savedVars.activeQuestId == quest.id then
+    local wasActive = (repo.savedVars and repo.savedVars.activeQuestId == quest.id)
+    if wasActive then
         repo.savedVars.activeQuestId = nil
     end
     repo:InvalidateActiveTargetCache()
+    if wasActive and Addon.ImmersionManager then
+        Addon.ImmersionManager:OnActiveQuestEnded()
+    end
     repo:NotifyListeners("QUEST_FAILED", quest)
 end
 
@@ -300,6 +308,9 @@ function QuestLifecycle:SetActiveQuest(repo, questId)
     if questId == nil then
         repo.savedVars.activeQuestId = nil
         repo:InvalidateActiveTargetCache()
+        if Addon.ImmersionManager then
+            Addon.ImmersionManager:OnActiveQuestEnded()
+        end
         repo:NotifyListeners("ACTIVE_QUEST_CHANGED", nil)
         return true
     end
@@ -382,6 +393,9 @@ function QuestLifecycle:ResetQuest(repo, questId, options)
     repo:InvalidateActiveTargetCache()
     repo:NotifyListeners("QUEST_RESET", q)
     if not shouldActivate and wasActive then
+        if Addon.ImmersionManager then
+            Addon.ImmersionManager:OnActiveQuestEnded()
+        end
         repo:NotifyListeners("ACTIVE_QUEST_CHANGED", nil)
     end
     return true
