@@ -94,9 +94,7 @@ end
 local function CollectValidDialogues(dialogues)
     local valid = {}
     if type(dialogues) ~= "table" then return valid end
-    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
     for _, dlg in ipairs(dialogues) do
-        if #valid >= maxNpcs then break end
         if type(dlg) == "table" and type(dlg.npcName) == "string" and dlg.npcName ~= "" then
             table.insert(valid, dlg)
         end
@@ -215,10 +213,8 @@ local function EncodeDialoguesList(dialogues)
     if type(dialogues) ~= "table" or #dialogues == 0 then
         return ""
     end
-    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
     local items = {}
     for _, d in ipairs(dialogues) do
-        if #items >= maxNpcs then break end
         if type(d) == "table" and type(d.npcName) == "string" and d.npcName ~= "" then
             local parts = {
                 EscapeField(d.npcName),
@@ -414,8 +410,7 @@ local function PackDiscoveriesBlock(buf, discoveries, defaultRad)
 end
 
 local function PackDialoguesBlock(buf, dialogues)
-    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
-    local count = math.min(#dialogues, maxNpcs)
+    local count = #dialogues
     BinaryCodec:WriteUVarint(buf, count)
     for idx = 1, count do
         local dlg = dialogues[idx]
@@ -426,8 +421,7 @@ local function PackDialoguesBlock(buf, dialogues)
 end
 
 local function PackDialogueCluesBlock(buf, dialogues, forceWrite)
-    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
-    local count = math.min(#dialogues, maxNpcs)
+    local count = #dialogues
     local hasPerNpcClue = forceWrite and true or false
     if not hasPerNpcClue then
         for idx = 1, count do

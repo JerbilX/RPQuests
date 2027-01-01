@@ -243,10 +243,8 @@ end
 function QuestDraftStore:CloneDialoguesList(dialogues, fallbackClue, preserveExecuted)
     local out = {}
     if type(dialogues) ~= "table" then return out end
-    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
     local fallback = type(fallbackClue) == "string" and fallbackClue or ""
     for _, d in ipairs(dialogues) do
-        if #out >= maxNpcs then break end
         if type(d) == "table" and type(d.npcName) == "string" and d.npcName ~= "" then
             local cleanName = Addon.QuestRepository:NormalizeName(d.npcName)
             if cleanName ~= "" then
@@ -561,10 +559,6 @@ end
 function QuestDraftStore:AddDraftDialogue(repo, npcName, zoneId, responseText, clueText, required, poiIndex, masterPoiCompleted, announcementMessage, mapId, x, y, mapName)
     local draft = self:GetDraft(repo)
     draft.dialogues = draft.dialogues or {}
-    local maxNpcs = (Addon.Constants and Addon.Constants.DIALOGUE and Addon.Constants.DIALOGUE.MAX_NPCS) or 4
-    if #draft.dialogues >= maxNpcs then
-        return nil, Addon.Locale:Get("ALERT_DIALOGUE_LIMIT", maxNpcs)
-    end
 
     local cleanName = repo:NormalizeName(npcName)
     if cleanName == "" then
