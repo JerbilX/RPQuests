@@ -309,6 +309,11 @@ function QuestMigration:GetCurrentSchemaVersion()
     return (schema and tonumber(schema.CURRENT_VERSION)) or 1
 end
 
+function QuestMigration:GetCurrentSettingsSchemaVersion()
+    local schema = Addon.Constants and Addon.Constants.SETTINGS_SCHEMA
+    return (schema and tonumber(schema.CURRENT_VERSION)) or 1
+end
+
 function QuestMigration:NeedsMigration(quest)
     return type(quest) == "table" and quest.needsMigration == true
 end
@@ -392,6 +397,57 @@ local function DeepCopyValue(val, seen)
         copy[DeepCopyValue(k, seen)] = DeepCopyValue(v, seen)
     end
     return copy
+end
+
+-- Sequential settings migrators keyed by source settingsSchemaVersion (vN -> vN+1).
+-- Accounts without settingsSchemaVersion start at version 0.
+QuestMigration.SETTINGS_MIGRATORS = QuestMigration.SETTINGS_MIGRATORS or {}
+
+QuestMigration.SETTINGS_MIGRATORS[0] = function(settings)
+    if settings.immersionDefaultsV2Applied ~= true then
+        settings.rpModeEnabled = true
+        settings.hideNpcIdentity = true
+    end
+    settings.immersionDefaultsApplied = nil
+    settings.immersionDefaultsV2Applied = nil
+end
+
+function QuestMigration:MigrateSettings(savedVars, defaultSettings)
+    if type(savedVars) ~= "table" then
+        error(string.format("RPQuest: MigrateSettings requires a savedVars table, got %s", type(savedVars)))
+    end
+    if type(defaultSettings) ~= "table" then
+        error(string.format("RPQuest: MigrateSettings requires a defaultSettings table, got %s", type(defaultSettings)))
+    end
+    if type(savedVars.settings) ~= "table" then
+        savedVars.settings = {}
+    end
+    local settings = savedVars.settings
+    for key, value in pairs(defaultSettings) do
+        if settings[key] == nil then
+            settings[key] = DeepCopyValue(value)
+        end
+    end
+
+    local targetVersion = self:GetCurrentSettingsSchemaVersion()
+    local version = math.floor(tonumber(savedVars.settingsSchemaVersion) or 0)
+    if version < 0 then
+        version = 0
+    end
+    if version > targetVersion then
+        error(string.format("RPQuest: settingsSchemaVersion %d exceeds supported version %d", version, targetVersion))
+    end
+    while version < targetVersion do
+        local migrator = self.SETTINGS_MIGRATORS[version]
+        if type(migrator) ~= "function" then
+            error(string.format("RPQuest: missing settings migrator for schema version %d", version))
+        end
+        migrator(settings)
+        version = version + 1
+        savedVars.settingsSchemaVersion = version
+    end
+    savedVars.settingsSchemaVersion = version
+    return version
 end
 
 local function IsDraftEmpty(draft)

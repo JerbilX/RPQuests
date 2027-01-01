@@ -27,6 +27,20 @@ local function BindDelegates(targetModule, methodNames)
     end
 end
 
+local function BuildDefaultSettings()
+    return {
+        autoDeleteMail = true,
+        autoAcceptMail = false,
+        autoOpenJournalOnReceive = true,
+        autoSendCompletionMail = true,
+        showSearchAreas = false,
+        showLocationAreas = false,
+        showDiscoveryAreas = false,
+        rpModeEnabled = true,
+        hideNpcIdentity = true,
+    }
+end
+
 function QuestRepository:GetDefaults()
     return {
         nextId = 1,
@@ -36,17 +50,7 @@ function QuestRepository:GetDefaults()
         migratedCharacterIds = {},
         worldProfiles = {},
         draft = Addon.QuestDraftStore:CreateDefaultDraft(),
-        settings = {
-            autoDeleteMail = true,
-            autoAcceptMail = false,
-            autoOpenJournalOnReceive = true,
-            autoSendCompletionMail = true,
-            showSearchAreas = false,
-            showLocationAreas = false,
-            showDiscoveryAreas = false,
-            rpModeEnabled = true,
-            hideNpcIdentity = true,
-        },
+        settings = BuildDefaultSettings(),
         uiState = {
             lastSectionKey = nil,
             lastSelectedQuestId = nil,
@@ -65,37 +69,17 @@ function QuestRepository:MigrateCharacterSavedVars(rawRoot, displayName, savedVa
     return Addon.QuestMigration:MigrateCharacterSavedVars(rawRoot, displayName, savedVars, currentCharId)
 end
 
+function QuestRepository:MigrateSettings(savedVars, defaultSettings)
+    return Addon.QuestMigration:MigrateSettings(savedVars, defaultSettings)
+end
+
 function QuestRepository:Initialize(savedVars)
     self.savedVars = savedVars or self:GetDefaults()
     self.savedVars.nextId = self.savedVars.nextId or 1
     self.savedVars.quests = self.savedVars.quests or {}
     self.savedVars.ingestedMailIds = self.savedVars.ingestedMailIds or {}
     self.savedVars.worldProfiles = self.savedVars.worldProfiles or {}
-    if type(self.savedVars.settings) ~= "table" then
-        self.savedVars.settings = {}
-    end
-    local defaultSettings = {
-        autoDeleteMail = true,
-        autoAcceptMail = false,
-        autoOpenJournalOnReceive = true,
-        autoSendCompletionMail = true,
-        showSearchAreas = false,
-        showLocationAreas = false,
-        showDiscoveryAreas = false,
-        rpModeEnabled = true,
-        hideNpcIdentity = true,
-    }
-    for k, v in pairs(defaultSettings) do
-        if self.savedVars.settings[k] == nil then
-            self.savedVars.settings[k] = v
-        end
-    end
-    if not self.savedVars.settings.immersionDefaultsV2Applied then
-        self.savedVars.settings.rpModeEnabled = true
-        self.savedVars.settings.hideNpcIdentity = true
-        self.savedVars.settings.immersionDefaultsApplied = nil
-        self.savedVars.settings.immersionDefaultsV2Applied = true
-    end
+    self:MigrateSettings(self.savedVars, BuildDefaultSettings())
     self.savedVars.draft = Addon.QuestDraftStore:EnsureDraft(self.savedVars.draft)
     self._questById = {}
     self._shareCodeCache = {}
