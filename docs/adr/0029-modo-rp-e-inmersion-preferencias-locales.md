@@ -45,3 +45,4 @@ Siguiendo `ADR-0014` (`recommendHideMapAreas` vs. preferencias locales en `Saved
   * Solo aplica al cliente local con `RPQuest` instalado.
   * Addons de terceros de *unit frames* que lean `GetUnitName("reticleover")` directamente quedan fuera de alcance.
   * `TopLevelWindow:SetDrawWhenGuiHidden` figura como `private` en la referencia API de EsoUI; su comportamiento exacto debe verificarse en pruebas en vivo (`/reloadui`).
+  * `EVENT_PLAYER_DEACTIVATED` también se dispara durante pantallas de carga / cambios de zona; restaurar la GUI y limpiar `rpModeEnabled` ante este evento prioriza evitar dejar la interfaz oculta accidentalmente tras transiciones o recargas.
