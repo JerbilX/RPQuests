@@ -4938,4 +4938,75 @@ return function(T)
         tab.detailScrollChild = prevScrollChild
     end)
 
+    RunTest("Issue #571: DetailPane wraps long detailStatus warnings and resizes height dynamically", function()
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+
+        local origNumZones = mockState.numZones
+        local origZoneIdToIndex = mockState.zoneIdToIndex
+        local origPoisPerZone = mockState.poisPerZone
+        local origLockedZones = mockState.lockedZones
+        local origDiscoveredPois = mockState.discoveredPois
+
+        mockState.numZones = 3
+        mockState.zoneIdToIndex = { [202] = 2 }
+        mockState.poisPerZone = { [2] = 3 }
+        mockState.lockedZones = {}
+        mockState.discoveredPois = { [2] = { [1] = false } }
+
+        AssertEqual(tab.detailStatus:GetWrapMode(), TEXT_WRAP_MODE_TRUNCATE, "detailStatus explicitly enables word wrapping")
+        AssertEqual(tab.detailStatus:GetWidth(), 500, "detailStatus stays within panel width clear of scrollbar")
+
+        local function AddReceivedQuest(id, masterPoiCompleted)
+            local q = repo:BuildQuestRecord(id, "Phasing Warning " .. id, "Desc", {
+                { name = "Guard", zoneId = 202, poiIndex = 1, masterPoiCompleted = masterPoiCompleted, currentCount = 0, requiredCount = 1 },
+            }, { mapId = 1, zoneId = 202 }, RPQuest.Constants.QUEST_ROLE.RECEIVED)
+            table.insert(repo.savedVars.quests, q)
+            repo._questById[id] = q
+            return q
+        end
+
+        AddReceivedQuest(57101, false)
+        tab:SelectQuest(57101)
+        tab:Refresh()
+        local shortHeight = tab.detailStatus:GetHeight()
+
+        AddReceivedQuest(57102, true)
+        tab:SelectQuest(57102)
+        tab:Refresh()
+        local warning = RPQuest.Locale:Get("PREFLIGHT_WARN_PHASING_MISMATCH")
+        AssertTrue(tab.detailStatus:GetText():find(warning, 1, true) ~= nil, "detailStatus keeps full phasing mismatch warning text")
+        local longHeight = tab.detailStatus:GetHeight()
+        AssertTrue(longHeight > shortHeight, "detailStatus height grows for wrapped warning text")
+        AssertTrue(longHeight > 48, "detailStatus height accounts for soft-wrapped lines beyond explicit newlines")
+        AssertEqual(tab.detailStatus:GetWidth(), 500, "wrapped status keeps constrained width")
+
+        local fromOk, fromPt, fromRelTo, fromRelPt, fromOffX, fromOffY = tab.detailFrom:GetAnchor(1)
+        AssertTrue(fromOk, "detailFrom has anchor")
+        AssertEqual(fromPt, TOPLEFT, "detailFrom anchored at TOPLEFT")
+        AssertEqual(fromRelTo, tab.detailStatus, "detailFrom anchors below detailStatus")
+        AssertEqual(fromRelPt, BOTTOMLEFT, "detailFrom uses detailStatus BOTTOMLEFT")
+        AssertEqual(fromOffX, 0, "detailFrom X offset is 0")
+        AssertEqual(fromOffY, 6, "detailFrom keeps 6px gap after resized status")
+
+        local locOk, locPt, locRelTo, locRelPt, locOffX, locOffY = tab.detailLocation:GetAnchor(1)
+        AssertTrue(locOk, "detailLocation has anchor")
+        AssertEqual(locPt, TOPLEFT, "detailLocation anchored at TOPLEFT")
+        AssertEqual(locRelTo, tab.detailFrom, "detailLocation anchors below detailFrom when no recipient")
+        AssertEqual(locRelPt, BOTTOMLEFT, "detailLocation uses detailFrom BOTTOMLEFT")
+        AssertEqual(locOffX, 0, "detailLocation X offset is 0")
+        AssertEqual(locOffY, 10, "detailLocation keeps 10px gap after From label")
+
+        mockState.numZones = origNumZones
+        mockState.zoneIdToIndex = origZoneIdToIndex
+        mockState.poisPerZone = origPoisPerZone
+        mockState.lockedZones = origLockedZones
+        mockState.discoveredPois = origDiscoveredPois
+    end)
+
 end

@@ -259,6 +259,7 @@ read_globals = {
     "TEXT_ALIGN_RIGHT",
     "TEXT_ALIGN_TOP",
     "TEXT_WRAP_MODE_ELLIPSIS",
+    "TEXT_WRAP_MODE_TRUNCATE",
     "TOP",
     "LEFT",
     "RIGHT",
