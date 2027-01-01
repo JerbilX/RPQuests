@@ -657,6 +657,78 @@ return function(T)
         IM:SetHideNpcIdentityEnabled(false)
     end)
 
+    RunTest("Issue #576: RP mode keybind updates open journal checkbox and label without requiring Refresh", function()
+        local repo = RPQuest.QuestRepository
+        repo:Initialize(repo:GetDefaults())
+        local q = CreateActiveQuest(repo, "Keybind Sync Quest")
+        RPQuest.ImmersionManager:Initialize()
+        RPQuest.ImmersionManager:SetRpModeEnabled(false)
+
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:SelectQuest(q.id)
+        tab:Refresh()
+        AssertEqual(ZO_CheckButton_IsChecked(tab.rpModeRow._chk), false, "RP mode checkbox starts off")
+        AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_OFF"), "RP mode label starts off")
+
+        AssertEqual(RPQuest:OnToggleRpModeKeybind(), true, "Keybind enables RP mode")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.rpModeRow._chk), true, "Keybind syncs open journal checkbox")
+        AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_ON"), "Keybind syncs open journal label")
+        AssertEqual(RPQuest:OnToggleRpModeKeybind(), false, "Keybind disables RP mode")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.rpModeRow._chk), false, "Keybind syncs open journal checkbox off")
+        AssertEqual(tab.rpModeRow._chk._labelText, RPQuest.Locale:Get("RP_MODE_STATE_OFF"), "Keybind syncs open journal label off")
+    end)
+
+    RunTest("Issue #576: restoring reticle context keeps previous hidden state when reticle points at empty space", function()
+        ResetNpcIdentityTestState()
+        local IM = RPQuest.ImmersionManager
+        IM:SetHideNpcIdentityEnabled(true)
+        mockState.reticleContextText = "Bandido"
+        RETICLE:TryHandlingInteraction()
+        AssertEqual(mockState.reticleContext:IsHidden(), true, "Reticle context hidden over NPC")
+        AssertEqual(mockState.reticleContext:GetText(), "", "Reticle context text cleared over NPC")
+
+        mockState.reticleExists = false
+        mockState.reticleIsPlayer = false
+        mockState.reticleContextText = ""
+        EVENT_MANAGER:FireEvent(EVENT_RETICLE_TARGET_CHANGED)
+        AssertEqual(mockState.reticleContext:IsHidden(), true, "Restoring with empty reticle keeps context hidden")
+        AssertEqual(mockState.reticleContext:GetText(), "Bandido", "Last suppressed text restored without being shown")
+    end)
+
+    RunTest("Issue #576: dialog title hook discards stale snapshot and shows new text when hideNpcIdentity is off", function()
+        ResetNpcIdentityTestState()
+        local IM = RPQuest.ImmersionManager
+        local writes = {}
+        local title = CreateControl("RPQuestTestDialogTitleDeactivate", GuiRoot, CT_LABEL)
+        local baseSetText = title.SetText
+        title.SetText = function(self, text)
+            table.insert(writes, text)
+            return baseSetText(self, text)
+        end
+        local previousTitleControl = INTERACTION.titleControl
+        INTERACTION.titleControl = title
+        IM:EnsureNpcIdentityHooks()
+        title:SetHidden(true)
+        mockState.interactExists = true
+        mockState.interactIsPlayer = false
+        mockState.interactName = "Herrero"
+        IM:SetHideNpcIdentityEnabled(true)
+        title:SetText("Herrero")
+        AssertEqual(title:IsHidden(), true, "Dialog title hidden for NPC")
+        AssertEqual(title:GetText(), "", "Dialog title cleared for NPC")
+
+        writes = {}
+        IM._hideNpcIdentity = false
+        title:SetText("Nuevo")
+        INTERACTION.titleControl = previousTitleControl
+        AssertEqual(title:GetText(), "Nuevo", "New dialog title text applied")
+        AssertEqual(title:IsHidden(), false, "Dialog title shown after hideNpcIdentity is off")
+        AssertEqual(#writes, 1, "Stale snapshot text is not rewritten before the new text")
+        AssertEqual(writes[1], "Nuevo", "Only the new text is written")
+    end)
+
     RunTest("Issue #581: nameplateSnapshot persists across reload and reticleover always restores visible for active target", function()
         ResetNpcIdentityTestState()
         local repo = RPQuest.QuestRepository

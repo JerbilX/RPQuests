@@ -386,6 +386,7 @@ function ImmersionManager:RestoreReticleContextControl(context)
     local state = reticleContextStates[context]
     if not state or not state.suppressed then return end
     reticleContextStates[context] = nil
+    local wasHidden = (IsControlHidden(context) == true)
     local restoreText = state.restoreText or ""
     local origSetText = reticleContextOrigSetText[context]
     if type(origSetText) == "function" then
@@ -394,7 +395,8 @@ function ImmersionManager:RestoreReticleContextControl(context)
         context:SetText(restoreText)
     end
     if context.SetHidden then
-        context:SetHidden(false)
+        local keepHidden = wasHidden and self._hideNpcIdentity and self._effectActive
+        context:SetHidden(keepHidden)
     end
 end
 
@@ -499,12 +501,9 @@ function ImmersionManager:EnsureReticleHooks()
             end
             return
         end
-        local state = reticleContextStates[ctrl]
-        if state and state.suppressed then
-            reticleContextStates[ctrl] = nil
-            if ctrl.SetHidden then
-                ctrl:SetHidden(false)
-            end
+        reticleContextStates[ctrl] = nil
+        if ctrl.SetHidden then
+            ctrl:SetHidden(false)
         end
         origSetText(ctrl, text)
     end)
@@ -526,7 +525,10 @@ function ImmersionManager:EnsureDialogTitleHooks()
                         return
                     end
                     if dialogTitleSnapshots[ctrl] then
-                        ImmersionManager:RestoreDialogTitleSnapshot(ctrl)
+                        dialogTitleSnapshots[ctrl] = nil
+                        if ctrl.SetHidden then
+                            ctrl:SetHidden(false)
+                        end
                     end
                     origSetText(ctrl, text)
                 end)
