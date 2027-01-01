@@ -124,7 +124,6 @@ read_globals = {
     "RequestOpenMailbox",
     "RequestReadMail",
     "SendMail",
-    "SetGuiHidden",
     "SetMapToPlayerLocation",
     "SetSetting",
     "SetWorldMapToId",

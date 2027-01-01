@@ -105,7 +105,7 @@ return function(T)
         AssertEqual(decodedOff.recommendRpMode, false, "recommendRpMode=false round-trips")
     end)
 
-    RunTest("Issue #572: ImmersionManager toggles SetGuiHidden and persists local rpModeEnabled", function()
+    RunTest("Issue #572/#577: ImmersionManager toggles HUD fragment SetHiddenForReason and persists local rpModeEnabled", function()
         local repo = RPQuest.QuestRepository
         repo:Initialize(repo:GetDefaults())
         RPQuest.ImmersionManager:Initialize()
@@ -116,19 +116,19 @@ return function(T)
         AssertEqual(RPQuest.ImmersionManager:SetRpModeEnabled(true), true, "SetRpModeEnabled(true) enables mode")
         AssertEqual(RPQuest.ImmersionManager:IsRpModeEnabled(), true, "RP mode reports enabled")
         AssertEqual(repo:GetSetting("rpModeEnabled"), true, "rpModeEnabled persisted in settings")
-        AssertEqual(mockState.guiHidden, true, "SetGuiHidden('ingame', true) applied")
-        AssertEqual(#mockState.guiHiddenCalls, 1, "SetGuiHidden called once on enable")
-        AssertEqual(mockState.guiHiddenCalls[1].usage, "ingame", "SetGuiHidden uses ingame usage")
-        AssertEqual(mockState.guiHiddenCalls[1].hidden, true, "SetGuiHidden hides GUI")
+        AssertEqual(mockState.guiHidden, true, "HUD fragment hidden via SetHiddenForReason")
+        AssertEqual(#mockState.guiHiddenCalls, 1, "SetHiddenForReason called once on enable")
+        AssertEqual(mockState.guiHiddenCalls[1].usage, "RPQuest_RpMode", "SetHiddenForReason uses RPQuest_RpMode reason")
+        AssertEqual(mockState.guiHiddenCalls[1].hidden, true, "SetHiddenForReason hides fragment")
 
         mockState.guiHiddenCalls = {}
         AssertEqual(RPQuest:OnToggleRpModeKeybind(), false, "Keybind toggles RP mode off")
         AssertEqual(RPQuest.ImmersionManager:IsRpModeEnabled(), false, "RP mode disabled after keybind")
         AssertEqual(repo:GetSetting("rpModeEnabled"), false, "rpModeEnabled persisted false after toggle")
-        AssertEqual(mockState.guiHidden, false, "SetGuiHidden('ingame', false) restored")
-        AssertEqual(#mockState.guiHiddenCalls, 1, "SetGuiHidden called once on disable")
-        AssertEqual(mockState.guiHiddenCalls[1].usage, "ingame", "SetGuiHidden restore uses ingame usage")
-        AssertEqual(mockState.guiHiddenCalls[1].hidden, false, "SetGuiHidden restore shows GUI")
+        AssertEqual(mockState.guiHidden, false, "HUD fragment restored via SetHiddenForReason")
+        AssertEqual(#mockState.guiHiddenCalls, 1, "SetHiddenForReason called once on disable")
+        AssertEqual(mockState.guiHiddenCalls[1].usage, "RPQuest_RpMode", "SetHiddenForReason restore uses RPQuest_RpMode reason")
+        AssertEqual(mockState.guiHiddenCalls[1].hidden, false, "SetHiddenForReason restore shows fragment")
     end)
 
     RunTest("Issue #572: ImmersionManager restores GUI on logout, deactivation, active mission end, or abandon", function()
@@ -224,15 +224,13 @@ return function(T)
         AssertEqual(mockState.guiHidden, false, "Detail toggle restores GUI")
     end)
 
-    RunTest("Issue #572: Announcements configures SetDrawWhenGuiHidden when available and tolerates missing method", function()
+    RunTest("Issue #577: Announcements never calls illegal SetDrawWhenGuiHidden and immersion rows align", function()
         local Announcements = RPQuest.Announcements
         local origControl = LORE_READER.control
         local called = 0
         LORE_READER.control = {
-            SetDrawWhenGuiHidden = function(_self, value)
-                if value == true then
-                    called = called + 1
-                end
+            SetDrawWhenGuiHidden = function()
+                called = called + 1
             end,
         }
         local quest = {
@@ -244,19 +242,17 @@ return function(T)
             dialogues = {},
         }
         AssertTrue(Announcements:ShowQuestParchment(quest, { autoOpen = false }) == true, "Quest parchment opens")
-        AssertEqual(called, 1, "LORE_READER control receives SetDrawWhenGuiHidden(true)")
-
-        LORE_READER.control = {}
-        AssertTrue(Announcements:ShowQuestParchment(quest, { autoOpen = false }) == true, "Quest parchment opens when control lacks SetDrawWhenGuiHidden")
+        AssertEqual(called, 0, "Announcements never calls SetDrawWhenGuiHidden")
         LORE_READER.control = origControl
 
         Announcements:ShowCoopTetherCountdown("Partner", 10)
-        AssertTrue(
-            Announcements._coopCountdownControl ~= nil
-                and Announcements._coopCountdownControl._drawWhenGuiHidden == true,
-            "RPQuest countdown top-level control draws when GUI hidden"
-        )
+        AssertTrue(Announcements._coopCountdownControl ~= nil, "RPQuest countdown top-level control created")
         Announcements:HideCoopTetherCountdown()
+
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        AssertEqual(tab.rpModeRow._label:GetWidth(), 150, "RP Mode label width is 150")
+        AssertEqual(tab.hideNpcIdentityRow._label:GetWidth(), 150, "Hide NPC Identity label width aligns at 150")
     end)
 
     local NAMEPLATE_IDS = {

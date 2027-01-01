@@ -33,14 +33,18 @@ local mockState = {
     scrollCalls = {},
     guiHidden = false,
     guiHiddenCalls = {},
+    hudFragmentReasons = {},
 }
 
 _G.RPQuestTestState = mockState
 
-SetGuiHidden = function(usage, hidden)
-    mockState.guiHidden = hidden == true
-    table.insert(mockState.guiHiddenCalls, { usage = usage, hidden = hidden == true })
-end
+COMPASS_FRAME_FRAGMENT = {
+    SetHiddenForReason = function(_self, reason, hidden)
+        mockState.hudFragmentReasons[reason] = hidden == true
+        mockState.guiHidden = hidden == true
+        table.insert(mockState.guiHiddenCalls, { usage = reason, hidden = hidden == true })
+    end,
+}
 
 UNIT_REACTION_HOSTILE = 1
 UNIT_REACTION_NEUTRAL = 2

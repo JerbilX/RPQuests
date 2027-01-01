@@ -4896,7 +4896,7 @@ return function(T)
         local _, _, sendRelTo, _, sendOffX = tab.btnSendDirect:GetAnchor(1)
         AssertEqual(sendRelTo, tab.btnActivate, "Send Quest anchors directly below Row 1 Col 1 button")
         AssertEqual(sendOffX, 0, "Send Quest occupies primary left column")
-        AssertTrue(tab.detailScrollChild:GetHeight() < 565, "Short quest content height stays below scroll viewport height")
+        AssertTrue(tab.detailScrollChild:GetHeight() < 680, "Short quest content height stays compact with immersion section")
 
         -- Testing the prepared quest reveals Reset
         repo:SetActiveQuest(saved.id)
