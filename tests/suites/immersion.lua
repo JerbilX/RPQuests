@@ -144,12 +144,15 @@ return function(T)
         AssertEqual(RPQuest.ImmersionManager:IsRpModeEnabled(), false, "Logout disables RP mode")
         AssertEqual(repo:GetSetting("rpModeEnabled"), false, "Logout clears rpModeEnabled")
 
-        -- Player deactivated / UI reload
+        -- Player deactivated / loading screen: temporarily restores GUI, preserves rpModeEnabled across reloadui/zoning
         RPQuest.ImmersionManager:SetRpModeEnabled(true)
         AssertEqual(mockState.guiHidden, true, "GUI hidden before player deactivated")
         EVENT_MANAGER:FireEvent(EVENT_PLAYER_DEACTIVATED)
-        AssertEqual(mockState.guiHidden, false, "Player deactivated restores GUI")
-        AssertEqual(RPQuest.ImmersionManager:IsRpModeEnabled(), false, "Player deactivated disables RP mode")
+        AssertEqual(mockState.guiHidden, false, "Player deactivated temporarily restores GUI")
+        AssertEqual(RPQuest.ImmersionManager:IsRpModeEnabled(), true, "Player deactivated preserves RP mode setting")
+        AssertEqual(repo:GetSetting("rpModeEnabled"), true, "Player deactivated preserves rpModeEnabled in SavedVariables")
+        EVENT_MANAGER:FireEvent(EVENT_PLAYER_ACTIVATED)
+        AssertEqual(mockState.guiHidden, true, "Player activated re-applies RP mode")
 
         -- Deactivating active quest
         local q1 = CreateActiveQuest(repo, "Active One")
@@ -288,7 +291,7 @@ return function(T)
         mockState.gamepadInteractTitle._text = ""
         mockState.gamepadInteractTitle:SetHidden(false)
         for index, id in ipairs(NAMEPLATE_IDS) do
-            mockState.nameplateSettings[id] = 10 + index
+            mockState.nameplateSettings[id] = tostring(10 + index)
         end
         mockState.settingCalls = {}
     end
@@ -384,7 +387,7 @@ return function(T)
         local IM = RPQuest.ImmersionManager
         local originals = {}
         for index, id in ipairs(NAMEPLATE_IDS) do
-            originals[id] = 20 + index
+            originals[id] = tostring(20 + index)
             mockState.nameplateSettings[id] = originals[id]
         end
         mockState.settingCalls = {}
@@ -392,7 +395,7 @@ return function(T)
         AssertEqual(IM:SetHideNpcIdentityEnabled(true), true, "SetHideNpcIdentityEnabled(true) enables hide NPC identity")
         AssertEqual(RPQuest.QuestRepository:GetSetting("hideNpcIdentity"), true, "hideNpcIdentity persisted true")
         for _, id in ipairs(NAMEPLATE_IDS) do
-            AssertEqual(mockState.nameplateSettings[id], NAMEPLATE_CHOICE_NEVER, "Nameplate setting set to NEVER for id " .. tostring(id))
+            AssertEqual(mockState.nameplateSettings[id], tostring(NAMEPLATE_CHOICE_NEVER), "Nameplate setting set to string NEVER for id " .. tostring(id))
         end
 
         local getSeen = {}
@@ -401,7 +404,7 @@ return function(T)
             if call.settingType == SETTING_TYPE_NAMEPLATES then
                 if call.op == "GetSetting" then
                     getSeen[call.settingId] = true
-                elseif call.op == "SetSetting" and call.value == NAMEPLATE_CHOICE_NEVER then
+                elseif call.op == "SetSetting" and call.value == tostring(NAMEPLATE_CHOICE_NEVER) then
                     AssertTrue(getSeen[call.settingId] == true, "GetSetting called before SetSetting NEVER for id " .. tostring(call.settingId))
                     setNeverSeen[call.settingId] = true
                 end
@@ -522,7 +525,7 @@ return function(T)
         local function AssertNpcIdentityRestored(messagePrefix)
             AssertEqual(repo:GetSetting("hideNpcIdentity"), false, messagePrefix .. " clears local hideNpcIdentity")
             for index, id in ipairs(NAMEPLATE_IDS) do
-                AssertEqual(mockState.nameplateSettings[id], 10 + index, messagePrefix .. " restores nameplates")
+                AssertEqual(mockState.nameplateSettings[id], tostring(10 + index), messagePrefix .. " restores nameplates")
             end
             AssertEqual(mockState.reticleFrame.nameLabel:IsHidden(), false, messagePrefix .. " restores reticleover frame")
             AssertEqual(mockState.reticleContext:IsHidden(), false, messagePrefix .. " restores reticle context")
@@ -534,7 +537,14 @@ return function(T)
 
         IM:SetHideNpcIdentityEnabled(true)
         EVENT_MANAGER:FireEvent(EVENT_PLAYER_DEACTIVATED)
-        AssertNpcIdentityRestored("Player deactivated")
+        AssertEqual(repo:GetSetting("hideNpcIdentity"), true, "Player deactivated preserves hideNpcIdentity in SavedVariables")
+        for index, id in ipairs(NAMEPLATE_IDS) do
+            AssertEqual(mockState.nameplateSettings[id], tostring(10 + index), "Player deactivated temporarily restores nameplates")
+        end
+        EVENT_MANAGER:FireEvent(EVENT_PLAYER_ACTIVATED)
+        for _, id in ipairs(NAMEPLATE_IDS) do
+            AssertEqual(mockState.nameplateSettings[id], tostring(NAMEPLATE_CHOICE_NEVER), "Player activated re-applies nameplates hidden")
+        end
 
         local q1 = CreateActiveQuest(repo, "NPC Active One")
         IM:SetHideNpcIdentityEnabled(true)

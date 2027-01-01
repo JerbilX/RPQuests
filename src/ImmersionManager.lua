@@ -8,9 +8,15 @@ local ImmersionManager = Addon.ImmersionManager
 local EVENT_LISTENER_NAME = "RPQuest_ImmersionManager"
 
 local RETICLE_FRAME_FIELDS = {
+    { key = "frame", preferHide = false },
     { key = "nameLabel", preferHide = false },
     { key = "healthBar", preferHide = true },
     { key = "levelLabel", preferHide = false },
+}
+local RETICLE_FRAME_HOOK_METHODS = {
+    "UpdateName",
+    "RefreshControls",
+    "SetHidden",
 }
 local RETICLE_HOOK_METHODS = {
     "TryHandlingInteraction",
@@ -18,6 +24,8 @@ local RETICLE_HOOK_METHODS = {
     "UpdateInteractText",
 }
 
+local hookedReticleFrame = nil
+local hookedReticleFrameMethods = {}
 local hookedReticle = nil
 local hookedReticleMethods = {}
 local hookedReticleContext = nil
@@ -121,13 +129,25 @@ function ImmersionManager:Initialize()
         self._logoutHandler = self._logoutHandler or function()
             self:OnSessionEnded()
         end
+        self._deactivatedHandler = self._deactivatedHandler or function()
+            self:OnPlayerDeactivated()
+        end
+        self._activatedHandler = self._activatedHandler or function()
+            self:OnPlayerActivated()
+        end
         self._reticleTargetHandler = self._reticleTargetHandler or function()
             self:RefreshReticleFrame()
             self:RefreshReticleContext()
         end
+        self._chatterBeginHandler = self._chatterBeginHandler or function()
+            self:EnsureDialogTitleHooks()
+            self:RefreshDialogTitle()
+        end
         EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_LOGOUT_DEFERRED, self._logoutHandler)
-        EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_PLAYER_DEACTIVATED, self._logoutHandler)
+        EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_PLAYER_DEACTIVATED, self._deactivatedHandler)
+        EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_PLAYER_ACTIVATED, self._activatedHandler)
         EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_RETICLE_TARGET_CHANGED, self._reticleTargetHandler)
+        EVENT_MANAGER:RegisterForEvent(EVENT_LISTENER_NAME, EVENT_CHATTER_BEGIN, self._chatterBeginHandler)
         self._eventsRegistered = true
     end
     self:EnsureNpcIdentityHooks()
@@ -204,9 +224,10 @@ end
 function ImmersionManager:ApplyNameplateHidden()
     if self._nameplateSnapshot then return end
     local snapshot = {}
+    local neverValue = tostring(NAMEPLATE_CHOICE_NEVER)
     for _, settingId in ipairs(Addon.Constants.IMMERSION.NAMEPLATE_TYPES) do
         snapshot[settingId] = GetSetting(SETTING_TYPE_NAMEPLATES, settingId)
-        SetSetting(SETTING_TYPE_NAMEPLATES, settingId, NAMEPLATE_CHOICE_NEVER)
+        SetSetting(SETTING_TYPE_NAMEPLATES, settingId, neverValue)
     end
     self._nameplateSnapshot = snapshot
 end
@@ -216,7 +237,7 @@ function ImmersionManager:RestoreNameplates()
     if not snapshot then return end
     self._nameplateSnapshot = nil
     for _, settingId in ipairs(Addon.Constants.IMMERSION.NAMEPLATE_TYPES) do
-        SetSetting(SETTING_TYPE_NAMEPLATES, settingId, snapshot[settingId])
+        SetSetting(SETTING_TYPE_NAMEPLATES, settingId, tostring(snapshot[settingId]))
     end
 end
 
@@ -430,7 +451,27 @@ function ImmersionManager:EnsureDialogTitleHooks()
     end
 end
 
+function ImmersionManager:EnsureReticleFrameHooks()
+    local frame = UNIT_FRAMES and UNIT_FRAMES:GetFrame("reticleover")
+    if not frame then return end
+    if hookedReticleFrame ~= frame then
+        hookedReticleFrame = frame
+        hookedReticleFrameMethods = {}
+    end
+    for _, methodName in ipairs(RETICLE_FRAME_HOOK_METHODS) do
+        if type(frame[methodName]) == "function" and not hookedReticleFrameMethods[methodName] then
+            hookedReticleFrameMethods[methodName] = true
+            ZO_PostHook(frame, methodName, function()
+                if ImmersionManager._hideNpcIdentity and ImmersionManager:IsReticleOverNpc() then
+                    ImmersionManager:ApplyReticleFrameHidden(frame)
+                end
+            end)
+        end
+    end
+end
+
 function ImmersionManager:EnsureNpcIdentityHooks()
+    self:EnsureReticleFrameHooks()
     self:EnsureReticleHooks()
     self:EnsureDialogTitleHooks()
 end
@@ -496,6 +537,20 @@ function ImmersionManager:OnActiveQuestEnded()
         self:SetHideNpcIdentityEnabled(false)
     end
     return false
+end
+
+function ImmersionManager:OnPlayerDeactivated()
+    self:RestoreGuiHidden()
+    self:RestoreNpcIdentity()
+end
+
+function ImmersionManager:OnPlayerActivated()
+    if self._rpModeEnabled then
+        self:ApplyRpMode()
+    end
+    if self._hideNpcIdentity then
+        self:ApplyNpcIdentity()
+    end
 end
 
 function ImmersionManager:OnSessionEnded()
