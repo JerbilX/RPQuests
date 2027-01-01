@@ -309,6 +309,7 @@ local function BuildQuestPayloadString(quest)
     local targetY = hasTargets and (quest.targetY or (firstTarget and firstTarget.targetY)) or 0.5
     local recommendHide = (quest.recommendHideMapAreas ~= nil) and (quest.recommendHideMapAreas == true) or (quest.hideMapArea == true)
     local recommendRpMode = (quest.recommendRpMode == true)
+    local recommendHideNpcIdentity = (quest.recommendHideNpcIdentity == true)
     local stealthMode = ResolveStealthMode(quest)
     local modes = Addon.Constants.STEALTH_MODE
     local stealthSig = (stealthMode == modes.REQUIRED and "2") or (stealthMode == modes.OPTIONAL and "1") or "0"
@@ -332,6 +333,7 @@ local function BuildQuestPayloadString(quest)
         EncodeDialoguesList(quest.dialogues),
         EscapeField((type(quest.language) == "string" and quest.language ~= "" and quest.language:lower()) or GetClientLanguage()),
         recommendRpMode and "1" or "0",
+        recommendHideNpcIdentity and "1" or "0",
     }
 
     local questIcon = Addon.QuestDraftStore and Addon.QuestDraftStore:NormalizeQuestIcon(quest.icon) or nil
@@ -839,6 +841,7 @@ local function UnpackQuestBinary(data)
         parchmentEnabled = false,
         parchmentMedium = Addon.QuestDraftStore and Addon.QuestDraftStore:NormalizeParchmentMedium(nil) or "scroll",
         recommendRpMode = false,
+        recommendHideNpcIdentity = false,
         decodedFlow = {},
     }
     local ctx = {
@@ -877,6 +880,7 @@ local function UnpackQuestBinary(data)
         targetY = (#sections.targets > 0) and (targetsResult.targetY or areaCenterY) or nil,
         recommendHideMapAreas = header.hideMapArea,
         recommendRpMode = extState.recommendRpMode == true,
+        recommendHideNpcIdentity = extState.recommendHideNpcIdentity == true,
         allowCoop = extState.allowCoop,
         parchmentEnabled = extState.parchmentEnabled,
         parchmentMedium = extState.parchmentMedium,

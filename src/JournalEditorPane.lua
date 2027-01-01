@@ -249,7 +249,7 @@ function EditorPane.Build(tab, parent)
     local flowSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.flow, 120)
     EditorSections.BuildFlowSection(tab, flowSec.body, panelName)
 
-    local rulesSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.rules, 170)
+    local rulesSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.rules, 206)
     EditorSections.BuildRulesSection(tab, rulesSec.body, panelName)
 
     local presSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.presentation, 204)
@@ -1372,6 +1372,9 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     if tab.chkRecommendRpMode then
         ZO_CheckButton_SetCheckState(tab.chkRecommendRpMode, draft.recommendRpMode == true)
+    end
+    if tab.chkRecommendHideNpcIdentity then
+        ZO_CheckButton_SetCheckState(tab.chkRecommendHideNpcIdentity, draft.recommendHideNpcIdentity == true)
     end
     local questParchEnabled = (draft.parchmentEnabled == true)
     if tab.chkParchmentEnabled then

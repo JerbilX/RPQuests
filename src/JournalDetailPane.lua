@@ -280,6 +280,33 @@ local function CreateRpModeRow(contentParent, name)
     return row
 end
 
+local function CreateHideNpcIdentityRow(contentParent, name)
+    local row = WINDOW_MANAGER:CreateControl(name, contentParent, CT_CONTROL)
+    row:SetDimensions(495, 24)
+    row:SetHidden(true)
+
+    local label = WINDOW_MANAGER:CreateControl(name .. "_Label", row, CT_LABEL)
+    label:SetDimensions(190, 22)
+    label:SetAnchor(LEFT, row, LEFT, 0, 0)
+    if label.SetFont then label:SetFont("ZoFontWinH4") end
+    if label.SetColor then label:SetColor(0.77, 0.76, 0.62, 1) end
+    label:SetText(Addon.Locale:Get("HIDE_NPC_IDENTITY_ROW"))
+    row._label = label
+
+    local chk = Addon.JournalWidgets.CreateCheckButton(name .. "_Chk", row, "", function(isChecked)
+        if Addon.ImmersionManager then
+            Addon.ImmersionManager:SetHideNpcIdentityEnabled(isChecked)
+        end
+        ZO_CheckButton_SetLabelText(
+            row._chk,
+            Addon.Locale:Get(isChecked and "HIDE_NPC_IDENTITY_STATE_ON" or "HIDE_NPC_IDENTITY_STATE_OFF")
+        )
+    end)
+    chk:SetAnchor(LEFT, label, RIGHT, 12, 0)
+    row._chk = chk
+    return row
+end
+
 local function BuildDetailImmersionControls(tab, contentParent, panelName)
     local immersionHeader = CreateDetailLabel(contentParent, panelName .. "_DetailImmersionHeader", 500, 24, "ZoFontWinH3", contentParent, TOPLEFT, 0, 0)
     if immersionHeader.SetColor then immersionHeader:SetColor(1, 1, 1, 1) end
@@ -289,6 +316,7 @@ local function BuildDetailImmersionControls(tab, contentParent, panelName)
     tab.detailImmersionHeader = immersionHeader
 
     tab.rpModeRow = CreateRpModeRow(contentParent, panelName .. "_RpModeRow")
+    tab.hideNpcIdentityRow = CreateHideNpcIdentityRow(contentParent, panelName .. "_HideNpcIdentityRow")
 end
 
 local function BuildDetailActionButtons(tab, contentParent, panelName)
@@ -924,6 +952,7 @@ local function RenderEmptyDetailPane(tab)
     if tab.mapMarkerDiscoveryRow then tab.mapMarkerDiscoveryRow:SetHidden(true) end
     if tab.detailImmersionHeader then tab.detailImmersionHeader:SetHidden(true) end
     if tab.rpModeRow then tab.rpModeRow:SetHidden(true) end
+    if tab.hideNpcIdentityRow then tab.hideNpcIdentityRow:SetHidden(true) end
     tab.btnActivate:SetHidden(true)
     if tab.btnComplete then tab.btnComplete:SetHidden(true) end
     if tab.btnShareCoop then tab.btnShareCoop:SetHidden(true) end

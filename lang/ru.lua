@@ -451,4 +451,10 @@ RPQuest.Locales["ru"] = {
     OPT_RECOMMEND_RP_MODE = "Рекомендовать игроку RP-режим",
     DETAIL_RP_MODE_RECOMMENDED = "Показывать RP-режим: рекомендуется",
     MASTER_RP_MODE_RECOMMENDED = "• RP-режим: Рекомендовать скрыть интерфейс",
+    HIDE_NPC_IDENTITY_ROW = "Скрыть личности NPC",
+    HIDE_NPC_IDENTITY_STATE_ON = "Вкл.",
+    HIDE_NPC_IDENTITY_STATE_OFF = "Выкл.",
+    OPT_RECOMMEND_HIDE_NPC_IDENTITY = "Рекомендовать игроку скрывать личности NPC",
+    DETAIL_HIDE_NPC_IDENTITY_RECOMMENDED = "Скрыть личности NPC: рекомендуется",
+    MASTER_HIDE_NPC_IDENTITY_RECOMMENDED = "• Скрыть личности NPC: Рекомендовать скрыть имена и метки NPC",
 }

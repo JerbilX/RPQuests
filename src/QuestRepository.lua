@@ -45,6 +45,7 @@ function QuestRepository:GetDefaults()
             showLocationAreas = false,
             showDiscoveryAreas = false,
             rpModeEnabled = false,
+            hideNpcIdentity = false,
         },
         uiState = {
             lastSectionKey = nil,
@@ -82,6 +83,7 @@ function QuestRepository:Initialize(savedVars)
         showLocationAreas = false,
         showDiscoveryAreas = false,
         rpModeEnabled = false,
+        hideNpcIdentity = false,
     }
     for k, v in pairs(defaultSettings) do
         if self.savedVars.settings[k] == nil then
