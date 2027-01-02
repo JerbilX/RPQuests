@@ -21,7 +21,7 @@ Addon.Constants = {
     METADATA = {
         NAME = "RPQuest",
         TITLE = "RPQuest",
-        VERSION = "2.5.15",
+        VERSION = "2.5.16",
         AUTHOR = "JerbilX",
     },
     QUEST_SCHEMA = {

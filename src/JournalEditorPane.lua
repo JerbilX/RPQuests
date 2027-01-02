@@ -7,6 +7,7 @@
 -- Ref: docs/adr/0016-limites-texto-y-entidades-presupuesto-correo.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 -- Ref: docs/adr/0026-flujo-ordenado-multi-mapa-y-resolucion-de-mapa-por-paso.md
+-- Ref: docs/adr/0031-consolidacion-elecciones-irreversibles-feed-y-pergaminos.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -1296,7 +1297,7 @@ local DIALOGUE_ACCORDIONS = {
         localeKey = "LABEL_DIALOGUE_ACCORDION_DIALOGUE",
     },
     vampire = {
-        fullHeight = 204,
+        fullHeight = 240,
         openKey = "dlgVampireIsOpen",
         containerKey = "dlgVampireBodyContainer",
         btnKey = "btnDlgVampireAccordion",
@@ -1311,16 +1312,42 @@ local DIALOGUE_ACCORDIONS = {
     },
 }
 
-local function IsDialogueSubTabConfigured(selectedDlg, key)
+local PARCHMENT_CHOICE_FULL_HEIGHT = 296
+local PARCHMENT_SINGLE_FULL_HEIGHT = 264
+
+local function FormatParchmentOptionLabel(localeKey, isSelected, hasParchment)
+    local label = Addon.Locale:Get(localeKey)
+    if isSelected then
+        label = "|cFFD878" .. label .. "|r"
+    end
+    if hasParchment then
+        label = label .. " |t16:16:/esoui/art/cadwell/check.dds|t"
+    end
+    return label
+end
+
+local function IsDialogueSubTabConfigured(selectedDlg, key, tab)
     if not selectedDlg then return false end
     if key == "main" then
         local clue = (selectedDlg.clue or ""):gsub("^%s+", ""):gsub("%s+$", "")
         local resp = (selectedDlg.response or ""):gsub("^%s+", ""):gsub("%s+$", "")
         return clue ~= "" or resp ~= ""
     elseif key == "vampire" then
+        if tab and tab.selectedDialogueIndex then
+            local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft()
+            local _, entryA = EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
+            local target = entryA or selectedDlg
+            return target.vampireAltEnabled == true
+        end
         return selectedDlg.vampireAltEnabled == true
     elseif key == "parchment" then
-        return selectedDlg.parchmentEnabled == true
+        if selectedDlg.parchmentEnabled == true then return true end
+        if tab and tab.selectedDialogueIndex then
+            local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft()
+            local _, entryA, _, entryB = EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
+            return (entryA and entryA.parchmentEnabled == true) or (entryB and entryB.parchmentEnabled == true)
+        end
+        return false
     end
     return false
 end
@@ -1346,7 +1373,7 @@ local function ApplyDialogueSubTab(tab, activeKey, selectedDlg)
         end
         local btn = tab[cfg.btnKey]
         if btn then
-            local checkMarkup = IsDialogueSubTabConfigured(selectedDlg, key)
+            local checkMarkup = IsDialogueSubTabConfigured(selectedDlg, key, tab)
                 and " |t16:16:/esoui/art/cadwell/check.dds|t"
                 or ""
             local label = Addon.Locale:Get(cfg.localeKey)
@@ -1430,13 +1457,19 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         Addon.JournalWidgets.SetToggleState(tab.chkDlgIsChoice, hasChoiceGroup)
         ZO_CheckButton_SetEnableState(tab.chkDlgIsChoice, selectedDlg ~= nil)
     end
+    local _, pairA, _, pairB = EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
     local entryB = nil
     if selectedDlg and hasChoiceGroup then
-        local _, _, _, foundB = EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
-        entryB = foundB
+        entryB = pairB
     end
     local showChoicePair = (hasChoiceGroup and entryB ~= nil)
     DIALOGUE_ACCORDIONS.main.fullHeight = showChoicePair and CHOICE_PAIR_FULL_HEIGHT or SINGLE_DLG_FULL_HEIGHT
+    if not showChoicePair then
+        tab.dlgParchmentChoice = "A"
+    end
+    local parchmentChoice = (showChoicePair and tab.dlgParchmentChoice == "B") and "B" or "A"
+    local parchmentDlg = (parchmentChoice == "B") and pairB or (pairA or selectedDlg)
+    DIALOGUE_ACCORDIONS.parchment.fullHeight = showChoicePair and PARCHMENT_CHOICE_FULL_HEIGHT or PARCHMENT_SINGLE_FULL_HEIGHT
     if tab.dlgResponseBg then
         tab.dlgResponseBg:SetDimensions(510, showChoicePair and 86 or Addon.JournalWidgets.MULTILINE_EDIT_HEIGHT)
         tab.dlgResponseBg:ClearAnchors()
@@ -1466,23 +1499,52 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         tab.dlgAnnouncementBg:ClearAnchors()
         tab.dlgAnnouncementBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, showChoicePair and 408 or 290)
     end
-    local dlgVampireEnabled = (selectedDlg ~= nil and selectedDlg.vampireAltEnabled == true)
-    local dlgParchEnabled = (selectedDlg ~= nil and selectedDlg.parchmentEnabled == true)
+    local dlgVampireEnabled = (pairA ~= nil and pairA.vampireAltEnabled == true)
+    local dlgParchEnabled = (parchmentDlg ~= nil and parchmentDlg.parchmentEnabled == true)
+
+    local showParchmentChoice = showChoicePair
+    local choiceOffset = showParchmentChoice and 32 or 0
+    if tab.btnDlgParchmentOptionA then
+        tab.btnDlgParchmentOptionA:SetHidden(not showParchmentChoice)
+        tab.btnDlgParchmentOptionA:SetText(FormatParchmentOptionLabel(
+            "BTN_DIALOGUE_OPTION_A",
+            parchmentChoice == "A",
+            pairA ~= nil and pairA.parchmentEnabled == true
+        ))
+        tab.btnDlgParchmentOptionA:SetAlpha(parchmentChoice == "A" and 1.0 or 0.72)
+    end
+    if tab.btnDlgParchmentOptionB then
+        tab.btnDlgParchmentOptionB:SetHidden(not showParchmentChoice)
+        tab.btnDlgParchmentOptionB:SetText(FormatParchmentOptionLabel(
+            "BTN_DIALOGUE_OPTION_B",
+            parchmentChoice == "B",
+            pairB ~= nil and pairB.parchmentEnabled == true
+        ))
+        tab.btnDlgParchmentOptionB:SetAlpha(parchmentChoice == "B" and 1.0 or 0.72)
+    end
+    if tab.dlgParchmentEnabledRow then
+        tab.dlgParchmentEnabledRow:ClearAnchors()
+        tab.dlgParchmentEnabledRow:SetAnchor(TOPLEFT, tab.dlgParchmentBodyContainer, TOPLEFT, 0, 6 + choiceOffset)
+    end
+    if tab.lblDlgParchmentMedium then
+        tab.lblDlgParchmentMedium:ClearAnchors()
+        tab.lblDlgParchmentMedium:SetAnchor(TOPLEFT, tab.dlgParchmentBodyContainer, TOPLEFT, 0, 34 + choiceOffset)
+    end
 
     if tab.chkDlgParchmentEnabled then
         Addon.JournalWidgets.SetToggleState(tab.chkDlgParchmentEnabled, dlgParchEnabled)
-        ZO_CheckButton_SetEnableState(tab.chkDlgParchmentEnabled, selectedDlg ~= nil)
+        ZO_CheckButton_SetEnableState(tab.chkDlgParchmentEnabled, parchmentDlg ~= nil)
     end
     if tab.dlgParchmentTitleBg and tab.dlgParchmentTitleEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgParchmentTitleBg, tab.dlgParchmentTitleEdit, dlgParchEnabled)
     end
-    SyncUnfocusedEdit(tab.dlgParchmentTitleEdit, selectedDlg and (selectedDlg.parchmentTitle or "") or "")
+    SyncUnfocusedEdit(tab.dlgParchmentTitleEdit, parchmentDlg and (parchmentDlg.parchmentTitle or "") or "")
     if tab.dlgParchmentBodyBg and tab.dlgParchmentBodyEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgParchmentBodyBg, tab.dlgParchmentBodyEdit, dlgParchEnabled)
     end
-    SyncUnfocusedEdit(tab.dlgParchmentBodyEdit, selectedDlg and (selectedDlg.parchmentBody or "") or "")
+    SyncUnfocusedEdit(tab.dlgParchmentBodyEdit, parchmentDlg and (parchmentDlg.parchmentBody or "") or "")
     if tab.dlgParchmentMediumComboBox then
-        local targetDlgMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(selectedDlg and selectedDlg.parchmentMedium)
+        local targetDlgMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(parchmentDlg and parchmentDlg.parchmentMedium)
         local selectedItem = tab.dlgParchmentMediumComboBox:GetSelectedItemData()
         if not selectedItem or selectedItem.parchmentMedium ~= targetDlgMedium then
             tab.dlgParchmentMediumComboBox:SetSelectedItemByEval(function(item)
@@ -1496,7 +1558,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         tab.lblDlgParchmentMedium,
         dlgParchEnabled
     )
-    local hideDlgParchFields = not (selectedDlg ~= nil and dlgParchEnabled)
+    local hideDlgParchFields = not (parchmentDlg ~= nil and dlgParchEnabled)
     if tab.lblDlgParchmentMedium then tab.lblDlgParchmentMedium:SetHidden(hideDlgParchFields) end
     if tab.dlgParchmentMediumDropdown then tab.dlgParchmentMediumDropdown:SetHidden(hideDlgParchFields) end
     if tab.lblDlgParchmentTitle then tab.lblDlgParchmentTitle:SetHidden(hideDlgParchFields) end
@@ -1527,15 +1589,15 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
 
     if tab.chkDlgVampireAltEnabled then
         Addon.JournalWidgets.SetToggleState(tab.chkDlgVampireAltEnabled, dlgVampireEnabled)
-        ZO_CheckButton_SetEnableState(tab.chkDlgVampireAltEnabled, selectedDlg ~= nil)
+        ZO_CheckButton_SetEnableState(tab.chkDlgVampireAltEnabled, pairA ~= nil)
     end
     if tab.dlgVampireAltTextBg and tab.dlgVampireAltTextEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgVampireAltTextBg, tab.dlgVampireAltTextEdit, dlgVampireEnabled)
     end
-    local hideDlgVampireFields = not (selectedDlg ~= nil and dlgVampireEnabled)
+    local hideDlgVampireFields = not (pairA ~= nil and dlgVampireEnabled)
     if tab.lblDlgVampireAltText then tab.lblDlgVampireAltText:SetHidden(hideDlgVampireFields) end
     if tab.dlgVampireAltTextBg then tab.dlgVampireAltTextBg:SetHidden(hideDlgVampireFields) end
-    SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, selectedDlg and (selectedDlg.vampireAltText or "") or "")
+    SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, pairA and (pairA.vampireAltText or "") or "")
 
     ApplyDialogueSubTab(tab, tab.activeDialogueTab or "main", selectedDlg)
 
