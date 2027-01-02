@@ -5113,6 +5113,18 @@ return function(T)
         AssertTrue(tab.btnDlgParchmentOptionA:GetText():find("/esoui/art/cadwell/check.dds", 1, true) ~= nil, "Option A button keeps active parchment check")
         AssertTrue(tab.btnDlgParchmentOptionB:GetText():find("/esoui/art/cadwell/check.dds", 1, true) ~= nil, "Option B button shows active parchment check")
 
+        tab.btnDlgParchmentOptionA:GetHandler("OnClicked")()
+        AssertEqual(tab.dlgParchmentTitleEdit:GetText(), "Deed A", "Switching back to Option A refreshes title")
+        tab.dlgParchmentTitleEdit._focused = true
+        tab.dlgParchmentBodyEdit._focused = true
+        tab.dlgParchmentTitleEdit:SetText("STALE TITLE")
+        tab.dlgParchmentBodyEdit:SetText("STALE BODY")
+        tab.btnDlgParchmentOptionB:GetHandler("OnClicked")()
+        AssertEqual(tab.dlgParchmentTitleEdit._focused, false, "Switching option blurs focused title edit")
+        AssertEqual(tab.dlgParchmentBodyEdit._focused, false, "Switching option blurs focused body edit")
+        AssertEqual(tab.dlgParchmentTitleEdit:GetText(), "Deed B", "Focused title edit refreshes to Option B text")
+        AssertEqual(tab.dlgParchmentBodyEdit:GetText(), "Body B", "Focused body edit refreshes to Option B text")
+
         tab.btnDlgVampireAccordion:GetHandler("OnClicked")()
         AssertEqual(tab.lblDlgVampireScope:IsHidden(), false, "Vampire Feed scope label visible")
         AssertEqual(tab.lblDlgVampireScope:GetText(), RPQuest.Locale:Get("LABEL_DIALOGUE_VAMPIRE_SCOPE"), "Vampire Feed scope label text matches locale")
@@ -5139,6 +5151,10 @@ return function(T)
         AssertEqual(tab.dlgParchmentChoice, "A", "Parchment selector resets to option A")
         local _, _, _, _, _, restoredRowY = tab.dlgParchmentEnabledRow:GetAnchor(1)
         AssertEqual(restoredRowY, 6, "Parchment enabled row restores baseline position")
+
+        tab.dlgParchmentChoice = "B"
+        RPQuest.JournalActions:PopulateEditorInputsFromDraft(tab, repo:GetDraft(), false)
+        AssertEqual(tab.dlgParchmentChoice, "A", "PopulateEditorInputsFromDraft resets parchment option selector")
 
         mockState.language = origLang
         RPQuest.Locale:Initialize(origLang)

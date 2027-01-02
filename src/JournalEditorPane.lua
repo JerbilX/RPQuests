@@ -1333,6 +1333,12 @@ local function IsDialogueSubTabConfigured(selectedDlg, key, tab)
         local resp = (selectedDlg.response or ""):gsub("^%s+", ""):gsub("%s+$", "")
         return clue ~= "" or resp ~= ""
     elseif key == "vampire" then
+        if tab and tab.selectedDialogueIndex then
+            local draft = Addon.QuestRepository and Addon.QuestRepository:GetDraft()
+            local _, entryA = EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
+            local target = entryA or selectedDlg
+            return target.vampireAltEnabled == true
+        end
         return selectedDlg.vampireAltEnabled == true
     elseif key == "parchment" then
         if selectedDlg.parchmentEnabled == true then return true end

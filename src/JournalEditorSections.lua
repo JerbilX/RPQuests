@@ -1127,12 +1127,21 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgParchmentIsOpen = false
     tab.dlgParchmentChoice = "A"
 
+    local function SelectParchmentOption(choice)
+        for _, edit in ipairs({ tab.dlgParchmentTitleEdit, tab.dlgParchmentBodyEdit }) do
+            if edit and edit._focused == true and edit.LoseFocus then
+                edit:LoseFocus()
+            end
+        end
+        tab.dlgParchmentChoice = choice
+        tab:RefreshEditorPane()
+    end
+
     tab.btnDlgParchmentOptionA = CreateStyledButton(
         panelName .. "_BtnDlgParchmentOptionA", parchmentContainer, 110, 24,
         Addon.Locale:Get("BTN_DIALOGUE_OPTION_A"),
         function()
-            tab.dlgParchmentChoice = "A"
-            tab:RefreshEditorPane()
+            SelectParchmentOption("A")
         end
     )
     tab.btnDlgParchmentOptionA:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 4)
@@ -1142,8 +1151,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         panelName .. "_BtnDlgParchmentOptionB", parchmentContainer, 110, 24,
         Addon.Locale:Get("BTN_DIALOGUE_OPTION_B"),
         function()
-            tab.dlgParchmentChoice = "B"
-            tab:RefreshEditorPane()
+            SelectParchmentOption("B")
         end
     )
     tab.btnDlgParchmentOptionB:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 114, 4)

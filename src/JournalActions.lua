@@ -173,6 +173,7 @@ function JournalActions:PopulateEditorInputsFromDraft(tab, draft, preserveTabs)
     tab.selectedDialogueIndex = (#(draft.dialogues or {}) > 0) and 1 or nil
     if not preserveTabs then
         tab.activeDialogueTab = "main"
+        tab.dlgParchmentChoice = "A"
         tab.activeEditorTab = "general"
     end
 end
