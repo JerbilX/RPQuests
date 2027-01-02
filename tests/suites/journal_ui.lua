@@ -540,7 +540,6 @@ return function(T)
         AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery tab starts hidden")
         AssertEqual(sections.dialogue.body:IsHidden(), true, "Dialogue tab starts hidden")
         AssertEqual(sections.rules.body:IsHidden(), true, "Rules tab starts hidden")
-        AssertEqual(sections.presentation.body:IsHidden(), true, "Presentation tab starts hidden")
         AssertTrue(tab.editorTabButtons.general:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_GENERAL"), 1, true) ~= nil, "Active tab button displays Details")
 
         -- Switching to discovery shows only discovery and updates active tab button
@@ -551,16 +550,11 @@ return function(T)
         AssertEqual(sections.target.body:IsHidden(), true, "Target tab remains hidden")
         AssertTrue(tab.editorTabButtons.discovery:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_DISCOVERIES"), 1, true) ~= nil, "Active tab button displays Discoveries")
 
-        -- Switching to rules and presentation works exclusively
+        -- Switching to rules works exclusively
         tab:SelectEditorTab("rules")
         AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery tab hides when rules is selected")
         AssertEqual(sections.rules.body:IsHidden(), false, "Rules tab becomes visible")
         AssertTrue(tab.editorTabButtons.rules:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_RULES"), 1, true) ~= nil, "Active tab button displays Rules & Gameplay")
-
-        tab:SelectEditorTab("presentation")
-        AssertEqual(sections.rules.body:IsHidden(), true, "Rules tab hides when presentation is selected")
-        AssertEqual(sections.presentation.body:IsHidden(), false, "Presentation tab becomes visible")
-        AssertTrue(tab.editorTabButtons.presentation:GetText():find(RPQuest.Locale:Get("LABEL_EDITOR_TAB_PRESENTATION"), 1, true) ~= nil, "Active tab button displays Presentation")
 
         -- Hovering over a tab icon button shows native tooltip with section name and badge
         local origShowTooltip = ZO_Tooltips_ShowTextTooltip
@@ -588,7 +582,9 @@ return function(T)
         tab:SelectEditorTab("general")
         tab.recipientCharEdit:TakeFocus()
         tab.recipientCharEdit:FireHandler("OnTab")
-        AssertEqual(tab.titleEdit._focused, true, "Tab from last input in General wraps to titleEdit instead of hidden tabs")
+        AssertEqual(tab.completionEdit._focused, true, "Tab from recipientCharEdit advances to completionEdit inside Details")
+        tab.completionEdit:FireHandler("OnTab")
+        AssertEqual(tab.titleEdit._focused, true, "Tab from last input in Details wraps to titleEdit instead of hidden tabs")
 
         -- Save a quest with options configured and verify OpenEditEditor resets active tab to general
         RPQuest.QuestRepository:SetDraftCapturedTarget({
@@ -608,7 +604,6 @@ return function(T)
         AssertEqual(sections.general.body:IsHidden(), false, "General tab starts visible on edit")
         AssertEqual(sections.target.body:IsHidden(), true, "Target tab starts hidden on edit")
         AssertEqual(sections.rules.body:IsHidden(), true, "Rules tab starts hidden on edit")
-        AssertEqual(sections.presentation.body:IsHidden(), true, "Presentation tab starts hidden on edit")
         AssertEqual(sections.discovery.body:IsHidden(), true, "Discovery tab starts hidden on edit")
     end)
 
@@ -1888,25 +1883,26 @@ return function(T)
         AssertTrue(tab.dlgVampireBodyContainer:GetHeight() >= vampY + expectedHeight, "dlgVampireBodyContainer fits expanded dlgVampireAltTextBg")
     end)
 
-    RunTest("JournalEditorPane: 7 icon tabs order, Rules & Presentation layout, dividers, and section badges", function()
+    RunTest("JournalEditorPane: 6 tabs order, Details + Rules layout, dividers, and section badges", function()
         RPQuest.QuestRepository:Initialize(RPQuest.QuestRepository:GetDefaults())
         RPQuest.JournalTab:Initialize()
         RPQuest.JournalTab:OpenCreateEditor()
 
         local tab = RPQuest.JournalTab
-        local expectedOrder = { "general", "target", "discovery", "dialogue", "flow", "rules", "presentation" }
-        AssertEqual(#tab.editorSections, #expectedOrder, "Editor has 7 icon tabs")
+        local expectedOrder = { "general", "target", "discovery", "dialogue", "flow", "rules" }
+        AssertEqual(#tab.editorSections, #expectedOrder, "Editor has 6 tabs")
         for i, expectedKey in ipairs(expectedOrder) do
             AssertEqual(tab.editorSections[i].key, expectedKey, string.format("Editor tab %d is %s", i, expectedKey))
-            AssertTrue(tab.editorTabButtons[expectedKey] ~= nil, string.format("Tab icon button exists for %s", expectedKey))
+            AssertTrue(tab.editorTabButtons[expectedKey] ~= nil, string.format("Tab button exists for %s", expectedKey))
         end
 
+        local generalSec = tab.editorSectionsByKey["general"]
         local rulesSec = tab.editorSectionsByKey["rules"]
-        local presSec = tab.editorSectionsByKey["presentation"]
+        AssertTrue(generalSec ~= nil and generalSec.bodyHeight >= 456, "general section bodyHeight accommodates details, completion message, and parchment toggle")
         AssertTrue(rulesSec ~= nil and rulesSec.bodyHeight >= 130, "rules section bodyHeight accommodates stealth, hide map, and co-op")
-        AssertTrue(presSec ~= nil and presSec.bodyHeight >= 148, "presentation section bodyHeight accommodates completion message and parchment toggle")
+        AssertTrue(tab.baseDivider1 ~= nil, "baseDivider1 created in general")
         AssertTrue(tab.optionsDivider1 ~= nil, "optionsDivider1 created in rules")
-        AssertTrue(tab.optionsDivider2 ~= nil, "optionsDivider2 created in presentation")
+        AssertTrue(tab.optionsDivider2 ~= nil, "optionsDivider2 created in general")
 
         local _, _, _, _, _, stealthY = tab.stealthDropdown:GetAnchor(1)
         local stealthBottom = stealthY + tab.stealthDropdown:GetHeight()
@@ -1917,32 +1913,42 @@ return function(T)
         AssertTrue(chkHideY > div1Y + tab.optionsDivider1:GetHeight(), "hideMapAreaRow sits below optionsDivider1")
         AssertTrue(chkHideY + 24 <= rulesSec.bodyHeight, "hideMapAreaRow fits within rulesSec.bodyHeight")
 
+        local _, _, _, _, _, descY = tab.descBg:GetAnchor(1)
+        local descBottom = descY + tab.descBg:GetHeight()
+        local _, _, _, _, _, baseDivY = tab.baseDivider1:GetAnchor(1)
+        local _, _, _, _, _, recipLblY = tab.lblInputRecipient:GetAnchor(1)
+        AssertTrue(baseDivY > descBottom, "baseDivider1 sits below descBg without overlap")
+        AssertTrue(recipLblY > baseDivY + tab.baseDivider1:GetHeight(), "lblInputRecipient sits below baseDivider1")
+
+        local _, _, _, _, _, iconY = tab.questIconDropdown:GetAnchor(1)
+        local iconBottom = iconY + tab.questIconDropdown:GetHeight()
+        local _, _, _, _, _, div2Y = tab.optionsDivider2:GetAnchor(1)
         local _, _, _, _, _, compY = tab.completionBg:GetAnchor(1)
         local compBottom = compY + tab.completionBg:GetHeight()
-        local _, _, _, _, _, div2Y = tab.optionsDivider2:GetAnchor(1)
         local _, _, _, _, _, chkParchY = tab.parchmentEnabledRow:GetAnchor(1)
 
-        AssertTrue(div2Y > compBottom, "optionsDivider2 sits below completionBg without overlap")
-        AssertTrue(chkParchY > div2Y + tab.optionsDivider2:GetHeight(), "parchmentEnabledRow sits below optionsDivider2")
-        AssertTrue(chkParchY + 24 <= presSec.bodyHeight, "parchmentEnabledRow fits within presSec.bodyHeight")
+        AssertTrue(div2Y > iconBottom, "optionsDivider2 sits below questIconDropdown without overlap")
+        AssertTrue(compY > div2Y + tab.optionsDivider2:GetHeight(), "completionBg sits below optionsDivider2")
+        AssertTrue(chkParchY > compBottom, "parchmentEnabledRow sits below completionBg")
+        AssertTrue(chkParchY + 24 <= generalSec.bodyHeight, "parchmentEnabledRow fits within generalSec.bodyHeight")
 
         local function HasRulesBadge()
             tab:SelectEditorTab("rules")
             return tab.editorTabButtons.rules:GetText():find("%[%*%]") ~= nil
         end
 
-        local function HasPresentationBadge()
-            tab:SelectEditorTab("presentation")
-            return tab.editorTabButtons.presentation:GetText():find("%[%*%]") ~= nil
+        local function HasGeneralBadge()
+            tab:SelectEditorTab("general")
+            return tab.editorTabButtons.general:GetText():find("%[%*%]") ~= nil
         end
 
         AssertEqual(HasRulesBadge(), false, "Default Rules tab has no [*] badge")
-        AssertEqual(HasPresentationBadge(), false, "Default Presentation tab has no [*] badge")
+        AssertEqual(HasGeneralBadge(), false, "Default Details tab has no [*] badge")
 
         RPQuest.QuestRepository:UpdateDraftFields({ recommendHideMapAreas = false })
         tab:RefreshEditorPane()
         AssertEqual(HasRulesBadge(), false, "Rules tab never shows [*] badge")
-        AssertEqual(HasPresentationBadge(), false, "Presentation tab stays clean when only Rules changed")
+        AssertEqual(HasGeneralBadge(), false, "Details tab stays clean when only Rules changed")
 
         RPQuest.QuestRepository:UpdateDraftFields({ recommendHideMapAreas = true, stealthMode = "optional" })
         tab:RefreshEditorPane()
@@ -1951,11 +1957,11 @@ return function(T)
         RPQuest.QuestRepository:UpdateDraftFields({ stealthMode = "disabled", completionMessage = "Well done!" })
         tab:RefreshEditorPane()
         AssertEqual(HasRulesBadge(), false, "Rules tab has no [*] badge")
-        AssertEqual(HasPresentationBadge(), false, "Presentation tab never shows [*] badge even when completionMessage is non-empty")
+        AssertEqual(HasGeneralBadge(), false, "Details tab never shows [*] badge even when completionMessage is non-empty")
 
         RPQuest.QuestRepository:UpdateDraftFields({ completionMessage = "" })
         tab:RefreshEditorPane()
-        AssertEqual(HasPresentationBadge(), false, "Presentation tab has no [*] badge")
+        AssertEqual(HasGeneralBadge(), false, "Details tab has no [*] badge")
     end)
 
     RunTest("Issue #293: Detail header padding, MISSION DETAILS vs TASKS, stealth & map markers in Master view", function()
@@ -2851,16 +2857,20 @@ return function(T)
         tab.recipientEdit:FireHandler("OnTab")
         AssertTrue(tab.recipientCharEdit._focused == true, "Editor Tab moves from recipientEdit to recipientCharEdit")
 
-        -- Tab from recipientCharEdit skips collapsed sections and wraps back to titleEdit
-        tab.titleEdit._focused = false
+        -- Tab from recipientCharEdit advances to completionEdit, then wraps back to titleEdit
+        tab.completionEdit._focused = false
         tab.recipientCharEdit:FireHandler("OnTab")
+        AssertTrue(tab.completionEdit._focused == true, "Editor Tab moves from recipientCharEdit to completionEdit")
+
+        tab.titleEdit._focused = false
+        tab.completionEdit:FireHandler("OnTab")
         AssertTrue(tab.titleEdit._focused == true, "Editor Tab skips collapsed accordion fields and wraps to titleEdit")
 
-        -- Shift+Tab from titleEdit wraps back to recipientCharEdit
+        -- Shift+Tab from titleEdit wraps back to completionEdit
         mockState.shiftKeyDown = true
-        tab.recipientCharEdit._focused = false
+        tab.completionEdit._focused = false
         tab.titleEdit:FireHandler("OnTab")
-        AssertTrue(tab.recipientCharEdit._focused == true, "Editor Shift+Tab wraps from titleEdit to recipientCharEdit")
+        AssertTrue(tab.completionEdit._focused == true, "Editor Shift+Tab wraps from titleEdit to completionEdit")
 
         -- MailSendPane Tab / Shift+Tab between mailRecEdit and mailRoleEdit without scroll
         tab.editorPane:SetHidden(true)
@@ -5360,12 +5370,12 @@ return function(T)
         AssertEqual(shownDialogs[1].name, "RPQUEST_SAVE_EMPTY_PARCHMENT", "Dialog name matches empty parchment warning")
         local data = shownDialogs[1].data
         AssertEqual(data.emptyParchmentCount, 4, "Report counts all empty dialogue options and discoveries")
-        AssertTrue(data.emptyParchmentList:find("Captain - Step 1 (Option A)", 1, true) ~= nil, "Lists NPC option A empty parchment")
-        AssertTrue(data.emptyParchmentList:find("Captain - Step 1 (Option B)", 1, true) ~= nil, "Lists NPC option B empty parchment")
+        AssertTrue(data.emptyParchmentList:find("Captain - Step 1 (Option 1)", 1, true) ~= nil, "Lists NPC option 1 empty parchment")
+        AssertTrue(data.emptyParchmentList:find("Captain - Step 1 (Option 2)", 1, true) ~= nil, "Lists NPC option 2 empty parchment")
         AssertTrue(data.emptyParchmentList:find("Mage - Step 1", 1, true) ~= nil, "Lists standalone NPC dialogue empty parchment")
         AssertTrue(data.emptyParchmentList:find("Discovery point #1: Shrine", 1, true) ~= nil, "Lists discovery point empty parchment")
         AssertEqual(shownDialogs[1].options.mainTextParams[1], 4, "Dialog main text params include count")
-        AssertTrue(shownDialogs[1].options.mainTextParams[2]:find("Option A", 1, true) ~= nil, "Dialog main text params include empty list")
+        AssertTrue(shownDialogs[1].options.mainTextParams[2]:find("Option 1", 1, true) ~= nil, "Dialog main text params include empty list")
 
         local dlgDef = _G.ESO_Dialogs["RPQUEST_SAVE_EMPTY_PARCHMENT"]
         AssertTrue(dlgDef ~= nil, "RPQUEST_SAVE_EMPTY_PARCHMENT dialog registered")
