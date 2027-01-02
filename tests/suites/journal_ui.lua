@@ -5045,4 +5045,103 @@ return function(T)
         mockState.discoveredPois = origDiscoveredPois
     end)
 
+
+    RunTest("Issue #599: Deliver Parchment Option A/B selector and Vampire Feed scope label", function()
+        local origLang = mockState.language
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+
+        repo:AddDraftDialogue("Choice NPC", 381, "Reply A", "Ask A")
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+        ZO_CheckButton_OnClicked(tab.chkDlgIsChoice)
+        local draft = repo:GetDraft()
+        AssertEqual(#draft.dialogues, 2, "Choice group created option B")
+        AssertEqual(draft.dialogues[1].choiceGroup, "1", "Option A has choiceGroup")
+        AssertEqual(draft.dialogues[2].choiceGroup, "1", "Option B has choiceGroup")
+
+        tab.btnDlgParchmentAccordion:GetHandler("OnClicked")()
+        AssertEqual(tab.btnDlgParchmentOptionA:IsHidden(), false, "Option A selector visible on choice group")
+        AssertEqual(tab.btnDlgParchmentOptionB:IsHidden(), false, "Option B selector visible on choice group")
+        local _, _, _, _, _, enabledRowY = tab.dlgParchmentEnabledRow:GetAnchor(1)
+        local _, _, _, _, _, medLblY = tab.lblDlgParchmentMedium:GetAnchor(1)
+        AssertEqual(enabledRowY, 38, "Parchment enabled row shifts below selector")
+        AssertEqual(medLblY, 66, "Parchment medium label shifts below selector")
+
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        tab.dlgParchmentTitleEdit:SetText("Deed A")
+        tab.dlgParchmentTitleEdit:GetHandler("OnTextChanged")(tab.dlgParchmentTitleEdit)
+        tab.dlgParchmentMediumComboBox:SetSelectedItemByEval(function(item) return item.parchmentMedium == "letter" end)
+        draft = repo:GetDraft()
+        AssertEqual(draft.dialogues[1].parchmentEnabled, true, "Option A parchment enabled")
+        AssertEqual(draft.dialogues[1].parchmentTitle, "Deed A", "Option A title written")
+        AssertEqual(draft.dialogues[1].parchmentMedium, "letter", "Option A medium written")
+        AssertTrue(draft.dialogues[2].parchmentEnabled ~= true, "Option B parchment untouched")
+
+        tab:RefreshEditorPane()
+        AssertTrue(tab.btnDlgParchmentOptionA:GetText():find("/esoui/art/cadwell/check.dds", 1, true) ~= nil, "Option A button shows active parchment check")
+        AssertTrue(tab.btnDlgParchmentOptionB:GetText():find("/esoui/art/cadwell/check.dds", 1, true) == nil, "Option B button shows no check yet")
+
+        tab.btnDlgParchmentOptionB:GetHandler("OnClicked")()
+        AssertEqual(tab.dlgParchmentChoice, "B", "Selector switches parchment target to option B")
+        AssertEqual(tab.selectedDialogueIndex, 1, "Selector does not change global step selection")
+        AssertEqual(ZO_CheckButton_IsChecked(tab.chkDlgParchmentEnabled), false, "Option B checkbox reflects its own state")
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        tab.dlgParchmentTitleEdit:SetText("Deed B")
+        tab.dlgParchmentTitleEdit:GetHandler("OnTextChanged")(tab.dlgParchmentTitleEdit)
+        tab.dlgParchmentBodyEdit:SetText("Body B")
+        tab.dlgParchmentBodyEdit:GetHandler("OnTextChanged")(tab.dlgParchmentBodyEdit)
+        tab.dlgParchmentMediumComboBox:SetSelectedItemByEval(function(item) return item.parchmentMedium == "note" end)
+        draft = repo:GetDraft()
+        AssertEqual(draft.dialogues[2].parchmentEnabled, true, "Option B parchment enabled")
+        AssertEqual(draft.dialogues[2].parchmentTitle, "Deed B", "Option B title written")
+        AssertEqual(draft.dialogues[2].parchmentBody, "Body B", "Option B body written")
+        AssertEqual(draft.dialogues[2].parchmentMedium, "note", "Option B medium written")
+        AssertEqual(draft.dialogues[1].parchmentTitle, "Deed A", "Option A title preserved")
+        AssertTrue(draft.dialogues[1].parchmentBody ~= "Body B", "Option A body preserved")
+        AssertEqual(draft.dialogues[1].parchmentMedium, "letter", "Option A medium preserved")
+
+        tab:RefreshEditorPane()
+        AssertTrue(tab.btnDlgParchmentOptionA:GetText():find("/esoui/art/cadwell/check.dds", 1, true) ~= nil, "Option A button keeps active parchment check")
+        AssertTrue(tab.btnDlgParchmentOptionB:GetText():find("/esoui/art/cadwell/check.dds", 1, true) ~= nil, "Option B button shows active parchment check")
+
+        tab.btnDlgVampireAccordion:GetHandler("OnClicked")()
+        AssertEqual(tab.lblDlgVampireScope:IsHidden(), false, "Vampire Feed scope label visible")
+        AssertEqual(tab.lblDlgVampireScope:GetText(), RPQuest.Locale:Get("LABEL_DIALOGUE_VAMPIRE_SCOPE"), "Vampire Feed scope label text matches locale")
+        local _, _, _, _, _, vampEditY = tab.dlgVampireAltTextBg:GetAnchor(1)
+        AssertTrue(tab.dlgVampireBodyContainer:GetHeight() >= vampEditY + RPQuest.JournalWidgets.MULTILINE_EDIT_HEIGHT, "Vampire container fits scope label and fields")
+
+        tab.selectedDialogueIndex = 2
+        tab:RefreshEditorPane()
+        ZO_CheckButton_OnClicked(tab.chkDlgVampireAltEnabled)
+        tab.dlgVampireAltTextEdit:SetText("Bound to anchor A")
+        tab.dlgVampireAltTextEdit:GetHandler("OnTextChanged")(tab.dlgVampireAltTextEdit)
+        draft = repo:GetDraft()
+        AssertEqual(draft.dialogues[1].vampireAltEnabled, true, "Vampire Feed anchored to option A")
+        AssertTrue(draft.dialogues[2].vampireAltEnabled ~= true, "Vampire Feed not written to option B")
+        AssertEqual(draft.dialogues[1].vampireAltText, "Bound to anchor A", "Vampire alt text anchored to option A")
+        AssertTrue(draft.dialogues[2].vampireAltText ~= "Bound to anchor A", "Vampire alt text not written to option B")
+
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+        ZO_CheckButton_OnClicked(tab.chkDlgIsChoice)
+        tab:RefreshEditorPane()
+        AssertEqual(tab.btnDlgParchmentOptionA:IsHidden(), true, "Option A selector hidden without choice group")
+        AssertEqual(tab.btnDlgParchmentOptionB:IsHidden(), true, "Option B selector hidden without choice group")
+        AssertEqual(tab.dlgParchmentChoice, "A", "Parchment selector resets to option A")
+        local _, _, _, _, _, restoredRowY = tab.dlgParchmentEnabledRow:GetAnchor(1)
+        AssertEqual(restoredRowY, 6, "Parchment enabled row restores baseline position")
+
+        mockState.language = origLang
+        RPQuest.Locale:Initialize(origLang)
+    end)
+
 end

@@ -8,6 +8,7 @@
 -- Ref: docs/adr/0021-visor-pergamino-lore-reader-y-esquema-v8.md
 -- Ref: docs/adr/0023-alternativa-vampirica-dialogos-feed-rastro-y-esquema-v10.md
 -- Ref: docs/adr/0026-flujo-ordenado-multi-mapa-y-resolucion-de-mapa-por-paso.md
+-- Ref: docs/adr/0031-consolidacion-elecciones-irreversibles-feed-y-pergaminos.md
 
 RPQuest = RPQuest or {}
 local Addon = RPQuest
@@ -806,6 +807,23 @@ function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
     tab.btnRemoveDialogue:SetAnchor(TOPLEFT, dlgBody, TOPLEFT, 478, 58)
 end
 
+local function ResolveParchmentTargetIndex(tab, draft)
+    local idx = tab.selectedDialogueIndex
+    if not idx then return nil end
+    local idxA, _, idxB = Addon.JournalEditorPane.FindDialogueChoicePair(draft, idx)
+    if idxB and tab.dlgParchmentChoice == "B" then
+        return idxB
+    end
+    return idxA or idx
+end
+
+local function ResolveChoiceAnchorIndex(tab, draft)
+    local idx = tab.selectedDialogueIndex
+    if not idx then return nil end
+    local idxA = Addon.JournalEditorPane.FindDialogueChoicePair(draft, idx)
+    return idxA or idx
+end
+
 local function CreateDialogueTab(dlgBody, panelName, suffix, buttonX, onSelect)
     local btn = Addon.JournalWidgets.CreateStyledButton(
         panelName .. "_BtnDlg" .. suffix .. "Accordion",
@@ -829,6 +847,7 @@ end
 function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     local CreateEditBox = Addon.JournalWidgets.CreateEditBoxWithBackdrop
     local CreateToggleRow = Addon.JournalWidgets.CreateToggleRow
+    local CreateStyledButton = Addon.JournalWidgets.CreateStyledButton
     local limits = Addon.Constants.TEXT_LIMITS
 
     local mainHeaderBtn, mainContainer = CreateDialogueTab(
@@ -1048,11 +1067,20 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgVampireBodyContainer = vampireContainer
     tab.dlgVampireIsOpen = false
 
+    local lblDlgVampireScope = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireScope", vampireContainer, CT_LABEL)
+    lblDlgVampireScope:SetDimensions(510, 30)
+    lblDlgVampireScope:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 6)
+    if lblDlgVampireScope.SetFont then lblDlgVampireScope:SetFont("ZoFontGameSmall") end
+    if lblDlgVampireScope.SetColor then lblDlgVampireScope:SetColor(0.76, 0.76, 0.76, 1) end
+    lblDlgVampireScope:SetText(Addon.Locale:Get("LABEL_DIALOGUE_VAMPIRE_SCOPE"))
+    tab.lblDlgVampireScope = lblDlgVampireScope
+
     tab.dlgVampireAltEnabledRow, tab.chkDlgVampireAltEnabled = CreateToggleRow(
         panelName .. "_DlgVampireAltEnabledRow", vampireContainer,
         Addon.Locale:Get("OPT_DIALOGUE_VAMPIRE_ALT_ENABLED"),
         function(isChecked)
-            local idx = tab.selectedDialogueIndex
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = ResolveChoiceAnchorIndex(tab, draft)
             if idx then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltEnabled = isChecked })
             end
@@ -1063,10 +1091,10 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             tooltipText = Addon.Locale:Get("TOOLTIP_DIALOGUE_VAMPIRE_ALT_ENABLED"),
         }
     )
-    tab.dlgVampireAltEnabledRow:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 6)
+    tab.dlgVampireAltEnabledRow:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 40)
 
     local lblDlgVampireAltText = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireAltText", vampireContainer, CT_LABEL)
-    lblDlgVampireAltText:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 34)
+    lblDlgVampireAltText:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 68)
     if lblDlgVampireAltText.SetFont then lblDlgVampireAltText:SetFont("ZoFontGameBold") end
     lblDlgVampireAltText:SetText(Addon.Locale:Get("LABEL_DIALOGUE_VAMPIRE_ALT_TEXT"))
     tab.lblDlgVampireAltText = lblDlgVampireAltText
@@ -1075,13 +1103,13 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         panelName .. "_DlgVampireAltTextEdit", vampireContainer, 510, Addon.JournalWidgets.MULTILINE_EDIT_HEIGHT, limits.DIALOGUE_VAMPIRE_ALT_TEXT, true,
         function(val)
             local draft = Addon.QuestRepository:GetDraft()
-            local idx = tab.selectedDialogueIndex
+            local idx = ResolveChoiceAnchorIndex(tab, draft)
             if idx and draft.dialogues and draft.dialogues[idx] then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltText = val }, true)
             end
         end
     )
-    dlgVampireAltTextBg:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 56)
+    dlgVampireAltTextBg:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 90)
     tab.dlgVampireAltTextBg = dlgVampireAltTextBg
     tab.dlgVampireAltTextEdit = dlgVampireAltTextEdit
 
@@ -1097,12 +1125,36 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.btnDlgParchmentAccordion = parchmentHeaderBtn
     tab.dlgParchmentBodyContainer = parchmentContainer
     tab.dlgParchmentIsOpen = false
+    tab.dlgParchmentChoice = "A"
+
+    tab.btnDlgParchmentOptionA = CreateStyledButton(
+        panelName .. "_BtnDlgParchmentOptionA", parchmentContainer, 110, 24,
+        Addon.Locale:Get("BTN_DIALOGUE_OPTION_A"),
+        function()
+            tab.dlgParchmentChoice = "A"
+            tab:RefreshEditorPane()
+        end
+    )
+    tab.btnDlgParchmentOptionA:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 0, 4)
+    tab.btnDlgParchmentOptionA:SetHidden(true)
+
+    tab.btnDlgParchmentOptionB = CreateStyledButton(
+        panelName .. "_BtnDlgParchmentOptionB", parchmentContainer, 110, 24,
+        Addon.Locale:Get("BTN_DIALOGUE_OPTION_B"),
+        function()
+            tab.dlgParchmentChoice = "B"
+            tab:RefreshEditorPane()
+        end
+    )
+    tab.btnDlgParchmentOptionB:SetAnchor(TOPLEFT, parchmentContainer, TOPLEFT, 114, 4)
+    tab.btnDlgParchmentOptionB:SetHidden(true)
 
     tab.dlgParchmentEnabledRow, tab.chkDlgParchmentEnabled = CreateToggleRow(
         panelName .. "_DlgParchmentEnabledRow", parchmentContainer,
         Addon.Locale:Get("OPT_DIALOGUE_PARCHMENT_ENABLED"),
         function(isChecked)
-            local idx = tab.selectedDialogueIndex
+            local draft = Addon.QuestRepository:GetDraft()
+            local idx = ResolveParchmentTargetIndex(tab, draft)
             if idx then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentEnabled = isChecked })
             end
@@ -1132,7 +1184,8 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         dlgParchmentCombo:SetSortsItems(false)
         for _, opt in ipairs(Addon.Constants.PARCHMENT_MEDIUMS or {}) do
             local entry = dlgParchmentCombo:CreateItemEntry(Addon.Locale:Get(opt.localeKey), function()
-                local idx = tab.selectedDialogueIndex
+                local draft = Addon.QuestRepository:GetDraft()
+                local idx = ResolveParchmentTargetIndex(tab, draft)
                 if idx then
                     Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentMedium = opt.id })
                 end
@@ -1154,7 +1207,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         panelName .. "_DlgParchmentTitleEdit", parchmentContainer, 318, 30, limits.DIALOGUE_PARCHMENT_TITLE, false,
         function(val)
             local draft = Addon.QuestRepository:GetDraft()
-            local idx = tab.selectedDialogueIndex
+            local idx = ResolveParchmentTargetIndex(tab, draft)
             if idx and draft.dialogues and draft.dialogues[idx] then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentTitle = val }, true)
             end
@@ -1174,7 +1227,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         panelName .. "_DlgParchmentBodyEdit", parchmentContainer, 510, Addon.JournalWidgets.MULTILINE_EDIT_HEIGHT, limits.DIALOGUE_PARCHMENT_BODY, true,
         function(val)
             local draft = Addon.QuestRepository:GetDraft()
-            local idx = tab.selectedDialogueIndex
+            local idx = ResolveParchmentTargetIndex(tab, draft)
             if idx and draft.dialogues and draft.dialogues[idx] then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentBody = val }, true)
             end
