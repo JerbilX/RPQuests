@@ -1498,6 +1498,8 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
 
     local dialogues = draft.dialogues or {}
+    local hasMissionChoiceGroup = Addon.QuestDraftStore:HasActiveChoiceGroupDialogue(dialogues)
+    local hasMissionVampireAlt = Addon.QuestDraftStore:HasVampireAltDialogue(dialogues)
     local totalDlg = #dialogues
     if totalDlg > 0 then
         if not tab.selectedDialogueIndex or tab.selectedDialogueIndex < 1 or tab.selectedDialogueIndex > totalDlg then
@@ -1542,7 +1544,20 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     local hasChoiceGroup = (selectedDlg ~= nil and type(selectedDlg.choiceGroup) == "string" and selectedDlg.choiceGroup ~= "")
     if tab.chkDlgIsChoice then
         Addon.JournalWidgets.SetToggleState(tab.chkDlgIsChoice, hasChoiceGroup)
-        ZO_CheckButton_SetEnableState(tab.chkDlgIsChoice, selectedDlg ~= nil)
+        ZO_CheckButton_SetEnableState(tab.chkDlgIsChoice, selectedDlg ~= nil and not hasMissionVampireAlt)
+    end
+    local choiceNoticeShift = hasMissionVampireAlt and 18 or 0
+    if tab.lblDlgChoiceDisabled then
+        tab.lblDlgChoiceDisabled:SetText(Addon.Locale:Get("LABEL_DIALOGUE_CHOICE_DISABLED_VAMPIRE"))
+        tab.lblDlgChoiceDisabled:SetHidden(not hasMissionVampireAlt)
+    end
+    if tab.lblInputClue then
+        tab.lblInputClue:ClearAnchors()
+        tab.lblInputClue:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, 34 + choiceNoticeShift)
+    end
+    if tab.clueBg then
+        tab.clueBg:ClearAnchors()
+        tab.clueBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, 56 + choiceNoticeShift)
     end
     local _, pairA, _, pairB = EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
     local entryB = nil
@@ -1550,7 +1565,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         entryB = pairB
     end
     local showChoicePair = (hasChoiceGroup and entryB ~= nil)
-    DIALOGUE_ACCORDIONS.main.fullHeight = showChoicePair and CHOICE_PAIR_FULL_HEIGHT or SINGLE_DLG_FULL_HEIGHT
+    DIALOGUE_ACCORDIONS.main.fullHeight = (showChoicePair and CHOICE_PAIR_FULL_HEIGHT or SINGLE_DLG_FULL_HEIGHT) + choiceNoticeShift
     if not showChoicePair then
         tab.dlgParchmentChoice = "A"
     end
@@ -1565,16 +1580,32 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     if tab.dlgResponseBg then
         tab.dlgResponseBg:SetDimensions(510, showChoicePair and 86 or Addon.JournalWidgets.MULTILINE_EDIT_HEIGHT)
         tab.dlgResponseBg:ClearAnchors()
-        tab.dlgResponseBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, showChoicePair and 116 or 118)
+        tab.dlgResponseBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, (showChoicePair and 116 or 118) + choiceNoticeShift)
     end
     if tab.lblDlgResponse then
         tab.lblDlgResponse:ClearAnchors()
-        tab.lblDlgResponse:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, showChoicePair and 94 or 96)
+        tab.lblDlgResponse:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, (showChoicePair and 94 or 96) + choiceNoticeShift)
     end
-    if tab.lblDlgChoiceBClue then tab.lblDlgChoiceBClue:SetHidden(not showChoicePair) end
-    if tab.dlgChoiceBClueBg then tab.dlgChoiceBClueBg:SetHidden(not showChoicePair) end
-    if tab.lblDlgChoiceBResponse then tab.lblDlgChoiceBResponse:SetHidden(not showChoicePair) end
-    if tab.dlgChoiceBResponseBg then tab.dlgChoiceBResponseBg:SetHidden(not showChoicePair) end
+    if tab.lblDlgChoiceBClue then
+        tab.lblDlgChoiceBClue:ClearAnchors()
+        tab.lblDlgChoiceBClue:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, 210 + choiceNoticeShift)
+        tab.lblDlgChoiceBClue:SetHidden(not showChoicePair)
+    end
+    if tab.dlgChoiceBClueBg then
+        tab.dlgChoiceBClueBg:ClearAnchors()
+        tab.dlgChoiceBClueBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, 232 + choiceNoticeShift)
+        tab.dlgChoiceBClueBg:SetHidden(not showChoicePair)
+    end
+    if tab.lblDlgChoiceBResponse then
+        tab.lblDlgChoiceBResponse:ClearAnchors()
+        tab.lblDlgChoiceBResponse:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, 270 + choiceNoticeShift)
+        tab.lblDlgChoiceBResponse:SetHidden(not showChoicePair)
+    end
+    if tab.dlgChoiceBResponseBg then
+        tab.dlgChoiceBResponseBg:ClearAnchors()
+        tab.dlgChoiceBResponseBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, 292 + choiceNoticeShift)
+        tab.dlgChoiceBResponseBg:SetHidden(not showChoicePair)
+    end
     if tab.dlgChoiceBClueBg and tab.dlgChoiceBClueEdit then
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgChoiceBClueBg, tab.dlgChoiceBClueEdit, showChoicePair)
     end
@@ -1585,11 +1616,11 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     SyncUnfocusedEdit(tab.dlgChoiceBResponseEdit, showChoicePair and (entryB.response or "") or "")
     if tab.lblDlgAnnouncement then
         tab.lblDlgAnnouncement:ClearAnchors()
-        tab.lblDlgAnnouncement:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, showChoicePair and 386 or 268)
+        tab.lblDlgAnnouncement:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, (showChoicePair and 386 or 268) + choiceNoticeShift)
     end
     if tab.dlgAnnouncementBg then
         tab.dlgAnnouncementBg:ClearAnchors()
-        tab.dlgAnnouncementBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, showChoicePair and 408 or 290)
+        tab.dlgAnnouncementBg:SetAnchor(TOPLEFT, tab.dlgMainBodyContainer, TOPLEFT, 0, (showChoicePair and 408 or 290) + choiceNoticeShift)
     end
     local dlgVampireEnabled = (pairA ~= nil and pairA.vampireAltEnabled == true)
     local dlgParchEnabled = (parchmentDlg ~= nil and parchmentDlg.parchmentEnabled == true)
@@ -1678,17 +1709,31 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     SetButtonEnabled(tab.btnRemoveDialogue, hasDialogues)
     SetButtonEnabled(tab.btnClearDialogues, hasDialogues)
 
+    local vampireNoticeShift = hasMissionChoiceGroup and 18 or 0
     if tab.chkDlgVampireAltEnabled then
         Addon.JournalWidgets.SetToggleState(tab.chkDlgVampireAltEnabled, dlgVampireEnabled)
-        ZO_CheckButton_SetEnableState(tab.chkDlgVampireAltEnabled, pairA ~= nil)
+        ZO_CheckButton_SetEnableState(tab.chkDlgVampireAltEnabled, pairA ~= nil and not hasMissionChoiceGroup)
     end
     if tab.dlgVampireAltTextBg and tab.dlgVampireAltTextEdit then
-        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgVampireAltTextBg, tab.dlgVampireAltTextEdit, dlgVampireEnabled)
+        Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgVampireAltTextBg, tab.dlgVampireAltTextEdit, dlgVampireEnabled and not hasMissionChoiceGroup)
+    end
+    if tab.lblDlgVampireDisabled then
+        tab.lblDlgVampireDisabled:SetText(Addon.Locale:Get("LABEL_DIALOGUE_VAMPIRE_DISABLED_CHOICE"))
+        tab.lblDlgVampireDisabled:SetHidden(not hasMissionChoiceGroup)
+    end
+    if tab.lblDlgVampireAltText then
+        tab.lblDlgVampireAltText:ClearAnchors()
+        tab.lblDlgVampireAltText:SetAnchor(TOPLEFT, tab.dlgVampireBodyContainer, TOPLEFT, 0, 68 + vampireNoticeShift)
+    end
+    if tab.dlgVampireAltTextBg then
+        tab.dlgVampireAltTextBg:ClearAnchors()
+        tab.dlgVampireAltTextBg:SetAnchor(TOPLEFT, tab.dlgVampireBodyContainer, TOPLEFT, 0, 90 + vampireNoticeShift)
     end
     local hideDlgVampireFields = not (pairA ~= nil and dlgVampireEnabled)
     if tab.lblDlgVampireAltText then tab.lblDlgVampireAltText:SetHidden(hideDlgVampireFields) end
     if tab.dlgVampireAltTextBg then tab.dlgVampireAltTextBg:SetHidden(hideDlgVampireFields) end
     SyncUnfocusedEdit(tab.dlgVampireAltTextEdit, pairA and (pairA.vampireAltText or "") or "")
+    DIALOGUE_ACCORDIONS.vampire.fullHeight = 240 + vampireNoticeShift
 
     ApplyDialogueSubTab(tab, tab.activeDialogueTab or "main", selectedDlg)
 

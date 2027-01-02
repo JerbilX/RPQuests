@@ -907,6 +907,10 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             local draft = Addon.QuestRepository:GetDraft()
             local selected = draft.dialogues and draft.dialogues[idx]
             if not selected then return end
+            if isChecked and Addon.QuestDraftStore:HasVampireAltDialogue(draft.dialogues) then
+                tab:RefreshEditorPane()
+                return
+            end
             local CHOICE_GROUP_ID = "1"
             local idxA, _, idxB, entryB = Addon.JournalEditorPane.FindDialogueChoicePair(draft, idx)
             if isChecked then
@@ -958,6 +962,15 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         }
     )
     tab.dlgIsChoiceRow:SetAnchor(LEFT, tab.dialogueRequiredRow, RIGHT, 16, 0)
+
+    local lblDlgChoiceDisabled = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgChoiceDisabled", mainContainer, CT_LABEL)
+    lblDlgChoiceDisabled:SetDimensions(510, 18)
+    lblDlgChoiceDisabled:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 30)
+    if lblDlgChoiceDisabled.SetFont then lblDlgChoiceDisabled:SetFont("ZoFontGameSmall") end
+    if lblDlgChoiceDisabled.SetColor then lblDlgChoiceDisabled:SetColor(0.95, 0.72, 0.35, 1) end
+    lblDlgChoiceDisabled:SetText(Addon.Locale:Get("LABEL_DIALOGUE_CHOICE_DISABLED_VAMPIRE"))
+    lblDlgChoiceDisabled:SetHidden(true)
+    tab.lblDlgChoiceDisabled = lblDlgChoiceDisabled
 
     local lblClue = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputClue", mainContainer, CT_LABEL)
     lblClue:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 34)
@@ -1096,6 +1109,10 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         Addon.Locale:Get("OPT_DIALOGUE_VAMPIRE_ALT_ENABLED"),
         function(isChecked)
             local draft = Addon.QuestRepository:GetDraft()
+            if isChecked and Addon.QuestDraftStore:HasActiveChoiceGroupDialogue(draft.dialogues) then
+                tab:RefreshEditorPane()
+                return
+            end
             local idx = ResolveChoiceAnchorIndex(tab, draft)
             if idx then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { vampireAltEnabled = isChecked })
@@ -1108,6 +1125,15 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
         }
     )
     tab.dlgVampireAltEnabledRow:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 40)
+
+    local lblDlgVampireDisabled = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireDisabled", vampireContainer, CT_LABEL)
+    lblDlgVampireDisabled:SetDimensions(510, 18)
+    lblDlgVampireDisabled:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 66)
+    if lblDlgVampireDisabled.SetFont then lblDlgVampireDisabled:SetFont("ZoFontGameSmall") end
+    if lblDlgVampireDisabled.SetColor then lblDlgVampireDisabled:SetColor(0.95, 0.72, 0.35, 1) end
+    lblDlgVampireDisabled:SetText(Addon.Locale:Get("LABEL_DIALOGUE_VAMPIRE_DISABLED_CHOICE"))
+    lblDlgVampireDisabled:SetHidden(true)
+    tab.lblDlgVampireDisabled = lblDlgVampireDisabled
 
     local lblDlgVampireAltText = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireAltText", vampireContainer, CT_LABEL)
     lblDlgVampireAltText:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 68)
