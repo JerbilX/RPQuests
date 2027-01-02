@@ -532,6 +532,7 @@ local function RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
 
     if not ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"] then
         ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"] = {
+            canQueue = true,
             title = { text = Addon.Locale:Get("DLG_SHOWCASE_SAVE_TITLE") },
             mainText = { text = Addon.Locale:Get("DLG_SHOWCASE_SAVE_TEXT") },
             callback = function()

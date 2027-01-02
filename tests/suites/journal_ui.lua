@@ -5274,7 +5274,8 @@ return function(T)
         tab.dlgParchmentTitleEdit:GetHandler("OnTextChanged")(tab.dlgParchmentTitleEdit)
         AssertTrue(tab.btnDlgParchmentOptionB:GetText():find("|cFF5555", 1, true) == nil, "Option B clears red after typing")
         AssertTrue(tab.btnDlgParchmentOptionA:GetText():find("|cFF5555", 1, true) ~= nil, "Option A remains red while still empty")
-        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("|cFF5555", 1, true) == nil, "Deliver Parchment button clears red when current option is valid")
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), true, "Selected option B field warning clears when valid")
+        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("|cFF5555", 1, true) ~= nil, "Deliver Parchment button stays red while Option A remains empty")
 
         repo:AddDraftDiscoveryPoint({
             zoneId = 381,

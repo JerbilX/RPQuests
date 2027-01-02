@@ -17,13 +17,6 @@ local JournalActions = Addon.JournalActions
 local VIEW_MODE = Addon.JournalWidgets.VIEW_MODE
 local QuestList = Addon.JournalQuestList
 
-local function NormalizeParchmentText(value)
-    if type(value) ~= "string" then
-        return ""
-    end
-    return (value:gsub("^%s+", ""):gsub("%s+$", ""))
-end
-
 local function BuildEmptyParchmentItems(draft)
     local items = {}
     local count = 0
@@ -75,7 +68,7 @@ local function BuildEmptyParchmentItems(draft)
     for i, disc in ipairs(discoveries) do
         if Addon.QuestDraftStore:IsParchmentInvalid(disc) then
             count = count + 1
-            local message = NormalizeParchmentText(disc.message)
+            local message = Addon.QuestDraftStore:TrimText(disc.message)
             if message ~= "" then
                 table.insert(items, Addon.Locale:Get("DLG_EMPTY_PARCHMENT_DISCOVERY_MSG", i, message))
             else

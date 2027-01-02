@@ -1556,8 +1556,10 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     local parchmentChoice = (showChoicePair and tab.dlgParchmentChoice == "B") and "B" or "A"
     local parchmentDlg = (parchmentChoice == "B") and pairB or (pairA or selectedDlg)
+    local pairAInvalid = IsParchmentInvalid(pairA)
+    local pairBInvalid = IsParchmentInvalid(pairB)
     local dlgParchmentInvalid = (parchmentDlg ~= nil and parchmentDlg.parchmentEnabled == true and IsParchmentInvalid(parchmentDlg))
-    tab._dlgParchmentInvalid = dlgParchmentInvalid
+    tab._dlgParchmentInvalid = showChoicePair and (pairAInvalid or pairBInvalid) or dlgParchmentInvalid
     DIALOGUE_ACCORDIONS.parchment.fullHeight = (showChoicePair and PARCHMENT_CHOICE_FULL_HEIGHT or PARCHMENT_SINGLE_FULL_HEIGHT)
         + (dlgParchmentInvalid and PARCHMENT_NOTICE_HEIGHT or 0)
     if tab.dlgResponseBg then
@@ -1591,8 +1593,6 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     local dlgVampireEnabled = (pairA ~= nil and pairA.vampireAltEnabled == true)
     local dlgParchEnabled = (parchmentDlg ~= nil and parchmentDlg.parchmentEnabled == true)
-    local pairAInvalid = IsParchmentInvalid(pairA)
-    local pairBInvalid = IsParchmentInvalid(pairB)
 
     local showParchmentChoice = showChoicePair
     local choiceOffset = showParchmentChoice and 32 or 0
@@ -1759,7 +1759,9 @@ function EditorPane.RefreshParchmentValidation(tab, draft)
         local parchmentDlg = (parchmentChoice == "B") and pairB or (pairA or selectedDlg)
         local dlgParchEnabled = parchmentDlg ~= nil and parchmentDlg.parchmentEnabled == true
         local invalid = dlgParchEnabled and IsParchmentInvalid(parchmentDlg)
-        tab._dlgParchmentInvalid = invalid
+        local pairAInvalid = IsParchmentInvalid(pairA)
+        local pairBInvalid = IsParchmentInvalid(pairB)
+        tab._dlgParchmentInvalid = showChoicePair and (pairAInvalid or pairBInvalid) or invalid
         local choiceOffset = showChoicePair and 32 or 0
         ApplyDialogueParchmentOptionButton(
             tab.btnDlgParchmentOptionA,
@@ -1767,7 +1769,7 @@ function EditorPane.RefreshParchmentValidation(tab, draft)
             showChoicePair,
             parchmentChoice == "A",
             pairA ~= nil and pairA.parchmentEnabled == true,
-            IsParchmentInvalid(pairA)
+            pairAInvalid
         )
         ApplyDialogueParchmentOptionButton(
             tab.btnDlgParchmentOptionB,
@@ -1775,7 +1777,7 @@ function EditorPane.RefreshParchmentValidation(tab, draft)
             showChoicePair,
             parchmentChoice == "B",
             pairB ~= nil and pairB.parchmentEnabled == true,
-            IsParchmentInvalid(pairB)
+            pairBInvalid
         )
         if tab.dlgParchmentEnabledRow then
             tab.dlgParchmentEnabledRow:ClearAnchors()

@@ -494,6 +494,7 @@ return function(h)
 
         local dlgDef = _G.ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"]
         AssertTrue(dlgDef ~= nil, "RPQUEST_SAVE_SHOWCASE_WARNING dialog registered")
+        AssertEqual(dlgDef.canQueue, true, "RPQUEST_SAVE_SHOWCASE_WARNING canQueue allows chaining after empty parchment dialog")
         AssertEqual(#dlgDef.buttons, 2, "Warning dialog has Save as Copy and Save Over Showcase buttons")
 
         -- 2. Button 1 ("Save as Copy") creates a PREPARED copy with edits and leaves showcase untouched
