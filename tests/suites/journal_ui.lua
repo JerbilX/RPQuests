@@ -5133,14 +5133,11 @@ return function(T)
 
         tab.selectedDialogueIndex = 2
         tab:RefreshEditorPane()
+        AssertEqual(ZO_CheckButton_IsEnabled(tab.chkDlgIsChoice), true, "Irreversible choice remains enabled when mission only has choiceGroup")
         ZO_CheckButton_OnClicked(tab.chkDlgVampireAltEnabled)
-        tab.dlgVampireAltTextEdit:SetText("Bound to anchor A")
-        tab.dlgVampireAltTextEdit:GetHandler("OnTextChanged")(tab.dlgVampireAltTextEdit)
         draft = repo:GetDraft()
-        AssertEqual(draft.dialogues[1].vampireAltEnabled, true, "Vampire Feed anchored to option A")
+        AssertTrue(draft.dialogues[1].vampireAltEnabled ~= true, "Vampire Feed disabled while mission has choiceGroup")
         AssertTrue(draft.dialogues[2].vampireAltEnabled ~= true, "Vampire Feed not written to option B")
-        AssertEqual(draft.dialogues[1].vampireAltText, "Bound to anchor A", "Vampire alt text anchored to option A")
-        AssertTrue(draft.dialogues[2].vampireAltText ~= "Bound to anchor A", "Vampire alt text not written to option B")
 
         tab.selectedDialogueIndex = 1
         tab:RefreshEditorPane()
@@ -5386,6 +5383,127 @@ return function(T)
         AssertEqual(q.title, "Parchment Quest", "Save Anyway commits draft")
 
         _G.ZO_Dialogs_ShowDialog = origShowDialog
+        mockState.language = origLang
+        RPQuest.Locale:Initialize(origLang)
+    end)
+
+    RunTest("Issue #601: editor enforces mission-level mutex between Vampire Feed and Irreversible choice", function()
+        local origLang = mockState.language
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        local keys = {
+            "LABEL_DIALOGUE_VAMPIRE_SCOPE",
+            "LABEL_DIALOGUE_VAMPIRE_DISABLED_CHOICE",
+            "LABEL_DIALOGUE_CHOICE_DISABLED_VAMPIRE",
+        }
+        for _, lang in ipairs(allLangs) do
+            local tbl = RPQuest.Locales[lang]
+            AssertTrue(type(tbl) == "table", "Locale table exists for " .. lang)
+            for _, key in ipairs(keys) do
+                AssertTrue(type(tbl[key]) == "string" and tbl[key] ~= "", "Missing locale key " .. key .. " in " .. lang)
+            end
+        end
+        local scopeText = RPQuest.Locale:Get("LABEL_DIALOGUE_VAMPIRE_SCOPE")
+        AssertTrue(scopeText:find("mutually exclusive", 1, true) ~= nil, "Scope label documents mutual exclusivity")
+        AssertTrue(scopeText:find("random", 1, true) == nil, "Scope label no longer mentions random selection")
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+
+        -- 1. Mission with an active choiceGroup disables Vampire Feed across all steps
+        repo:AddDraftDialogue("Choice NPC", 381, "Reply A", "Ask A")
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+        ZO_CheckButton_OnClicked(tab.chkDlgIsChoice)
+        local draft = repo:GetDraft()
+        AssertEqual(#draft.dialogues, 2, "Choice group created option B")
+        for idx = 1, 2 do
+            tab.selectedDialogueIndex = idx
+            tab:RefreshEditorPane()
+            AssertEqual(ZO_CheckButton_IsEnabled(tab.chkDlgVampireAltEnabled), false, "Vampire Feed disabled on step " .. idx)
+            AssertEqual(tab.dlgVampireAltTextEdit._disabled, true, "Vampire alt text disabled on step " .. idx)
+            AssertEqual(tab.lblDlgVampireDisabled:IsHidden(), false, "Vampire disabled notice visible on step " .. idx)
+            AssertEqual(tab.lblDlgVampireDisabled:GetText(), RPQuest.Locale:Get("LABEL_DIALOGUE_VAMPIRE_DISABLED_CHOICE"), "Vampire disabled notice localized on step " .. idx)
+            AssertEqual(tab.lblDlgChoiceDisabled:IsHidden(), true, "Choice disabled notice hidden when mission has no Vampire Feed on step " .. idx)
+            AssertEqual(ZO_CheckButton_IsEnabled(tab.chkDlgIsChoice), true, "Irreversible choice stays enabled on step " .. idx)
+        end
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+        ZO_CheckButton_OnClicked(tab.chkDlgVampireAltEnabled)
+        draft = repo:GetDraft()
+        AssertTrue(draft.dialogues[1].vampireAltEnabled ~= true, "Disabled Vampire Feed toggle does not write option A")
+        AssertTrue(draft.dialogues[2].vampireAltEnabled ~= true, "Disabled Vampire Feed toggle does not write option B")
+
+        -- 2. Mission with Vampire Feed enabled disables Irreversible choice across all steps
+        repo:Initialize({ nextId = 1, quests = {} })
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+        repo:AddDraftDialogue("Feed NPC", 381, "Reply", "Ask")
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+        ZO_CheckButton_OnClicked(tab.chkDlgVampireAltEnabled)
+        AssertEqual(repo:GetDraft().dialogues[1].vampireAltEnabled, true, "Vampire Feed enabled when mission has no choiceGroup")
+        repo:AddDraftDialogue("Other NPC", 381, "Other reply", "Ask other")
+        for idx = 1, 2 do
+            tab.selectedDialogueIndex = idx
+            tab:RefreshEditorPane()
+            AssertEqual(ZO_CheckButton_IsEnabled(tab.chkDlgIsChoice), false, "Irreversible choice disabled on step " .. idx)
+            AssertEqual(tab.lblDlgChoiceDisabled:IsHidden(), false, "Choice disabled notice visible on step " .. idx)
+            AssertEqual(tab.lblDlgChoiceDisabled:GetText(), RPQuest.Locale:Get("LABEL_DIALOGUE_CHOICE_DISABLED_VAMPIRE"), "Choice disabled notice localized on step " .. idx)
+            AssertEqual(tab.lblDlgVampireDisabled:IsHidden(), true, "Vampire disabled notice hidden when mission has no choiceGroup on step " .. idx)
+            AssertEqual(ZO_CheckButton_IsEnabled(tab.chkDlgVampireAltEnabled), true, "Vampire Feed stays enabled on step " .. idx)
+        end
+        tab.selectedDialogueIndex = 2
+        tab:RefreshEditorPane()
+        local beforeCount = #repo:GetDraft().dialogues
+        ZO_CheckButton_OnClicked(tab.chkDlgIsChoice)
+        AssertEqual(#repo:GetDraft().dialogues, beforeCount, "Disabled Irreversible choice toggle does not create option B")
+        AssertTrue(repo:GetDraft().dialogues[2].choiceGroup == nil, "Disabled Irreversible choice toggle does not set choiceGroup")
+
+        -- 3. Mixed loaded mission preserves existing data and disables both toggles
+        repo:Initialize({ nextId = 1, quests = {} })
+        repo:AddDraftDialogue("Mixed Choice", 381, "Reply A", "Ask A", false, nil, nil, nil, nil, nil, nil, nil, "mg")
+        repo:AddDraftDialogue("Mixed Choice", 381, "Reply B", "Ask B", false, nil, nil, nil, nil, nil, nil, nil, "mg")
+        local _, mixedFeedIdx = repo:AddDraftDialogue("Mixed Feed", 381, "Feed reply", "Ask feed")
+        repo:UpdateDraftDialogue(mixedFeedIdx, { vampireAltEnabled = true, vampireAltText = "Existing feed text" })
+        local mixedQuest = repo:SaveDraft("Mixed Draft", "Mixed mission")
+        tab:OpenEditEditor(mixedQuest.id)
+        tab:SelectEditorTab("dialogue")
+        draft = repo:GetDraft()
+        AssertEqual(#draft.dialogues, 3, "Mixed quest loaded with 3 dialogues")
+        for idx = 1, 3 do
+            tab.selectedDialogueIndex = idx
+            tab:RefreshEditorPane()
+            AssertEqual(ZO_CheckButton_IsEnabled(tab.chkDlgVampireAltEnabled), false, "Mixed mission disables Vampire Feed on step " .. idx)
+            AssertEqual(ZO_CheckButton_IsEnabled(tab.chkDlgIsChoice), false, "Mixed mission disables Irreversible choice on step " .. idx)
+            AssertEqual(tab.lblDlgVampireDisabled:IsHidden(), false, "Mixed mission shows Vampire notice on step " .. idx)
+            AssertEqual(tab.lblDlgChoiceDisabled:IsHidden(), false, "Mixed mission shows Choice notice on step " .. idx)
+        end
+        draft = repo:GetDraft()
+        AssertEqual(draft.dialogues[1].choiceGroup, "mg", "Existing choiceGroup A preserved")
+        AssertEqual(draft.dialogues[2].choiceGroup, "mg", "Existing choiceGroup B preserved")
+        AssertEqual(draft.dialogues[3].vampireAltEnabled, true, "Existing vampireAltEnabled preserved")
+        AssertEqual(draft.dialogues[3].vampireAltText, "Existing feed text", "Existing vampireAltText preserved")
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+        AssertEqual(ZO_CheckButton_IsChecked(tab.chkDlgIsChoice), true, "Loaded mixed choice step still reflects checked state")
+        ZO_CheckButton_OnClicked(tab.chkDlgIsChoice)
+        AssertEqual(repo:GetDraft().dialogues[1].choiceGroup, "mg", "Disabled choice toggle does not clear loaded choiceGroup")
+        tab.selectedDialogueIndex = 3
+        tab:RefreshEditorPane()
+        AssertEqual(ZO_CheckButton_IsChecked(tab.chkDlgVampireAltEnabled), true, "Loaded mixed feed step still reflects checked state")
+        AssertEqual(tab.dlgVampireAltTextEdit._disabled, true, "Loaded mixed feed text disabled by mission choiceGroup")
+        ZO_CheckButton_OnClicked(tab.chkDlgVampireAltEnabled)
+        AssertEqual(repo:GetDraft().dialogues[3].vampireAltEnabled, true, "Disabled feed toggle does not clear loaded vampireAltEnabled")
+        AssertEqual(repo:GetDraft().dialogues[3].vampireAltText, "Existing feed text", "Disabled feed toggle does not clear loaded vampireAltText")
+
         mockState.language = origLang
         RPQuest.Locale:Initialize(origLang)
     end)

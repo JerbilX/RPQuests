@@ -336,6 +336,9 @@ function QuestRuntime:FindPendingVampireFeedDialogue(repo, rawNpcName, zoneId)
     if not activeQuest or activeQuest.completed or activeQuest.failed or type(activeQuest.dialogues) ~= "table" then
         return nil, nil, nil
     end
+    if Addon.QuestDraftStore:HasActiveChoiceGroupDialogue(activeQuest.dialogues) then
+        return nil, nil, nil
+    end
     local cleanNpc = repo:NormalizeName(rawNpcName)
     if cleanNpc == "" then
         return nil, nil, nil

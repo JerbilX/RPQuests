@@ -1222,4 +1222,66 @@ return function(T)
         _G.ZO_Interaction = origZOInteraction
     end)
 
+    RunTest("Issue #601: mission-level mutex blocks Vampire Feed when a choiceGroup is active", function()
+        local repo = RPQuest.QuestRepository
+        local store = RPQuest.QuestDraftStore
+        repo:Initialize(repo:GetDefaults())
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+
+        AssertEqual(store:HasActiveChoiceGroupDialogue(nil), false, "Nil dialogue list has no choiceGroup")
+        AssertEqual(store:HasActiveChoiceGroupDialogue({ { npcName = "A" } }), false, "Dialogue without choiceGroup is not active")
+        AssertEqual(store:HasActiveChoiceGroupDialogue({ { choiceGroup = "   " } }), false, "Blank choiceGroup is not active")
+        AssertEqual(store:HasActiveChoiceGroupDialogue({ { choiceGroup = "verdict" } }), true, "Non-empty choiceGroup is detected")
+        AssertEqual(store:HasVampireAltDialogue({ { vampireAltEnabled = false } }), false, "Dialogue with vampireAlt disabled is not detected")
+        AssertEqual(store:HasVampireAltDialogue({ { vampireAltEnabled = true } }), true, "Dialogue with vampireAlt enabled is detected")
+
+        local function AddDialogue(npcName, clue, choiceGroup)
+            local _, idx = repo:AddDraftDialogue(npcName, 381, "Reply", clue, false, nil, nil, nil, nil, nil, nil, nil, choiceGroup)
+            return idx
+        end
+
+        -- 1. Baseline: no choiceGroup in mission -> Feed is eligible
+        repo:ResetDraft()
+        local feedIdx = AddDialogue("Feed Target", "Ask about feed", nil)
+        repo:UpdateDraftDialogue(feedIdx, { vampireAltEnabled = true, vampireAltText = "Feed secret" })
+        local feedOnly = repo:SaveDraft("Feed Only", "Feed eligible")
+        repo:SetActiveQuest(feedOnly.id)
+        local q1, idx1, entry1 = repo:FindPendingVampireFeedDialogue("Feed Target", 381)
+        AssertTrue(q1 ~= nil and idx1 == feedIdx and entry1 ~= nil, "Feed resolves when mission has no choiceGroup")
+
+        -- 2. Same NPC has an active choiceGroup -> Feed guard returns nil
+        repo:ResetDraft()
+        local sameFeedIdx = AddDialogue("Feed Target", "Ask about feed", nil)
+        repo:UpdateDraftDialogue(sameFeedIdx, { vampireAltEnabled = true, vampireAltText = "Feed secret" })
+        AddDialogue("Feed Target", "Option A", "same_group")
+        AddDialogue("Feed Target", "Option B", "same_group")
+        local sameQuest = repo:SaveDraft("Same NPC Mixed", "Guard on same NPC")
+        repo:SetActiveQuest(sameQuest.id)
+        local q2, idx2, entry2 = repo:FindPendingVampireFeedDialogue("Feed Target", 381)
+        AssertEqual(q2, nil, "Feed returns nil when same NPC has a choiceGroup")
+        AssertEqual(idx2, nil, "No dialogue index returned when same NPC has a choiceGroup")
+        AssertEqual(entry2, nil, "No dialogue entry returned when same NPC has a choiceGroup")
+
+        -- 3. Another NPC has an active choiceGroup -> Feed guard also returns nil
+        repo:ResetDraft()
+        local crossFeedIdx = AddDialogue("Feed Target", "Ask about feed", nil)
+        repo:UpdateDraftDialogue(crossFeedIdx, { vampireAltEnabled = true, vampireAltText = "Feed secret" })
+        AddDialogue("Choice Giver", "Option A", "other_group")
+        AddDialogue("Choice Giver", "Option B", "other_group")
+        local crossQuest = repo:SaveDraft("Other NPC Mixed", "Guard on another NPC")
+        repo:SetActiveQuest(crossQuest.id)
+        local q3 = repo:FindPendingVampireFeedDialogue("Feed Target", 381)
+        AssertEqual(q3, nil, "Feed returns nil when another NPC has a choiceGroup")
+
+        -- 4. Mission with only a choiceGroup and no Feed enabled
+        repo:ResetDraft()
+        AddDialogue("Choice Giver", "Option A", "choice_only")
+        AddDialogue("Choice Giver", "Option B", "choice_only")
+        local choiceOnly = repo:SaveDraft("Choice Only", "No Feed")
+        repo:SetActiveQuest(choiceOnly.id)
+        local q4 = repo:FindPendingVampireFeedDialogue("Choice Giver", 381)
+        AssertEqual(q4, nil, "Feed returns nil for a choice-only mission")
+    end)
+
 end

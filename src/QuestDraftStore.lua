@@ -165,6 +165,30 @@ function QuestDraftStore:IsParchmentInvalid(entry)
         and self:TrimText(entry.parchmentBody) == ""
 end
 
+function QuestDraftStore:HasActiveChoiceGroupDialogue(dialogues)
+    if type(dialogues) ~= "table" then
+        return false
+    end
+    for _, entry in ipairs(dialogues) do
+        if type(entry) == "table" and self:TrimText(entry.choiceGroup) ~= "" then
+            return true
+        end
+    end
+    return false
+end
+
+function QuestDraftStore:HasVampireAltDialogue(dialogues)
+    if type(dialogues) ~= "table" then
+        return false
+    end
+    for _, entry in ipairs(dialogues) do
+        if type(entry) == "table" and entry.vampireAltEnabled == true then
+            return true
+        end
+    end
+    return false
+end
+
 function QuestDraftStore:CreateDefaultDraft()
     return {
         editingQuestId = nil,
