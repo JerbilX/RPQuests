@@ -5179,7 +5179,13 @@ return function(T)
         AssertEqual(store:IsParchmentInvalid(nil), false, "Nil entry is not invalid")
     end)
 
-    RunTest("Issue #600: empty parchment warning keys exist in all 7 languages", function()
+    local function FormatDialogMainText(template, params)
+        return (template:gsub("<<(%d+)>>", function(index)
+            return tostring(params[tonumber(index)])
+        end))
+    end
+
+    RunTest("Issue #600/#606: empty parchment warning keys and ESO placeholders in all 7 languages", function()
         local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
         local keys = {
             "PARCHMENT_EMPTY_WARNING",
@@ -5197,8 +5203,15 @@ return function(T)
                 local val = RPQuest.Locale:Get(key)
                 AssertTrue(type(val) == "string" and val ~= "" and val ~= key, "Missing/empty " .. key .. " in " .. lang)
             end
-            local formatted = RPQuest.Locale:Get("DLG_EMPTY_PARCHMENT_TEXT", 2, "A\nB")
-            AssertTrue(formatted:find("2", 1, true) ~= nil and formatted:find("A", 1, true) ~= nil, "DLG_EMPTY_PARCHMENT_TEXT formats count and list in " .. lang)
+            local template = RPQuest.Locale:Get("DLG_EMPTY_PARCHMENT_TEXT")
+            AssertTrue(template:find("<<1>>", 1, true) ~= nil, "DLG_EMPTY_PARCHMENT_TEXT has <<1>> count placeholder in " .. lang)
+            AssertTrue(template:find("<<2>>", 1, true) ~= nil, "DLG_EMPTY_PARCHMENT_TEXT has <<2>> list placeholder in " .. lang)
+            AssertTrue(template:find("%d", 1, true) == nil and template:find("%s", 1, true) == nil, "DLG_EMPTY_PARCHMENT_TEXT avoids string.format specifiers in " .. lang)
+            local listText = "Captain - Step 1 (Option A)\nDiscovery point #2"
+            local formatted = FormatDialogMainText(template, { 7, listText })
+            AssertTrue(formatted:find("7", 1, true) ~= nil, "DLG_EMPTY_PARCHMENT_TEXT renders count from mainTextParams in " .. lang)
+            AssertTrue(formatted:find("Captain - Step 1 (Option A)", 1, true) ~= nil, "DLG_EMPTY_PARCHMENT_TEXT renders dialogue list item in " .. lang)
+            AssertTrue(formatted:find("Discovery point #2", 1, true) ~= nil, "DLG_EMPTY_PARCHMENT_TEXT renders discovery list item in " .. lang)
         end
         RPQuest.Locale:Initialize("en")
     end)
@@ -5379,6 +5392,11 @@ return function(T)
 
         local dlgDef = _G.ESO_Dialogs["RPQUEST_SAVE_EMPTY_PARCHMENT"]
         AssertTrue(dlgDef ~= nil, "RPQUEST_SAVE_EMPTY_PARCHMENT dialog registered")
+        AssertTrue(dlgDef.mainText.text:find("<<1>>", 1, true) ~= nil, "Dialog mainText has count placeholder")
+        AssertTrue(dlgDef.mainText.text:find("<<2>>", 1, true) ~= nil, "Dialog mainText has list placeholder")
+        local renderedMainText = FormatDialogMainText(dlgDef.mainText.text, shownDialogs[1].options.mainTextParams)
+        AssertTrue(renderedMainText:find("4", 1, true) ~= nil, "Dialog mainText renders count from mainTextParams")
+        AssertTrue(renderedMainText:find("Option 1", 1, true) ~= nil, "Dialog mainText renders empty parchment list from mainTextParams")
         AssertEqual(#dlgDef.buttons, 2, "Empty parchment dialog has Save Anyway and Cancel buttons")
         AssertTrue(type(dlgDef.buttons[1].text) == "string" and dlgDef.buttons[1].text ~= "", "First button is Save Anyway")
         AssertTrue(type(dlgDef.buttons[2].text) == "string" and dlgDef.buttons[2].text ~= "", "Second button is Cancel")
