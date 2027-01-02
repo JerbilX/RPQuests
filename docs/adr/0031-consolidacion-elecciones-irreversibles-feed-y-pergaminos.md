@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2027-01-01
 decision-makers: [JerbilX, Antigravity]
 supersedes: []
@@ -54,9 +54,8 @@ Las dependencias cruzadas entre distintos NPCs (#224) quedan explícitamente fue
 
 ### 3. Interacción de `Vampire Feed` con `parchmentUnlocked`
 * **Estado actual:** `MarkDialogueTriggered` solo marca `parchmentUnlocked = true` cuando `viaVampireAlt ~= true` (es decir, conversación normal o `method = "mesmerize"`).
-* **Propuesta:** **mantener el comportamiento actual** — *Vampire Feed* no desbloquea `parchmentUnlocked` automáticamente.
-  * *Justificación:* el *Feed* es letal y narrativamente representa obtener un rastro/pista rápida (`vampireAltText`), distinto de recibir una carta en conversación o extraerla con *Mesmerize*.
-  * *Punto abierto para aprobación del Arquitecto:* si en cambio se desea que el *Feed* también entregue el pergamino de la opción sorteada ("saquear la nota del cadáver"), basta con desacoplar el `elseif` de `viaVampireAlt` en `QuestRuntime:MarkDialogueTriggered`.
+* **Decisión aprobada:** **sí desbloquea** — cuando `Vampire Feed` resuelve un diálogo (o la opción sorteada al azar en un `choiceGroup`) con `parchmentEnabled == true`, también se marca `parchmentUnlocked = true` (desacoplando el `elseif` de `viaVampireAlt` en `QuestRuntime:MarkDialogueTriggered`).
+  * *Justificación:* mantiene coherencia con la mecánica de obtención del objeto/pista de la rama elegida (recuperar la nota del objetivo) y hace que la configuración de `Deliver Parchment` sea efectiva independientemente del método de resolución.
 
 ### 4. Ajuste de UI en el Editor de Diálogos (coordinado con #566)
 Sin cambiar el dropdown global de pasos (`RefreshDialogueDropdown`), aclarar visualmente el alcance en las tres sub-pestañas:
@@ -72,8 +71,8 @@ Sin cambiar el dropdown global de pasos (`RefreshDialogueDropdown`), aclarar vis
   * `extFlags3` bit `2` (`hasDlgChoiceGroups`) — sin cambios.
 
 ## Issues de Implementación Atómicas Derivadas
-Una vez aprobado este ADR (y confirmada la decisión abierta sobre `parchmentUnlocked` en *Feed*), se proponen las siguientes issues independientes:
-1. **`feat(dialogue): resolve vampire feed on last step and random choiceGroup branch` (Runtime + Tests):** actualizar `FindPendingVampireFeedDialogue` y `MarkDialogueTriggered` en `src/QuestRuntime.lua` (con inyección opcional de RNG para tests deterministas) y cubrir: paso único, `choiceGroup` aleatorio, multi-paso saltando al último paso y `lockedOut` en pasos intermedios sin bloquear `AreAllObjectivesCompleted`.
+Una vez aprobado este ADR, se proponen las siguientes issues independientes:
+1. **`feat(dialogue): resolve vampire feed on last step, random choiceGroup branch and parchment unlock` (Runtime + Tests):** actualizar `FindPendingVampireFeedDialogue` y `MarkDialogueTriggered` en `src/QuestRuntime.lua` (con inyección opcional de RNG para tests deterministas), desacoplar `parchmentUnlocked` de `viaVampireAlt`, y cubrir: paso único, `choiceGroup` aleatorio, desbloqueo de pergamino en *Feed*, multi-paso saltando al último paso y `lockedOut` en pasos intermedios sin bloquear `AreAllObjectivesCompleted`.
 2. **`feat(ui): add Option A/B selector for dialogue parchments and scope labels` (Editor UI + Locales):** agregar selector `[ Option A | Option B ]` en la sub-pestaña `Deliver Parchment` de `src/JournalEditorSections.lua` / `src/JournalEditorPane.lua`, etiquetas claras de alcance (*step* vs *option*), y coordinación visual con la épica #566.
 3. **Verificación de `ShareCodecExtensions.lua` (solo si aplica):** no se requiere issue dedicada salvo que el Arquitecto opte por normalización explícita al serializar `vampireAlt*` o cambios de esquema.
 
