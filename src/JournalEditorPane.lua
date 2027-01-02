@@ -477,6 +477,91 @@ local function SetButtonEnabled(btn, enabled)
     if btn.SetAlpha then btn:SetAlpha(enabled and 1 or 0.45) end
 end
 
+local PARCHMENT_NOTICE_HEIGHT = 20
+
+local function IsParchmentInvalid(entry)
+    return Addon.QuestDraftStore:IsParchmentInvalid(entry)
+end
+
+local function SetParchmentLabelState(label, invalid)
+    if not label or not label.SetColor then return end
+    if invalid then
+        label:SetColor(0.95, 0.28, 0.28, 1.0)
+    else
+        label:SetColor(1, 1, 1, 1)
+    end
+end
+
+local function SetParchmentEditState(bg, edit, invalid)
+    if edit then edit._hasWarning = invalid end
+    if not bg or not bg.SetEdgeColor then return end
+    if invalid then
+        bg:SetEdgeColor(0.95, 0.28, 0.28, 1.0)
+    elseif edit and edit._focused then
+        bg:SetEdgeColor(0.95, 0.85, 0.50, 1.0)
+    else
+        bg:SetEdgeColor(0.68, 0.58, 0.36, 0.80)
+    end
+end
+
+local function SetParchmentButtonWarning(btn, invalid)
+    if not btn or not btn._bg or not btn._bg.SetEdgeColor then return end
+    if invalid then
+        btn._bg:SetEdgeColor(0.95, 0.28, 0.28, 1.0)
+    else
+        btn._bg:SetEdgeColor(0.65, 0.56, 0.34, 0.85)
+    end
+end
+
+local function ApplyDialogueParchmentFieldVisuals(tab, invalid)
+    SetParchmentLabelState(tab.lblDlgParchmentTitle, invalid)
+    SetParchmentLabelState(tab.lblDlgParchmentBody, invalid)
+    SetParchmentEditState(tab.dlgParchmentTitleBg, tab.dlgParchmentTitleEdit, invalid)
+    SetParchmentEditState(tab.dlgParchmentBodyBg, tab.dlgParchmentBodyEdit, invalid)
+    if tab.lblDlgParchmentError then
+        tab.lblDlgParchmentError:SetText(Addon.Locale:Get("PARCHMENT_EMPTY_WARNING"))
+        tab.lblDlgParchmentError:SetHidden(not invalid)
+    end
+end
+
+local function ApplyDiscoveryParchmentValidation(tab, selectedPoint, hasDiscoveries, showSequential)
+    local discParchEnabled = (selectedPoint ~= nil and selectedPoint.parchmentEnabled == true)
+    local discInvalid = IsParchmentInvalid(selectedPoint)
+    SetParchmentLabelState(tab.lblDiscParchmentTitle, discInvalid)
+    SetParchmentLabelState(tab.lblDiscParchmentBody, discInvalid)
+    SetParchmentEditState(tab.discParchmentTitleBg, tab.discParchmentTitleEdit, discInvalid)
+    SetParchmentEditState(tab.discParchmentBodyBg, tab.discParchmentBodyEdit, discInvalid)
+    if tab.lblDiscParchmentError then
+        tab.lblDiscParchmentError:SetText(Addon.Locale:Get("PARCHMENT_EMPTY_WARNING"))
+        tab.lblDiscParchmentError:SetHidden(not discInvalid)
+    end
+    if tab.lblDiscParchmentHeader then
+        local suffix = discParchEnabled and " |t16:16:/esoui/art/cadwell/check.dds|t" or ""
+        local color = discInvalid and "FF5555" or "E8D5A0"
+        tab.lblDiscParchmentHeader:SetText(string.format("|c%s%s|r%s", color, Addon.Locale:Get("LABEL_DISCOVERY_ACCORDION_PARCHMENT"), suffix))
+    end
+    local discSec = tab.editorSectionsByKey and tab.editorSectionsByKey["discovery"]
+    if discSec then
+        local baseHeight = showSequential and 226 or 200
+        local targetHeight
+        if not hasDiscoveries then
+            targetHeight = 48
+        elseif not discParchEnabled then
+            targetHeight = baseHeight
+        else
+            targetHeight = baseHeight + 226 + (discInvalid and PARCHMENT_NOTICE_HEIGHT or 0)
+        end
+        if discSec.bodyHeight ~= targetHeight then
+            discSec.bodyHeight = targetHeight
+            if discSec.body and discSec.body.SetDimensions then
+                discSec.body:SetDimensions(510, targetHeight)
+            end
+            EditorPane.LayoutSections(tab)
+        end
+    end
+    return discInvalid
+end
+
 local function RefreshTargetDropdown(tab, targets, hasTargets)
     local combo = tab.targetComboBox
     if not combo then return end
@@ -1121,22 +1206,7 @@ local function RefreshEditorDiscoveries(tab, draft)
     if tab.discParchmentTitleBg then tab.discParchmentTitleBg:SetHidden(hideDiscParchFields) end
     if tab.lblDiscParchmentBody then tab.lblDiscParchmentBody:SetHidden(hideDiscParchFields) end
     if tab.discParchmentBodyBg then tab.discParchmentBodyBg:SetHidden(hideDiscParchFields) end
-    local discSec = tab.editorSectionsByKey and tab.editorSectionsByKey["discovery"]
-    if discSec then
-        local baseHeight = showSequential and 226 or 200
-        local targetHeight = (not hasDiscoveries) and 48 or (hideDiscParchFields and baseHeight or (baseHeight + 226))
-        if discSec.bodyHeight ~= targetHeight then
-            discSec.bodyHeight = targetHeight
-            if discSec.body and discSec.body.SetDimensions then
-                discSec.body:SetDimensions(510, targetHeight)
-            end
-            EditorPane.LayoutSections(tab)
-        end
-    end
-    if tab.lblDiscParchmentHeader then
-        local suffix = discParchEnabled and " |t16:16:/esoui/art/cadwell/check.dds|t" or ""
-        tab.lblDiscParchmentHeader:SetText(string.format("|cE8D5A0%s|r%s", Addon.Locale:Get("LABEL_DISCOVERY_ACCORDION_PARCHMENT"), suffix))
-    end
+    ApplyDiscoveryParchmentValidation(tab, selectedPoint, hasDiscoveries, showSequential)
 end
 
 local CHOICE_PAIR_FULL_HEIGHT = 446
@@ -1315,15 +1385,25 @@ local DIALOGUE_ACCORDIONS = {
 local PARCHMENT_CHOICE_FULL_HEIGHT = 296
 local PARCHMENT_SINGLE_FULL_HEIGHT = 264
 
-local function FormatParchmentOptionLabel(localeKey, isSelected, hasParchment)
+local function FormatParchmentOptionLabel(localeKey, isSelected, hasParchment, isInvalid)
     local label = Addon.Locale:Get(localeKey)
-    if isSelected then
+    if isInvalid then
+        label = "|cFF5555" .. label .. "|r"
+    elseif isSelected then
         label = "|cFFD878" .. label .. "|r"
     end
     if hasParchment then
         label = label .. " |t16:16:/esoui/art/cadwell/check.dds|t"
     end
     return label
+end
+
+local function ApplyDialogueParchmentOptionButton(btn, localeKey, visible, isSelected, hasParchment, isInvalid)
+    if not btn then return end
+    btn:SetHidden(not visible)
+    btn:SetText(FormatParchmentOptionLabel(localeKey, isSelected, hasParchment, isInvalid))
+    btn:SetAlpha(isSelected and 1.0 or 0.72)
+    SetParchmentButtonWarning(btn, isInvalid)
 end
 
 local function IsDialogueSubTabConfigured(selectedDlg, key, tab)
@@ -1373,11 +1453,18 @@ local function ApplyDialogueSubTab(tab, activeKey, selectedDlg)
         end
         local btn = tab[cfg.btnKey]
         if btn then
+            local isParchmentInvalid = (key == "parchment") and (tab._dlgParchmentInvalid == true)
             local checkMarkup = IsDialogueSubTabConfigured(selectedDlg, key, tab)
                 and " |t16:16:/esoui/art/cadwell/check.dds|t"
                 or ""
             local label = Addon.Locale:Get(cfg.localeKey)
-            btn:SetText((isActive and ("|cFFD878" .. label .. "|r") or label) .. checkMarkup)
+            if isParchmentInvalid then
+                label = "|cFF5555" .. label .. "|r"
+            elseif isActive then
+                label = "|cFFD878" .. label .. "|r"
+            end
+            btn:SetText(label .. checkMarkup)
+            SetParchmentButtonWarning(btn, isParchmentInvalid)
             if btn.SetAlpha then
                 btn:SetAlpha(isActive and 1.0 or 0.72)
             end
@@ -1469,7 +1556,10 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     local parchmentChoice = (showChoicePair and tab.dlgParchmentChoice == "B") and "B" or "A"
     local parchmentDlg = (parchmentChoice == "B") and pairB or (pairA or selectedDlg)
-    DIALOGUE_ACCORDIONS.parchment.fullHeight = showChoicePair and PARCHMENT_CHOICE_FULL_HEIGHT or PARCHMENT_SINGLE_FULL_HEIGHT
+    local dlgParchmentInvalid = (parchmentDlg ~= nil and parchmentDlg.parchmentEnabled == true and IsParchmentInvalid(parchmentDlg))
+    tab._dlgParchmentInvalid = dlgParchmentInvalid
+    DIALOGUE_ACCORDIONS.parchment.fullHeight = (showChoicePair and PARCHMENT_CHOICE_FULL_HEIGHT or PARCHMENT_SINGLE_FULL_HEIGHT)
+        + (dlgParchmentInvalid and PARCHMENT_NOTICE_HEIGHT or 0)
     if tab.dlgResponseBg then
         tab.dlgResponseBg:SetDimensions(510, showChoicePair and 86 or Addon.JournalWidgets.MULTILINE_EDIT_HEIGHT)
         tab.dlgResponseBg:ClearAnchors()
@@ -1501,27 +1591,27 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     end
     local dlgVampireEnabled = (pairA ~= nil and pairA.vampireAltEnabled == true)
     local dlgParchEnabled = (parchmentDlg ~= nil and parchmentDlg.parchmentEnabled == true)
+    local pairAInvalid = IsParchmentInvalid(pairA)
+    local pairBInvalid = IsParchmentInvalid(pairB)
 
     local showParchmentChoice = showChoicePair
     local choiceOffset = showParchmentChoice and 32 or 0
-    if tab.btnDlgParchmentOptionA then
-        tab.btnDlgParchmentOptionA:SetHidden(not showParchmentChoice)
-        tab.btnDlgParchmentOptionA:SetText(FormatParchmentOptionLabel(
-            "BTN_DIALOGUE_OPTION_A",
-            parchmentChoice == "A",
-            pairA ~= nil and pairA.parchmentEnabled == true
-        ))
-        tab.btnDlgParchmentOptionA:SetAlpha(parchmentChoice == "A" and 1.0 or 0.72)
-    end
-    if tab.btnDlgParchmentOptionB then
-        tab.btnDlgParchmentOptionB:SetHidden(not showParchmentChoice)
-        tab.btnDlgParchmentOptionB:SetText(FormatParchmentOptionLabel(
-            "BTN_DIALOGUE_OPTION_B",
-            parchmentChoice == "B",
-            pairB ~= nil and pairB.parchmentEnabled == true
-        ))
-        tab.btnDlgParchmentOptionB:SetAlpha(parchmentChoice == "B" and 1.0 or 0.72)
-    end
+    ApplyDialogueParchmentOptionButton(
+        tab.btnDlgParchmentOptionA,
+        "BTN_DIALOGUE_OPTION_A",
+        showParchmentChoice,
+        parchmentChoice == "A",
+        pairA ~= nil and pairA.parchmentEnabled == true,
+        pairAInvalid
+    )
+    ApplyDialogueParchmentOptionButton(
+        tab.btnDlgParchmentOptionB,
+        "BTN_DIALOGUE_OPTION_B",
+        showParchmentChoice,
+        parchmentChoice == "B",
+        pairB ~= nil and pairB.parchmentEnabled == true,
+        pairBInvalid
+    )
     if tab.dlgParchmentEnabledRow then
         tab.dlgParchmentEnabledRow:ClearAnchors()
         tab.dlgParchmentEnabledRow:SetAnchor(TOPLEFT, tab.dlgParchmentBodyContainer, TOPLEFT, 0, 6 + choiceOffset)
@@ -1543,6 +1633,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         Addon.JournalWidgets.SetEditBoxEnabled(tab.dlgParchmentBodyBg, tab.dlgParchmentBodyEdit, dlgParchEnabled)
     end
     SyncUnfocusedEdit(tab.dlgParchmentBodyEdit, parchmentDlg and (parchmentDlg.parchmentBody or "") or "")
+    ApplyDialogueParchmentFieldVisuals(tab, dlgParchmentInvalid)
     if tab.dlgParchmentMediumComboBox then
         local targetDlgMedium = Addon.QuestDraftStore:NormalizeParchmentMedium(parchmentDlg and parchmentDlg.parchmentMedium)
         local selectedItem = tab.dlgParchmentMediumComboBox:GetSelectedItemData()
@@ -1650,6 +1741,65 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
             EditorPane.LayoutSections(tab)
         end
     end
+end
+
+function EditorPane.RefreshParchmentValidation(tab, draft)
+    draft = draft or (Addon.QuestRepository:GetDraft()) or {}
+
+    local dialogues = draft.dialogues or {}
+    local selectedDlg = tab.selectedDialogueIndex and dialogues[tab.selectedDialogueIndex] or nil
+    if selectedDlg then
+        local hasChoiceGroup = type(selectedDlg.choiceGroup) == "string" and selectedDlg.choiceGroup ~= ""
+        local _, pairA, _, pairB = EditorPane.FindDialogueChoicePair(draft, tab.selectedDialogueIndex)
+        local showChoicePair = hasChoiceGroup and pairB ~= nil
+        if not showChoicePair then
+            tab.dlgParchmentChoice = "A"
+        end
+        local parchmentChoice = (showChoicePair and tab.dlgParchmentChoice == "B") and "B" or "A"
+        local parchmentDlg = (parchmentChoice == "B") and pairB or (pairA or selectedDlg)
+        local dlgParchEnabled = parchmentDlg ~= nil and parchmentDlg.parchmentEnabled == true
+        local invalid = dlgParchEnabled and IsParchmentInvalid(parchmentDlg)
+        tab._dlgParchmentInvalid = invalid
+        local choiceOffset = showChoicePair and 32 or 0
+        ApplyDialogueParchmentOptionButton(
+            tab.btnDlgParchmentOptionA,
+            "BTN_DIALOGUE_OPTION_A",
+            showChoicePair,
+            parchmentChoice == "A",
+            pairA ~= nil and pairA.parchmentEnabled == true,
+            IsParchmentInvalid(pairA)
+        )
+        ApplyDialogueParchmentOptionButton(
+            tab.btnDlgParchmentOptionB,
+            "BTN_DIALOGUE_OPTION_B",
+            showChoicePair,
+            parchmentChoice == "B",
+            pairB ~= nil and pairB.parchmentEnabled == true,
+            IsParchmentInvalid(pairB)
+        )
+        if tab.dlgParchmentEnabledRow then
+            tab.dlgParchmentEnabledRow:ClearAnchors()
+            tab.dlgParchmentEnabledRow:SetAnchor(TOPLEFT, tab.dlgParchmentBodyContainer, TOPLEFT, 0, 6 + choiceOffset)
+        end
+        if tab.lblDlgParchmentMedium then
+            tab.lblDlgParchmentMedium:ClearAnchors()
+            tab.lblDlgParchmentMedium:SetAnchor(TOPLEFT, tab.dlgParchmentBodyContainer, TOPLEFT, 0, 34 + choiceOffset)
+        end
+        ApplyDialogueParchmentFieldVisuals(tab, invalid)
+        DIALOGUE_ACCORDIONS.parchment.fullHeight = (showChoicePair and PARCHMENT_CHOICE_FULL_HEIGHT or PARCHMENT_SINGLE_FULL_HEIGHT)
+            + (invalid and PARCHMENT_NOTICE_HEIGHT or 0)
+        ApplyDialogueSubTab(tab, tab.activeDialogueTab or "main", selectedDlg)
+    else
+        tab._dlgParchmentInvalid = false
+        ApplyDialogueParchmentFieldVisuals(tab, false)
+    end
+
+    local discoveries = draft.discoveries or {}
+    local totalDisc = #discoveries
+    local hasDiscoveries = totalDisc > 0
+    local showSequential = totalDisc > 1
+    local selectedDisc = tab.selectedDiscoveryIndex and discoveries[tab.selectedDiscoveryIndex] or nil
+    ApplyDiscoveryParchmentValidation(tab, selectedDisc, hasDiscoveries, showSequential)
 end
 
 function EditorPane.RefreshWorldProfileStatus(tab, draft)

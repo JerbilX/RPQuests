@@ -570,6 +570,25 @@ local function RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
         }
     end
 
+    if not ESO_Dialogs["RPQUEST_SAVE_EMPTY_PARCHMENT"] then
+        ESO_Dialogs["RPQUEST_SAVE_EMPTY_PARCHMENT"] = {
+            title = { text = Addon.Locale:Get("DLG_EMPTY_PARCHMENT_TITLE") },
+            mainText = { text = Addon.Locale:Get("DLG_EMPTY_PARCHMENT_TEXT") },
+            buttons = {
+                {
+                    text = Addon.Locale:Get("BTN_SAVE_ANYWAY"),
+                    callback = function(dialog)
+                        local data = dialog and dialog.data
+                        if data and data.tab then
+                            Addon.JournalActions:ContinueSaveFlow(data)
+                        end
+                    end,
+                },
+                { text = Addon.Locale:Get("BTN_CANCEL") },
+            },
+        }
+    end
+
     local function CanAbandonSelectedQuest()
         if (tab.viewMode ~= DETAIL_MODE and tab.viewMode ~= EDITOR_MODE) or not tab.selectedQuestId then
             return false

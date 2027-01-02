@@ -5160,4 +5160,233 @@ return function(T)
         RPQuest.Locale:Initialize(origLang)
     end)
 
+    RunTest("Issue #600: shared empty parchment validation helper", function()
+        local store = RPQuest.QuestDraftStore
+        AssertEqual(store:IsParchmentInvalid({ parchmentEnabled = true, parchmentTitle = "", parchmentBody = "" }), true, "Both fields empty is invalid")
+        AssertEqual(store:IsParchmentInvalid({ parchmentEnabled = true, parchmentTitle = "   ", parchmentBody = "\n\t  " }), true, "Whitespace-only fields are invalid")
+        AssertEqual(store:IsParchmentInvalid({ parchmentEnabled = true, parchmentTitle = "Title", parchmentBody = "" }), false, "Title only is valid")
+        AssertEqual(store:IsParchmentInvalid({ parchmentEnabled = true, parchmentTitle = "", parchmentBody = "Body" }), false, "Body only is valid")
+        AssertEqual(store:IsParchmentInvalid({ parchmentEnabled = true, parchmentTitle = "  Title  ", parchmentBody = "  " }), false, "Trimmed title with blank body is valid")
+        AssertEqual(store:IsParchmentInvalid({ parchmentEnabled = false, parchmentTitle = "", parchmentBody = "" }), false, "Disabled parchment is never invalid")
+        AssertEqual(store:IsParchmentInvalid({ parchmentTitle = "", parchmentBody = "" }), false, "Missing parchmentEnabled is never invalid")
+        AssertEqual(store:IsParchmentInvalid(nil), false, "Nil entry is not invalid")
+    end)
+
+    RunTest("Issue #600: empty parchment warning keys exist in all 7 languages", function()
+        local allLangs = { "en", "es", "de", "fr", "jp", "ru", "zh" }
+        local keys = {
+            "PARCHMENT_EMPTY_WARNING",
+            "DLG_EMPTY_PARCHMENT_TITLE",
+            "DLG_EMPTY_PARCHMENT_TEXT",
+            "BTN_SAVE_ANYWAY",
+            "DLG_EMPTY_PARCHMENT_DIALOGUE",
+            "DLG_EMPTY_PARCHMENT_DIALOGUE_OPTION",
+            "DLG_EMPTY_PARCHMENT_DISCOVERY",
+            "DLG_EMPTY_PARCHMENT_DISCOVERY_MSG",
+        }
+        for _, lang in ipairs(allLangs) do
+            RPQuest.Locale:Initialize(lang)
+            for _, key in ipairs(keys) do
+                local val = RPQuest.Locale:Get(key)
+                AssertTrue(type(val) == "string" and val ~= "" and val ~= key, "Missing/empty " .. key .. " in " .. lang)
+            end
+            local formatted = RPQuest.Locale:Get("DLG_EMPTY_PARCHMENT_TEXT", 2, "A\nB")
+            AssertTrue(formatted:find("2", 1, true) ~= nil and formatted:find("A", 1, true) ~= nil, "DLG_EMPTY_PARCHMENT_TEXT formats count and list in " .. lang)
+        end
+        RPQuest.Locale:Initialize("en")
+    end)
+
+    RunTest("Issue #600: real-time empty parchment UI validation for dialogues, options, and discoveries", function()
+        local origLang = mockState.language
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+
+        local function AssertRed(labelOrCtrl, msg)
+            local r, g = labelOrCtrl:GetColor()
+            AssertTrue(r > 0.9 and g < 0.5, msg)
+        end
+
+        local function AssertNormal(labelOrCtrl, msg)
+            local r, g, b = labelOrCtrl:GetColor()
+            AssertTrue(r > 0.9 and g > 0.9 and b > 0.9, msg)
+        end
+
+        repo:AddDraftDialogue("Captain", 381, "Reply", "Ask")
+        tab.selectedDialogueIndex = 1
+        repo:UpdateDraftDialogue(1, { parchmentEnabled = true, parchmentTitle = "", parchmentBody = "" })
+        tab:RefreshEditorPane()
+        tab.btnDlgParchmentAccordion:GetHandler("OnClicked")()
+
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), false, "Dialogue empty parchment warning visible")
+        AssertEqual(tab.lblDlgParchmentError:GetText(), RPQuest.Locale:Get("PARCHMENT_EMPTY_WARNING"), "Dialogue warning uses locale text")
+        AssertRed(tab.lblDlgParchmentTitle, "Dialogue parchment title label red when invalid")
+        AssertRed(tab.lblDlgParchmentBody, "Dialogue parchment text label red when invalid")
+        AssertEqual(tab.dlgParchmentTitleEdit._hasWarning, true, "Dialogue title edit marked with warning state")
+        AssertEqual(tab.dlgParchmentBodyEdit._hasWarning, true, "Dialogue body edit marked with warning state")
+        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("|cFF5555", 1, true) ~= nil, "Deliver Parchment button marked red when invalid")
+
+        tab.dlgParchmentTitleEdit:SetText("Deed")
+        tab.dlgParchmentTitleEdit:GetHandler("OnTextChanged")(tab.dlgParchmentTitleEdit)
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), true, "Typing a title clears dialogue warning in real time")
+        AssertNormal(tab.lblDlgParchmentTitle, "Dialogue title label restored when valid")
+        AssertEqual(tab.dlgParchmentTitleEdit._hasWarning, false, "Dialogue title edit warning cleared when valid")
+        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("|cFF5555", 1, true) == nil, "Deliver Parchment button restored when valid")
+
+        tab.dlgParchmentTitleEdit:SetText("   ")
+        tab.dlgParchmentTitleEdit:GetHandler("OnTextChanged")(tab.dlgParchmentTitleEdit)
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), false, "Whitespace title keeps dialogue warning active")
+
+        tab.dlgParchmentBodyEdit:SetText("Signed by the guildmaster.")
+        tab.dlgParchmentBodyEdit:GetHandler("OnTextChanged")(tab.dlgParchmentBodyEdit)
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), true, "Typing text clears warning in real time")
+
+        tab.dlgParchmentBodyEdit:SetText("")
+        tab.dlgParchmentBodyEdit:GetHandler("OnTextChanged")(tab.dlgParchmentBodyEdit)
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), false, "Clearing both fields restores dialogue warning")
+
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), true, "Disabling parchment clears dialogue warning")
+        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("|cFF5555", 1, true) == nil, "Deliver Parchment button restored when disabled")
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), false, "Re-enabling empty parchment restores dialogue warning")
+
+        ZO_CheckButton_OnClicked(tab.chkDlgIsChoice)
+        tab:RefreshEditorPane()
+        AssertEqual(tab.btnDlgParchmentOptionA:IsHidden(), false, "Option A selector visible on choice group")
+        AssertTrue(tab.btnDlgParchmentOptionA:GetText():find("|cFF5555", 1, true) ~= nil, "Option A marked red when its parchment is empty")
+        AssertTrue(tab.btnDlgParchmentOptionB:GetText():find("|cFF5555", 1, true) == nil, "Option B not marked red while disabled")
+
+        tab.btnDlgParchmentOptionB:GetHandler("OnClicked")()
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        tab:RefreshEditorPane()
+        AssertTrue(tab.btnDlgParchmentOptionB:GetText():find("|cFF5555", 1, true) ~= nil, "Option B marked red after enabling empty parchment")
+        AssertTrue(tab.btnDlgParchmentOptionA:GetText():find("|cFF5555", 1, true) ~= nil, "Option A stays marked red")
+
+        tab.dlgParchmentTitleEdit:SetText("Deed B")
+        tab.dlgParchmentTitleEdit:GetHandler("OnTextChanged")(tab.dlgParchmentTitleEdit)
+        AssertTrue(tab.btnDlgParchmentOptionB:GetText():find("|cFF5555", 1, true) == nil, "Option B clears red after typing")
+        AssertTrue(tab.btnDlgParchmentOptionA:GetText():find("|cFF5555", 1, true) ~= nil, "Option A remains red while still empty")
+        AssertTrue(tab.btnDlgParchmentAccordion:GetText():find("|cFF5555", 1, true) == nil, "Deliver Parchment button clears red when current option is valid")
+
+        repo:AddDraftDiscoveryPoint({
+            zoneId = 381,
+            worldX = 1000,
+            worldY = 0,
+            worldZ = 2000,
+            mapId = 32,
+            x = 0.4,
+            y = 0.4,
+            radius = 800,
+            message = "Old shrine",
+        })
+        tab.selectedDiscoveryIndex = 1
+        repo:UpdateDraftDiscoveryPoint(1, { parchmentEnabled = true, parchmentTitle = "", parchmentBody = "" })
+        tab:SelectEditorTab("discovery")
+        tab:RefreshEditorPane()
+
+        AssertEqual(tab.lblDiscParchmentError:IsHidden(), false, "Discovery empty parchment warning visible")
+        AssertEqual(tab.lblDiscParchmentError:GetText(), RPQuest.Locale:Get("PARCHMENT_EMPTY_WARNING"), "Discovery warning uses locale text")
+        AssertRed(tab.lblDiscParchmentTitle, "Discovery parchment title label red when invalid")
+        AssertRed(tab.lblDiscParchmentBody, "Discovery parchment text label red when invalid")
+        AssertEqual(tab.discParchmentTitleEdit._hasWarning, true, "Discovery title edit marked with warning state")
+        AssertEqual(tab.discParchmentBodyEdit._hasWarning, true, "Discovery body edit marked with warning state")
+        AssertTrue(tab.lblDiscParchmentHeader:GetText():find("|cFF5555", 1, true) ~= nil, "Hidden Parchment header marked red when invalid")
+
+        tab.discParchmentBodyEdit:SetText("Carved in ancient stone.")
+        tab.discParchmentBodyEdit:GetHandler("OnTextChanged")(tab.discParchmentBodyEdit)
+        AssertEqual(tab.lblDiscParchmentError:IsHidden(), true, "Typing discovery body clears warning in real time")
+        AssertNormal(tab.lblDiscParchmentTitle, "Discovery title label restored when valid")
+        AssertTrue(tab.lblDiscParchmentHeader:GetText():find("|cFF5555", 1, true) == nil, "Hidden Parchment header restored when valid")
+        AssertTrue(tab.lblDiscParchmentHeader:GetText():find("|cE8D5A0", 1, true) ~= nil, "Hidden Parchment header uses normal gold color when valid")
+
+        tab.discParchmentBodyEdit:SetText("   ")
+        tab.discParchmentBodyEdit:GetHandler("OnTextChanged")(tab.discParchmentBodyEdit)
+        AssertEqual(tab.lblDiscParchmentError:IsHidden(), false, "Whitespace body restores discovery warning")
+
+        ZO_CheckButton_OnClicked(tab.chkDiscParchmentEnabled)
+        AssertEqual(tab.lblDiscParchmentError:IsHidden(), true, "Disabling discovery parchment clears warning")
+        AssertTrue(tab.lblDiscParchmentHeader:GetText():find("|cFF5555", 1, true) == nil, "Hidden Parchment header restored when disabled")
+
+        mockState.language = origLang
+        RPQuest.Locale:Initialize(origLang)
+    end)
+
+    RunTest("Issue #600: Save warns and lists empty parchments before committing", function()
+        local origLang = mockState.language
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:OpenCreateEditor()
+        tab.titleEdit:SetText("Parchment Quest")
+
+        repo:AddDraftDialogue("Captain", 381, "Reply A", "Ask A", false, nil, nil, nil, 32, 0.5, 0.5, nil, "1")
+        repo:AddDraftDialogue("Captain", 381, "Reply B", "Ask B", false, nil, nil, nil, 32, 0.5, 0.5, nil, "1")
+        repo:AddDraftDialogue("Mage", 381, "Reply M", "Ask M")
+        repo:UpdateDraftDialogue(1, { parchmentEnabled = true, parchmentTitle = "  ", parchmentBody = "" })
+        repo:UpdateDraftDialogue(2, { parchmentEnabled = true, parchmentTitle = "", parchmentBody = "\n\t" })
+        repo:UpdateDraftDialogue(3, { parchmentEnabled = true, parchmentTitle = "", parchmentBody = "" })
+        repo:AddDraftDiscoveryPoint({
+            zoneId = 381,
+            worldX = 1000,
+            worldY = 0,
+            worldZ = 2000,
+            mapId = 32,
+            x = 0.4,
+            y = 0.4,
+            radius = 800,
+            message = "Shrine",
+        })
+        repo:UpdateDraftDiscoveryPoint(1, { parchmentEnabled = true, parchmentTitle = "", parchmentBody = "  " })
+
+        local shownDialogs = {}
+        local origShowDialog = _G.ZO_Dialogs_ShowDialog
+        _G.ZO_Dialogs_ShowDialog = function(name, data, options)
+            table.insert(shownDialogs, { name = name, data = data, options = options })
+        end
+        tab:OnSaveDraftClicked()
+
+        AssertEqual(#shownDialogs, 1, "Save shows one empty parchment confirmation dialog")
+        AssertEqual(shownDialogs[1].name, "RPQUEST_SAVE_EMPTY_PARCHMENT", "Dialog name matches empty parchment warning")
+        local data = shownDialogs[1].data
+        AssertEqual(data.emptyParchmentCount, 4, "Report counts all empty dialogue options and discoveries")
+        AssertTrue(data.emptyParchmentList:find("Captain - Step 1 (Option A)", 1, true) ~= nil, "Lists NPC option A empty parchment")
+        AssertTrue(data.emptyParchmentList:find("Captain - Step 1 (Option B)", 1, true) ~= nil, "Lists NPC option B empty parchment")
+        AssertTrue(data.emptyParchmentList:find("Mage - Step 1", 1, true) ~= nil, "Lists standalone NPC dialogue empty parchment")
+        AssertTrue(data.emptyParchmentList:find("Discovery point #1: Shrine", 1, true) ~= nil, "Lists discovery point empty parchment")
+        AssertEqual(shownDialogs[1].options.mainTextParams[1], 4, "Dialog main text params include count")
+        AssertTrue(shownDialogs[1].options.mainTextParams[2]:find("Option A", 1, true) ~= nil, "Dialog main text params include empty list")
+
+        local dlgDef = _G.ESO_Dialogs["RPQUEST_SAVE_EMPTY_PARCHMENT"]
+        AssertTrue(dlgDef ~= nil, "RPQUEST_SAVE_EMPTY_PARCHMENT dialog registered")
+        AssertEqual(#dlgDef.buttons, 2, "Empty parchment dialog has Save Anyway and Cancel buttons")
+        AssertTrue(type(dlgDef.buttons[1].text) == "string" and dlgDef.buttons[1].text ~= "", "First button is Save Anyway")
+        AssertTrue(type(dlgDef.buttons[2].text) == "string" and dlgDef.buttons[2].text ~= "", "Second button is Cancel")
+        AssertTrue(dlgDef.buttons[1].text ~= dlgDef.buttons[2].text, "Save Anyway and Cancel have distinct labels")
+        AssertEqual(dlgDef.buttons[2].callback, nil, "Cancel returns to editing without saving")
+
+        local draft = repo:GetDraft()
+        local q = repo:GetQuestById(draft.editingQuestId)
+        AssertTrue(q.title ~= "Parchment Quest", "Draft not committed before confirmation")
+
+        dlgDef.buttons[1].callback({ data = data })
+        AssertEqual(q.title, "Parchment Quest", "Save Anyway commits draft")
+
+        _G.ZO_Dialogs_ShowDialog = origShowDialog
+        mockState.language = origLang
+        RPQuest.Locale:Initialize(origLang)
+    end)
+
 end

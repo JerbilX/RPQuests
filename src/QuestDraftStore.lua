@@ -150,6 +150,21 @@ function QuestDraftStore:GetParchmentMediumConstant(mediumId)
     return (catalog and catalog[1] and catalog[1].medium) or BOOK_MEDIUM_SCROLL
 end
 
+local function TrimParchmentText(value)
+    if type(value) ~= "string" then
+        return ""
+    end
+    return (value:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+function QuestDraftStore:IsParchmentInvalid(entry)
+    if type(entry) ~= "table" or entry.parchmentEnabled ~= true then
+        return false
+    end
+    return TrimParchmentText(entry.parchmentTitle) == ""
+        and TrimParchmentText(entry.parchmentBody) == ""
+end
+
 function QuestDraftStore:CreateDefaultDraft()
     return {
         editingQuestId = nil,
