@@ -964,7 +964,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgIsChoiceRow:SetAnchor(LEFT, tab.dialogueRequiredRow, RIGHT, 16, 0)
 
     local lblDlgChoiceDisabled = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgChoiceDisabled", mainContainer, CT_LABEL)
-    lblDlgChoiceDisabled:SetDimensions(510, 18)
+    lblDlgChoiceDisabled:SetDimensions(510, 30)
     lblDlgChoiceDisabled:SetAnchor(TOPLEFT, mainContainer, TOPLEFT, 0, 30)
     if lblDlgChoiceDisabled.SetFont then lblDlgChoiceDisabled:SetFont("ZoFontGameSmall") end
     if lblDlgChoiceDisabled.SetColor then lblDlgChoiceDisabled:SetColor(0.95, 0.72, 0.35, 1) end
@@ -1127,7 +1127,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
     tab.dlgVampireAltEnabledRow:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 40)
 
     local lblDlgVampireDisabled = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgVampireDisabled", vampireContainer, CT_LABEL)
-    lblDlgVampireDisabled:SetDimensions(510, 18)
+    lblDlgVampireDisabled:SetDimensions(510, 30)
     lblDlgVampireDisabled:SetAnchor(TOPLEFT, vampireContainer, TOPLEFT, 0, 66)
     if lblDlgVampireDisabled.SetFont then lblDlgVampireDisabled:SetFont("ZoFontGameSmall") end
     if lblDlgVampireDisabled.SetColor then lblDlgVampireDisabled:SetColor(0.95, 0.72, 0.35, 1) end

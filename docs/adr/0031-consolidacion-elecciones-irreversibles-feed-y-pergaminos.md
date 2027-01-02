@@ -35,20 +35,19 @@ Las dependencias cruzadas entre distintos NPCs (#224) quedan explícitamente fue
 
 ### 1. Alcance de `vampireAltEnabled` / `vampireAltText`: Nivel de Paso (anclado en `idxA`)
 * **Modelo de datos:** se conserva sin cambios en `quest.dialogues[i]` (`vampireAltEnabled`, `vampireAltText`).
-* **Autoría en el Editor:** para un `choiceGroup`, la configuración de *Vampire Feed* es **a nivel de paso** y el editor siempre lee/escribe sobre la entrada ancla `idxA` (consistente con la vista actual colapsada).
+* **Autoría en el Editor:** al ser mutuamente excluyente con `choiceGroup` a nivel de misión, *Vampire Feed* solo se configura en misiones sin elecciones irreversibles (el editor lo deshabilita si existe algún `choiceGroup` activo).
 * **Resolución en Runtime:** una misión con al menos un `choiceGroup` activo no es elegible para *Feed*: `FindPendingVampireFeedDialogue` devuelve `nil`. Para el resto de los pasos, el texto mostrado usa `entry.vampireAltText` o cae a `response` según `ADR-0023`.
 * **Por qué esta opción:** evita duplicar el formulario de *Vampire Feed* para `A` y `B`, impide estados ambiguos donde solo una rama admite *Feed*, y **no requiere cambios en `ShareCodecExtensions.lua` (`RPQ3`)**.
 
-### 2. Resolución Multi-Paso y Selección Aleatoria por `Vampire Feed`
+### 2. Resolución Multi-Paso por `Vampire Feed`
 * `QuestRuntime:FindPendingVampireFeedDialogue` primero descarta la misión si contiene algún `choiceGroup` activo (exclusión mutua). Si no, agrupa todas las entradas pendientes (`executed ~= true` y `lockedOut ~= true`) del mismo `(npcName, zoneId)` preservando su orden en `quest.dialogues`.
 * El candidato a resolver es el **último paso pendiente** del NPC:
   * Si la última entrada pendiente es un paso secuencial (sin `choiceGroup`), solo es elegible si tiene `vampireAltEnabled == true`.
   * Las entradas con `choiceGroup` no son elegibles para *Feed* (exclusión mutua a nivel de misión).
   * Si el último paso pendiente **no** tiene `vampireAltEnabled == true`, el *Feed* no resuelve pasos anteriores (evita saltar la resolución si el autor no la habilitó para *Feed*).
 * Al ejecutarse `QuestRuntime:MarkDialogueTriggered(repo, questId, dialogueIndex, { viaVampireAlt = true, method = "feed" })`:
-  * La entrada elegida queda con `executed = true`, `executedMethod = "feed"` y `vampireAltUnlocked = true` (si `vampireAltEnabled == true` en esa entrada o en el grupo).
-  * Si pertenece a un `choiceGroup`, la opción no elegida queda `lockedOut = true`.
-  * **Pasos intermedios:** toda entrada pendiente anterior del mismo `(npcName, zoneId)` (ya sea secuencial o parte de un `choiceGroup` previo) se marca con `lockedOut = true` (manteniendo `executed = false`).
+  * La entrada elegida queda con `executed = true`, `executedMethod = "feed"` y `vampireAltUnlocked = true` (si `vampireAltEnabled == true`).
+  * **Pasos intermedios:** toda entrada pendiente anterior del mismo `(npcName, zoneId)` se marca con `lockedOut = true` (manteniendo `executed = false`).
   * Como `QuestLifecycle:IsDialogueCompleted` ya evalúa `dlg.executed == true or dlg.lockedOut == true`, los pasos intermedios omitidos **no bloquean `AreAllObjectivesCompleted`** ni agregan pistas no vistas a *Information Gathered*.
   * `QuestLifecycle:ResetQuest` ya limpia `lockedOut = false` junto con `executed`, `executedMethod`, `parchmentUnlocked` y `vampireAltUnlocked`.
 

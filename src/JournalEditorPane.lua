@@ -1546,7 +1546,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
         Addon.JournalWidgets.SetToggleState(tab.chkDlgIsChoice, hasChoiceGroup)
         ZO_CheckButton_SetEnableState(tab.chkDlgIsChoice, selectedDlg ~= nil and not hasMissionVampireAlt)
     end
-    local choiceNoticeShift = hasMissionVampireAlt and 18 or 0
+    local choiceNoticeShift = hasMissionVampireAlt and 30 or 0
     if tab.lblDlgChoiceDisabled then
         tab.lblDlgChoiceDisabled:SetText(Addon.Locale:Get("LABEL_DIALOGUE_CHOICE_DISABLED_VAMPIRE"))
         tab.lblDlgChoiceDisabled:SetHidden(not hasMissionVampireAlt)
@@ -1709,7 +1709,7 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     SetButtonEnabled(tab.btnRemoveDialogue, hasDialogues)
     SetButtonEnabled(tab.btnClearDialogues, hasDialogues)
 
-    local vampireNoticeShift = hasMissionChoiceGroup and 18 or 0
+    local vampireNoticeShift = hasMissionChoiceGroup and 30 or 0
     if tab.chkDlgVampireAltEnabled then
         Addon.JournalWidgets.SetToggleState(tab.chkDlgVampireAltEnabled, dlgVampireEnabled)
         ZO_CheckButton_SetEnableState(tab.chkDlgVampireAltEnabled, pairA ~= nil and not hasMissionChoiceGroup)
