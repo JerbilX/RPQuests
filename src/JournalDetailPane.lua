@@ -532,6 +532,7 @@ local function RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
 
     if not ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"] then
         ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"] = {
+            canQueue = true,
             title = { text = Addon.Locale:Get("DLG_SHOWCASE_SAVE_TITLE") },
             mainText = { text = Addon.Locale:Get("DLG_SHOWCASE_SAVE_TEXT") },
             callback = function()
@@ -566,6 +567,25 @@ local function RegisterAbandonDialogAndKeybinds(tab, pane, parent, panelName)
                         end
                     end,
                 },
+            },
+        }
+    end
+
+    if not ESO_Dialogs["RPQUEST_SAVE_EMPTY_PARCHMENT"] then
+        ESO_Dialogs["RPQUEST_SAVE_EMPTY_PARCHMENT"] = {
+            title = { text = Addon.Locale:Get("DLG_EMPTY_PARCHMENT_TITLE") },
+            mainText = { text = Addon.Locale:Get("DLG_EMPTY_PARCHMENT_TEXT") },
+            buttons = {
+                {
+                    text = Addon.Locale:Get("BTN_SAVE_ANYWAY"),
+                    callback = function(dialog)
+                        local data = dialog and dialog.data
+                        if data and data.tab then
+                            Addon.JournalActions:ContinueSaveFlow(data)
+                        end
+                    end,
+                },
+                { text = Addon.Locale:Get("BTN_CANCEL") },
             },
         }
     end

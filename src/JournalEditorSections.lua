@@ -41,6 +41,12 @@ local function PopulateRadiusComboBox(dropdownControl, radiiTable, entryField, o
     return combo
 end
 
+local function RefreshParchmentValidation(tab, draft)
+    if Addon.JournalEditorPane and Addon.JournalEditorPane.RefreshParchmentValidation then
+        Addon.JournalEditorPane.RefreshParchmentValidation(tab, draft)
+    end
+end
+
 function EditorSections.CreateTabSection(tab, formParent, panelName, tabDef, bodyHeight)
     local key = tabDef.key
     local body = WINDOW_MANAGER:CreateControl(panelName .. "_EdBody_" .. key, formParent, CT_CONTROL)
@@ -643,6 +649,7 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
             local idx = tab.selectedDiscoveryIndex
             if idx and draft.discoveries and draft.discoveries[idx] then
                 Addon.QuestRepository:UpdateDraftDiscoveryPoint(idx, { parchmentTitle = val }, true)
+                RefreshParchmentValidation(tab, draft)
             end
         end
     )
@@ -663,12 +670,21 @@ function EditorSections.BuildDiscoveryInputs(tab, discBody, panelName)
             local idx = tab.selectedDiscoveryIndex
             if idx and draft.discoveries and draft.discoveries[idx] then
                 Addon.QuestRepository:UpdateDraftDiscoveryPoint(idx, { parchmentBody = val }, true)
+                RefreshParchmentValidation(tab, draft)
             end
         end
     )
     discParchmentBodyBg:SetAnchor(TOPLEFT, lblDiscParchmentBody, BOTTOMLEFT, 0, 2)
     tab.discParchmentBodyBg = discParchmentBodyBg
     tab.discParchmentBodyEdit = discParchmentBodyEdit
+
+    local lblDiscParchmentError = WINDOW_MANAGER:CreateControl(panelName .. "_LblDiscParchmentError", discBody, CT_LABEL)
+    lblDiscParchmentError:SetDimensions(510, 16)
+    lblDiscParchmentError:SetAnchor(TOPLEFT, discParchmentBodyBg, BOTTOMLEFT, 0, 4)
+    if lblDiscParchmentError.SetFont then lblDiscParchmentError:SetFont("ZoFontGameSmall") end
+    if lblDiscParchmentError.SetColor then lblDiscParchmentError:SetColor(0.95, 0.28, 0.28, 1.0) end
+    lblDiscParchmentError:SetHidden(true)
+    tab.lblDiscParchmentError = lblDiscParchmentError
 end
 
 function EditorSections.BuildDialogueControls(tab, dlgBody, panelName)
@@ -1218,6 +1234,7 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             local idx = ResolveParchmentTargetIndex(tab, draft)
             if idx and draft.dialogues and draft.dialogues[idx] then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentTitle = val }, true)
+                RefreshParchmentValidation(tab, draft)
             end
         end
     )
@@ -1238,12 +1255,21 @@ function EditorSections.BuildDialogueInputs(tab, dlgBody, panelName)
             local idx = ResolveParchmentTargetIndex(tab, draft)
             if idx and draft.dialogues and draft.dialogues[idx] then
                 Addon.QuestRepository:UpdateDraftDialogue(idx, { parchmentBody = val }, true)
+                RefreshParchmentValidation(tab, draft)
             end
         end
     )
     dlgParchmentBodyBg:SetAnchor(TOPLEFT, lblDlgParchmentBody, BOTTOMLEFT, 0, 2)
     tab.dlgParchmentBodyBg = dlgParchmentBodyBg
     tab.dlgParchmentBodyEdit = dlgParchmentBodyEdit
+
+    local lblDlgParchmentError = WINDOW_MANAGER:CreateControl(panelName .. "_LblDlgParchmentError", parchmentContainer, CT_LABEL)
+    lblDlgParchmentError:SetDimensions(510, 16)
+    lblDlgParchmentError:SetAnchor(TOPLEFT, dlgParchmentBodyBg, BOTTOMLEFT, 0, 4)
+    if lblDlgParchmentError.SetFont then lblDlgParchmentError:SetFont("ZoFontGameSmall") end
+    if lblDlgParchmentError.SetColor then lblDlgParchmentError:SetColor(0.95, 0.28, 0.28, 1.0) end
+    lblDlgParchmentError:SetHidden(true)
+    tab.lblDlgParchmentError = lblDlgParchmentError
 end
 
 function EditorSections.BuildFlowSection(tab, flowBody, panelName)

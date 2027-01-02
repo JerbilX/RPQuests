@@ -494,6 +494,7 @@ return function(h)
 
         local dlgDef = _G.ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"]
         AssertTrue(dlgDef ~= nil, "RPQUEST_SAVE_SHOWCASE_WARNING dialog registered")
+        AssertEqual(dlgDef.canQueue, true, "RPQUEST_SAVE_SHOWCASE_WARNING canQueue allows chaining after empty parchment dialog")
         AssertEqual(#dlgDef.buttons, 2, "Warning dialog has Save as Copy and Save Over Showcase buttons")
 
         -- 2. Button 1 ("Save as Copy") creates a PREPARED copy with edits and leaves showcase untouched
@@ -525,6 +526,45 @@ return function(h)
         tab:OnSaveDraftClicked()
         AssertEqual(#shownDialogs, 0, "Saving normal prepared quest must not show showcase warning dialog")
         AssertEqual(copyQuest.title, "Normal Prepared Edit", "Normal prepared quest saved immediately")
+
+        _G.ZO_Dialogs_ShowDialog = origShowDialog
+    end)
+
+    RunTest("Showcase: empty parchment warning chains to RPQUEST_SAVE_SHOWCASE_WARNING", function()
+        local sv = ResetForShowcaseTest("en")
+        Addon.JournalTab:Initialize()
+        local tab = Addon.JournalTab
+        local q1 = sv.quests[1]
+
+        local shownDialogs = {}
+        local origShowDialog = _G.ZO_Dialogs_ShowDialog
+        _G.ZO_Dialogs_ShowDialog = function(name, data, options)
+            table.insert(shownDialogs, { name = name, data = data, options = options })
+        end
+
+        tab:OpenEditEditor(q1.id)
+        tab.titleEdit:SetText("Chained Showcase Edit")
+        Addon.QuestRepository:UpdateDraftDialogue(1, {
+            parchmentEnabled = true,
+            parchmentTitle = "",
+            parchmentBody = "",
+        })
+        tab:OnSaveDraftClicked()
+
+        AssertEqual(#shownDialogs, 1, "Empty parchment warning shown first for showcase edit")
+        AssertEqual(shownDialogs[1].name, "RPQUEST_SAVE_EMPTY_PARCHMENT", "First dialog is empty parchment warning")
+        AssertEqual(q1.title, Addon.Locale:Get("TUTORIAL_1_TITLE"), "Showcase quest not overwritten before empty parchment confirmation")
+
+        local emptyDlg = _G.ESO_Dialogs["RPQUEST_SAVE_EMPTY_PARCHMENT"]
+        emptyDlg.buttons[1].callback({ data = shownDialogs[1].data })
+
+        AssertEqual(#shownDialogs, 2, "Save Anyway chains to showcase warning")
+        AssertEqual(shownDialogs[2].name, "RPQUEST_SAVE_SHOWCASE_WARNING", "Second dialog is showcase warning")
+        AssertEqual(q1.title, Addon.Locale:Get("TUTORIAL_1_TITLE"), "Showcase quest not overwritten before showcase confirmation")
+
+        local showcaseDlg = _G.ESO_Dialogs["RPQUEST_SAVE_SHOWCASE_WARNING"]
+        showcaseDlg.buttons[2].callback({ data = shownDialogs[2].data })
+        AssertEqual(q1.title, "Chained Showcase Edit", "Showcase overwrite commits after both confirmations")
 
         _G.ZO_Dialogs_ShowDialog = origShowDialog
     end)

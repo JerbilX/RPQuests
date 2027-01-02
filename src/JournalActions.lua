@@ -17,6 +17,77 @@ local JournalActions = Addon.JournalActions
 local VIEW_MODE = Addon.JournalWidgets.VIEW_MODE
 local QuestList = Addon.JournalQuestList
 
+local function BuildEmptyParchmentItems(draft)
+    local items = {}
+    local count = 0
+    local npcGroupState = {}
+    local choiceOccurrences = {}
+    local dialogues = draft.dialogues or {}
+    for _, dlg in ipairs(dialogues) do
+        if type(dlg) == "table" then
+            local name = (type(dlg.npcName) == "string" and dlg.npcName ~= "") and dlg.npcName or "?"
+            local zone = math.floor(tonumber(dlg.zoneId) or 0)
+            local npcKey = Addon.QuestRepository:NormalizeName(name):lower() .. ":" .. tostring(zone)
+            local groupState = npcGroupState[npcKey]
+            if not groupState then
+                groupState = { stepCount = 0, choiceSteps = {} }
+                npcGroupState[npcKey] = groupState
+            end
+            local choiceGroup = (type(dlg.choiceGroup) == "string" and dlg.choiceGroup ~= "") and dlg.choiceGroup or nil
+            local stepNum
+            local occKey
+            if choiceGroup then
+                stepNum = groupState.choiceSteps[choiceGroup]
+                if not stepNum then
+                    groupState.stepCount = groupState.stepCount + 1
+                    stepNum = groupState.stepCount
+                    groupState.choiceSteps[choiceGroup] = stepNum
+                end
+                occKey = npcKey .. ":" .. choiceGroup
+                choiceOccurrences[occKey] = (choiceOccurrences[occKey] or 0) + 1
+            else
+                groupState.stepCount = groupState.stepCount + 1
+                stepNum = groupState.stepCount
+            end
+            if Addon.QuestDraftStore:IsParchmentInvalid(dlg) then
+                count = count + 1
+                local optionLabel = nil
+                if choiceGroup then
+                    local occ = choiceOccurrences[occKey] or 1
+                    optionLabel = Addon.Locale:Get(occ == 1 and "BTN_DIALOGUE_OPTION_A" or "BTN_DIALOGUE_OPTION_B")
+                end
+                if optionLabel then
+                    table.insert(items, Addon.Locale:Get("DLG_EMPTY_PARCHMENT_DIALOGUE_OPTION", name, stepNum, optionLabel))
+                else
+                    table.insert(items, Addon.Locale:Get("DLG_EMPTY_PARCHMENT_DIALOGUE", name, stepNum))
+                end
+            end
+        end
+    end
+    local discoveries = draft.discoveries or {}
+    for i, disc in ipairs(discoveries) do
+        if Addon.QuestDraftStore:IsParchmentInvalid(disc) then
+            count = count + 1
+            local message = Addon.QuestDraftStore:TrimText(disc.message)
+            if message ~= "" then
+                table.insert(items, Addon.Locale:Get("DLG_EMPTY_PARCHMENT_DISCOVERY_MSG", i, message))
+            else
+                table.insert(items, Addon.Locale:Get("DLG_EMPTY_PARCHMENT_DISCOVERY", i))
+            end
+        end
+    end
+    return count, items
+end
+
+function JournalActions:GetEmptyParchmentReport(draft)
+    local count, items = BuildEmptyParchmentItems(draft or Addon.QuestRepository:GetDraft())
+    return {
+        count = count,
+        items = items,
+        listText = table.concat(items, "\n"),
+    }
+end
+
 function JournalActions:RegisterRepositoryListener(tab)
     Addon.QuestRepository:RegisterListener(function(eventType, quest)
         if eventType == "QUEST_CREATED" or eventType == "QUEST_UPDATED" or eventType == "QUEST_SENT" then
@@ -274,6 +345,26 @@ function JournalActions:SaveShowcaseDraftAsCopy(data)
     )
 end
 
+function JournalActions:ContinueSaveFlow(data)
+    if not data or not data.tab then
+        return
+    end
+    local draft = Addon.QuestRepository:GetDraft()
+    local editingQuest = draft.editingQuestId and Addon.QuestRepository:GetQuestById(draft.editingQuestId) or nil
+    if editingQuest and editingQuest.isTutorial == true then
+        ZO_Dialogs_ShowDialog("RPQUEST_SAVE_SHOWCASE_WARNING", data)
+        return
+    end
+    self:CommitSaveDraft(
+        data.tab,
+        data.titleText,
+        data.descText,
+        data.compMsgText,
+        data.recipientText,
+        data.recipientCharText
+    )
+end
+
 function JournalActions:OnSaveDraftClicked(tab)
     local titleText = tab.titleEdit:GetText()
     local descText = tab.descEdit:GetText()
@@ -300,20 +391,25 @@ function JournalActions:OnSaveDraftClicked(tab)
     end
 
     local editingQuest = draft.editingQuestId and Addon.QuestRepository:GetQuestById(draft.editingQuestId) or nil
-    if editingQuest and editingQuest.isTutorial == true then
-        ZO_Dialogs_ShowDialog("RPQUEST_SAVE_SHOWCASE_WARNING", {
-            tab = tab,
-            questId = editingQuest.id,
-            titleText = titleText,
-            descText = descText,
-            compMsgText = compMsgText,
-            recipientText = recipientText,
-            recipientCharText = recipientCharText,
+    local data = {
+        tab = tab,
+        questId = editingQuest and editingQuest.id or nil,
+        titleText = titleText,
+        descText = descText,
+        compMsgText = compMsgText,
+        recipientText = recipientText,
+        recipientCharText = recipientCharText,
+    }
+    local report = self:GetEmptyParchmentReport(draft)
+    if report.count > 0 then
+        data.emptyParchmentCount = report.count
+        data.emptyParchmentList = report.listText
+        ZO_Dialogs_ShowDialog("RPQUEST_SAVE_EMPTY_PARCHMENT", data, {
+            mainTextParams = { report.count, report.listText },
         })
         return
     end
-
-    self:CommitSaveDraft(tab, titleText, descText, compMsgText, recipientText, recipientCharText)
+    self:ContinueSaveFlow(data)
 end
 
 function JournalActions:AcceptSelectedOfferedQuest(tab)
