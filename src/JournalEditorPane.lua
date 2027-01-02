@@ -64,7 +64,6 @@ local GROUP_TOOLTIP_KEYS = {
 
 local TAB_TOOLTIP_KEYS = {
     general = "TOOLTIP_EDITOR_TAB_GENERAL",
-    presentation = "TOOLTIP_EDITOR_TAB_PRESENTATION",
     rules = "TOOLTIP_EDITOR_TAB_RULES",
     target = "TOOLTIP_EDITOR_TAB_TARGETS",
     discovery = "TOOLTIP_EDITOR_TAB_DISCOVERIES",
@@ -232,8 +231,9 @@ function EditorPane.Build(tab, parent)
         tabDefsByKey[def.key] = def
     end
 
-    local generalSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.general, 360)
+    local generalSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.general, 486)
     EditorSections.BuildBaseFields(tab, generalSec.body, panelName)
+    EditorSections.BuildPresentationSection(tab, generalSec.body, panelName)
 
     local targetSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.target, 260)
     EditorSections.BuildTargetAreaControls(tab, targetSec.body, panelName)
@@ -252,9 +252,6 @@ function EditorPane.Build(tab, parent)
 
     local rulesSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.rules, 206)
     EditorSections.BuildRulesSection(tab, rulesSec.body, panelName)
-
-    local presSec = EditorSections.CreateTabSection(tab, formParent, panelName, tabDefsByKey.presentation, 204)
-    EditorSections.BuildPresentationSection(tab, presSec.body, panelName)
 
     EditorPane.LayoutSections(tab)
     EditorSections.BuildFooterButtons(tab, pane, panelName)
@@ -282,6 +279,7 @@ function EditorPane.Build(tab, parent)
         tab.descEdit,
         tab.recipientEdit,
         tab.recipientCharEdit,
+        tab.completionEdit,
         tab.targetCustomEdit,
         tab.targetInLocEdit,
         tab.discoveryMsgEdit,
@@ -293,7 +291,6 @@ function EditorPane.Build(tab, parent)
         tab.dlgAnnouncementEdit,
         tab.dlgParchmentTitleEdit,
         tab.dlgParchmentBodyEdit,
-        tab.completionEdit,
     }, tab.editorScroll)
 end
 
@@ -1775,13 +1772,13 @@ local function RefreshEditorDialoguesAndOptions(tab, draft)
     )
     if tab.lblParchmentMedium then tab.lblParchmentMedium:SetHidden(not questParchEnabled) end
     if tab.parchmentMediumDropdown then tab.parchmentMediumDropdown:SetHidden(not questParchEnabled) end
-    local presSec = tab.editorSectionsByKey and tab.editorSectionsByKey["presentation"]
-    if presSec then
-        local targetHeight = questParchEnabled and 204 or 148
-        if presSec.bodyHeight ~= targetHeight then
-            presSec.bodyHeight = targetHeight
-            if presSec.body and presSec.body.SetDimensions then
-                presSec.body:SetDimensions(510, targetHeight)
+    local generalSec = tab.editorSectionsByKey and tab.editorSectionsByKey["general"]
+    if generalSec then
+        local targetHeight = questParchEnabled and 540 or 486
+        if generalSec.bodyHeight ~= targetHeight then
+            generalSec.bodyHeight = targetHeight
+            if generalSec.body and generalSec.body.SetDimensions then
+                generalSec.body:SetDimensions(510, targetHeight)
             end
             EditorPane.LayoutSections(tab)
         end

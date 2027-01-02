@@ -97,8 +97,15 @@ function EditorSections.BuildBaseFields(tab, formParent, panelName)
     tab.descBg = descBg
     tab.descEdit = descEdit
 
+    local baseDivider = WINDOW_MANAGER:CreateControl(panelName .. "_BaseDivider1", formParent, CT_TEXTURE)
+    baseDivider:SetDimensions(510, 4)
+    baseDivider:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 244)
+    baseDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
+    if baseDivider.SetAlpha then baseDivider:SetAlpha(0.5) end
+    tab.baseDivider1 = baseDivider
+
     local lblRecipient = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputRecipient", formParent, CT_LABEL)
-    lblRecipient:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 242)
+    lblRecipient:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 256)
     if lblRecipient.SetFont then lblRecipient:SetFont("ZoFontGameBold") end
     lblRecipient:SetText(Addon.Locale:Get("LABEL_INPUT_RECIPIENT"))
     tab.lblInputRecipient = lblRecipient
@@ -112,12 +119,12 @@ function EditorSections.BuildBaseFields(tab, formParent, panelName)
             end
         end
     )
-    recipientBg:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 264)
+    recipientBg:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 278)
     tab.recipientBg = recipientBg
     tab.recipientEdit = recipientEdit
 
     local lblRecipientChar = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputRecipientChar", formParent, CT_LABEL)
-    lblRecipientChar:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 242)
+    lblRecipientChar:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 256)
     if lblRecipientChar.SetFont then lblRecipientChar:SetFont("ZoFontGameBold") end
     lblRecipientChar:SetText(Addon.Locale:Get("LABEL_INPUT_RECIPIENT_CHAR"))
     tab.lblInputRecipientChar = lblRecipientChar
@@ -131,19 +138,19 @@ function EditorSections.BuildBaseFields(tab, formParent, panelName)
             end
         end
     )
-    recipientCharBg:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 264)
+    recipientCharBg:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 278)
     tab.recipientCharBg = recipientCharBg
     tab.recipientCharEdit = recipientCharEdit
 
     local lblSenderChar = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputSenderChar", formParent, CT_LABEL)
-    lblSenderChar:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 304)
+    lblSenderChar:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 318)
     if lblSenderChar.SetFont then lblSenderChar:SetFont("ZoFontGameBold") end
     lblSenderChar:SetText(Addon.Locale:Get("LABEL_INPUT_SENDER_CHAR"))
     tab.lblInputSenderChar = lblSenderChar
 
     local senderCharDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_SenderCharDropdown", formParent, "ZO_ComboBox")
     senderCharDropdown:SetDimensions(250, 28)
-    senderCharDropdown:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 326)
+    senderCharDropdown:SetAnchor(TOPLEFT, formParent, TOPLEFT, 0, 340)
     tab.senderCharDropdown = senderCharDropdown
 
     local senderCharCombo = ZO_ComboBox_ObjectFromContainer(senderCharDropdown)
@@ -153,14 +160,14 @@ function EditorSections.BuildBaseFields(tab, formParent, panelName)
     end
 
     local lblQuestIcon = WINDOW_MANAGER:CreateControl(panelName .. "_LblQuestIcon", formParent, CT_LABEL)
-    lblQuestIcon:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 304)
+    lblQuestIcon:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 318)
     if lblQuestIcon.SetFont then lblQuestIcon:SetFont("ZoFontGameBold") end
     lblQuestIcon:SetText(Addon.Locale:Get("LABEL_QUEST_ICON"))
     tab.lblQuestIcon = lblQuestIcon
 
     local iconDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_QuestIconDropdown", formParent, "ZO_ComboBox")
     iconDropdown:SetDimensions(250, 28)
-    iconDropdown:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 326)
+    iconDropdown:SetAnchor(TOPLEFT, formParent, TOPLEFT, 260, 340)
     tab.questIconDropdown = iconDropdown
 
     local iconCombo = ZO_ComboBox_ObjectFromContainer(iconDropdown)
@@ -1410,26 +1417,26 @@ end
 function EditorSections.BuildPresentationSection(tab, presBody, panelName)
     local CreateEditBox = Addon.JournalWidgets.CreateEditBoxWithBackdrop
 
+    local presDivider = WINDOW_MANAGER:CreateControl(panelName .. "_OptionsDivider2", presBody, CT_TEXTURE)
+    presDivider:SetDimensions(510, 4)
+    presDivider:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 378)
+    presDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
+    if presDivider.SetAlpha then presDivider:SetAlpha(0.5) end
+    tab.optionsDivider2 = presDivider
+
     local lblCompletionMsg = WINDOW_MANAGER:CreateControl(panelName .. "_LblInputCompletionMsg", presBody, CT_LABEL)
-    lblCompletionMsg:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 0)
+    lblCompletionMsg:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 390)
     if lblCompletionMsg.SetFont then lblCompletionMsg:SetFont("ZoFontGameBold") end
     lblCompletionMsg:SetText(Addon.Locale:Get("LABEL_INPUT_COMPLETION_MSG"))
     tab.lblInputCompletionMsg = lblCompletionMsg
 
     local compBg, compEdit = CreateEditBox(
-        panelName .. "_CompletionEdit", presBody, 510, 64, Addon.Constants.TEXT_LIMITS.SHORT_MESSAGE, true,
+        panelName .. "_CompletionEdit", presBody, 510, 30, Addon.Constants.TEXT_LIMITS.SHORT_MESSAGE, false,
         function(val) Addon.QuestRepository:UpdateDraftFields({ completionMessage = val }, true) end
     )
-    compBg:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 22)
+    compBg:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 412)
     tab.completionBg = compBg
     tab.completionEdit = compEdit
-
-    local presDivider = WINDOW_MANAGER:CreateControl(panelName .. "_OptionsDivider2", presBody, CT_TEXTURE)
-    presDivider:SetDimensions(510, 4)
-    presDivider:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 98)
-    presDivider:SetTexture(Addon.Constants.UI.DIVIDER_TEXTURE)
-    if presDivider.SetAlpha then presDivider:SetAlpha(0.5) end
-    tab.optionsDivider2 = presDivider
 
     tab.parchmentEnabledRow, tab.chkParchmentEnabled = Addon.JournalWidgets.CreateToggleRow(
         panelName .. "_ParchmentEnabledRow", presBody,
@@ -1443,17 +1450,17 @@ function EditorSections.BuildPresentationSection(tab, presBody, panelName)
             tooltipText = Addon.Locale:Get("TOOLTIP_PARCHMENT_ENABLED"),
         }
     )
-    tab.parchmentEnabledRow:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 112)
+    tab.parchmentEnabledRow:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 452)
 
     local lblParchment = WINDOW_MANAGER:CreateControl(panelName .. "_LblParchmentMedium", presBody, CT_LABEL)
-    lblParchment:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 142)
+    lblParchment:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 482)
     if lblParchment.SetFont then lblParchment:SetFont("ZoFontGameBold") end
     lblParchment:SetText(Addon.Locale:Get("LABEL_PARCHMENT_MEDIUM"))
     tab.lblParchmentMedium = lblParchment
 
     local parchmentDropdown = WINDOW_MANAGER:CreateControlFromVirtual(panelName .. "_ParchmentMediumDropdown", presBody, "ZO_ComboBox")
     parchmentDropdown:SetDimensions(510, 28)
-    parchmentDropdown:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 164)
+    parchmentDropdown:SetAnchor(TOPLEFT, presBody, TOPLEFT, 0, 504)
     tab.parchmentMediumDropdown = parchmentDropdown
 
     local parchmentCombo = ZO_ComboBox_ObjectFromContainer(parchmentDropdown)
