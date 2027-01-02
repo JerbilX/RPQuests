@@ -42,6 +42,23 @@ local function GetGroupBadge(draft, groupDef)
     return ""
 end
 
+local function IsParchmentInvalid(entry)
+    return Addon.QuestDraftStore:IsParchmentInvalid(entry)
+end
+
+local function AnyParchmentInvalid(entries)
+    for _, entry in ipairs(entries or {}) do
+        if IsParchmentInvalid(entry) then
+            return true
+        end
+    end
+    return false
+end
+
+local function ColorParchmentWarning(label)
+    return "|cFF5555" .. label .. "|r"
+end
+
 local function HookSizeCounterOnEdits(tab, edits)
     for _, edit in ipairs(edits) do
         if edit and edit.GetHandler and edit.SetHandler then
@@ -384,7 +401,12 @@ function EditorPane.LayoutSections(tab)
             btn:SetHidden(not inActiveGroup)
             if inActiveGroup then
                 local subLabel = Addon.Locale:Get(sec.localeKey) .. EditorPane.GetSectionBadge(draft, sec.key)
-                btn:SetText(isActive and ("|cFFD878" .. subLabel .. "|r") or subLabel)
+                local invalidDiscoveryParchment = sec.key == "discovery" and AnyParchmentInvalid(draft.discoveries)
+                if invalidDiscoveryParchment then
+                    btn:SetText(ColorParchmentWarning(subLabel))
+                else
+                    btn:SetText(isActive and ("|cFFD878" .. subLabel .. "|r") or subLabel)
+                end
                 if btn.SetAlpha then
                     btn:SetAlpha(isActive and 1.0 or 0.72)
                 end
@@ -476,10 +498,6 @@ end
 
 local PARCHMENT_NOTICE_HEIGHT = 20
 
-local function IsParchmentInvalid(entry)
-    return Addon.QuestDraftStore:IsParchmentInvalid(entry)
-end
-
 local function SetParchmentLabelState(label, invalid)
     if not label or not label.SetColor then return end
     if invalid then
@@ -538,6 +556,7 @@ local function ApplyDiscoveryParchmentValidation(tab, selectedPoint, hasDiscover
         tab.lblDiscParchmentHeader:SetText(string.format("|c%s%s|r%s", color, Addon.Locale:Get("LABEL_DISCOVERY_ACCORDION_PARCHMENT"), suffix))
     end
     local discSec = tab.editorSectionsByKey and tab.editorSectionsByKey["discovery"]
+    local relaidOut = false
     if discSec then
         local baseHeight = showSequential and 226 or 200
         local targetHeight
@@ -553,10 +572,10 @@ local function ApplyDiscoveryParchmentValidation(tab, selectedPoint, hasDiscover
             if discSec.body and discSec.body.SetDimensions then
                 discSec.body:SetDimensions(510, targetHeight)
             end
-            EditorPane.LayoutSections(tab)
+            relaidOut = true
         end
     end
-    return discInvalid
+    return discInvalid, relaidOut
 end
 
 local function RefreshTargetDropdown(tab, targets, hasTargets)
@@ -1078,10 +1097,16 @@ end
 local function FormatDiscoveryDropdownEntry(index, point)
     local reqTag = (point and point.required == true) and (Addon.Locale:Get("TAG_REQUIRED_SHORT") .. " ") or ""
     local preview = TruncateDiscoveryText(point and point.message or "", MAX_DISCOVERY_PREVIEW_CHARS)
+    local label
     if preview == "" then
-        return string.format("#%d %s- ...", index, reqTag)
+        label = string.format("#%d %s- ...", index, reqTag)
+    else
+        label = string.format("#%d %s- %s", index, reqTag, preview)
     end
-    return string.format("#%d %s- %s", index, reqTag, preview)
+    if IsParchmentInvalid(point) then
+        return ColorParchmentWarning(label)
+    end
+    return label
 end
 
 function EditorPane.RefreshDiscoveryDropdown(tab, draft)
@@ -1267,6 +1292,20 @@ local function GroupDialoguesByNpc(dialogues)
     return groups
 end
 
+local function IsDialogueStepParchmentInvalid(stepRec)
+    if not stepRec then return false end
+    return IsParchmentInvalid(stepRec.dlg) or IsParchmentInvalid(stepRec.pairedDlg)
+end
+
+local function IsNpcGroupParchmentInvalid(group)
+    for _, stepRec in ipairs((group and group.steps) or {}) do
+        if IsDialogueStepParchmentInvalid(stepRec) then
+            return true
+        end
+    end
+    return false
+end
+
 local function FormatDialogueStepEntry(stepNum, stepRec)
     local dlg = stepRec.dlg
     local label
@@ -1283,6 +1322,9 @@ local function FormatDialogueStepEntry(stepNum, stepRec)
     end
     if dlg and dlg.required == true then
         label = label .. " " .. Addon.Locale:Get("TAG_REQUIRED_SHORT")
+    end
+    if IsDialogueStepParchmentInvalid(stepRec) then
+        return ColorParchmentWarning(label)
     end
     return label
 end
@@ -1324,6 +1366,9 @@ function EditorPane.RefreshDialogueDropdown(tab, draft)
         local npcLabel = (#group.steps > 1)
             and string.format("%s (%d)", group.npcName, #group.steps)
             or group.npcName
+        if IsNpcGroupParchmentInvalid(group) then
+            npcLabel = ColorParchmentWarning(npcLabel)
+        end
         local firstIdx = group.steps[1].index
         local entry = npcCombo:CreateItemEntry(npcLabel, function()
             tab.selectedDialogueIndex = firstIdx
@@ -1385,7 +1430,7 @@ local PARCHMENT_SINGLE_FULL_HEIGHT = 264
 local function FormatParchmentOptionLabel(localeKey, isSelected, hasParchment, isInvalid)
     local label = Addon.Locale:Get(localeKey)
     if isInvalid then
-        label = "|cFF5555" .. label .. "|r"
+        label = ColorParchmentWarning(label)
     elseif isSelected then
         label = "|cFFD878" .. label .. "|r"
     end
@@ -1456,7 +1501,7 @@ local function ApplyDialogueSubTab(tab, activeKey, selectedDlg)
                 or ""
             local label = Addon.Locale:Get(cfg.localeKey)
             if isParchmentInvalid then
-                label = "|cFF5555" .. label .. "|r"
+                label = ColorParchmentWarning(label)
             elseif isActive then
                 label = "|cFFD878" .. label .. "|r"
             end
@@ -1468,6 +1513,7 @@ local function ApplyDialogueSubTab(tab, activeKey, selectedDlg)
         end
     end
     local sec = tab.editorSectionsByKey and tab.editorSectionsByKey.dialogue
+    local relaidOut = false
     if sec and activeCfg then
         local targetHeight = 132 + activeCfg.fullHeight
         if sec.bodyHeight ~= targetHeight then
@@ -1475,14 +1521,17 @@ local function ApplyDialogueSubTab(tab, activeKey, selectedDlg)
             if sec.body and sec.body.SetDimensions then
                 sec.body:SetDimensions(510, targetHeight)
             end
-            EditorPane.LayoutSections(tab)
+            relaidOut = true
         end
     end
+    return relaidOut
 end
 
 function EditorPane.ToggleDialogueAccordion(tab, key)
     if not DIALOGUE_ACCORDIONS[key] then return end
-    ApplyDialogueSubTab(tab, key)
+    if ApplyDialogueSubTab(tab, key) then
+        EditorPane.LayoutSections(tab)
+    end
 end
 
 local function RefreshEditorDialoguesAndOptions(tab, draft)
@@ -1844,6 +1893,9 @@ function EditorPane.RefreshParchmentValidation(tab, draft)
     local showSequential = totalDisc > 1
     local selectedDisc = tab.selectedDiscoveryIndex and discoveries[tab.selectedDiscoveryIndex] or nil
     ApplyDiscoveryParchmentValidation(tab, selectedDisc, hasDiscoveries, showSequential)
+    EditorPane.RefreshDialogueDropdown(tab, draft)
+    EditorPane.RefreshDiscoveryDropdown(tab, draft)
+    EditorPane.LayoutSections(tab)
 end
 
 function EditorPane.RefreshWorldProfileStatus(tab, draft)

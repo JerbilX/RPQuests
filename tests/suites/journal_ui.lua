@@ -5536,4 +5536,144 @@ return function(T)
         RPQuest.Locale:Initialize(origLang)
     end)
 
+    RunTest("Issue #607: empty parchment marks inactive NPC and Step selectors red and clears on fix/disable", function()
+        local origLang = mockState.language
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+
+        local function HasWarning(text)
+            return type(text) == "string" and text:find("|cFF5555", 1, true) ~= nil
+        end
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("dialogue")
+
+        repo:AddDraftDialogue("Captain", 381, "Reply 1", "Ask 1")
+        repo:AddDraftDialogue("Mage", 381, "Reply M", "Ask M")
+        repo:UpdateDraftDialogue(2, { parchmentEnabled = true, parchmentTitle = "", parchmentBody = "" })
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+
+        local npcItems = tab.dialogueComboBox:GetItems()
+        AssertEqual(#npcItems, 2, "NPC selector lists Captain and Mage")
+        AssertTrue(not HasWarning(npcItems[1].name), "Valid selected NPC entry has no warning highlight")
+        AssertTrue(HasWarning(npcItems[2].name) and npcItems[2].name:find("Mage", 1, true) ~= nil, "Inactive invalid NPC entry is highlighted red")
+        AssertTrue(not HasWarning(tab.dialogueComboBox:GetSelectedItem()), "Selected valid NPC selector is not highlighted")
+        AssertTrue(not HasWarning(tab.dialogueStepComboBox:GetSelectedItem()), "Valid selected Step selector is not highlighted")
+
+        repo:AddDraftDialogue("Captain", 381, "Reply 2", "Ask 2")
+        repo:UpdateDraftDialogue(3, { parchmentEnabled = true, parchmentTitle = "", parchmentBody = "" })
+        tab.selectedDialogueIndex = 1
+        tab:RefreshEditorPane()
+
+        local stepItems = tab.dialogueStepComboBox:GetItems()
+        AssertEqual(#stepItems, 2, "Step selector lists both Captain steps")
+        AssertTrue(not HasWarning(stepItems[1].name), "Selected valid Step entry stays clean")
+        AssertTrue(HasWarning(stepItems[2].name) and stepItems[2].name:find("Ask 2", 1, true) ~= nil, "Inactive invalid Step entry is highlighted red")
+        AssertTrue(not HasWarning(tab.dialogueStepComboBox:GetSelectedItem()), "Active valid Step selector stays clean")
+        AssertTrue(HasWarning(tab.dialogueComboBox:GetSelectedItem()), "NPC selector highlights when any inactive step is invalid")
+
+        tab.selectedDialogueIndex = 3
+        tab:RefreshEditorPane()
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), false, "Navigating to invalid Step preserves field-level warning")
+        AssertTrue(HasWarning(tab.btnDlgParchmentAccordion:GetText()), "Navigating to invalid Step preserves Deliver Parchment highlight")
+        AssertTrue(HasWarning(tab.dialogueComboBox:GetSelectedItem()), "Selected NPC selector red while its step is invalid")
+        AssertTrue(HasWarning(tab.dialogueStepComboBox:GetSelectedItem()), "Selected Step selector red while inactive step became active")
+
+        tab.dlgParchmentTitleEdit:SetText("Signed Deed")
+        tab.dlgParchmentTitleEdit:GetHandler("OnTextChanged")(tab.dlgParchmentTitleEdit)
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), true, "Typing title clears field warning immediately")
+        AssertTrue(not HasWarning(tab.dialogueComboBox:GetItems()[1].name), "Captain NPC entry clears after fixing its invalid step")
+        AssertTrue(HasWarning(tab.dialogueComboBox:GetItems()[2].name), "Still-invalid inactive NPC keeps red highlight")
+        AssertTrue(not HasWarning(tab.dialogueComboBox:GetSelectedItem()), "Selected NPC selector clears immediately")
+        AssertTrue(not HasWarning(tab.dialogueStepComboBox:GetItems()[2].name), "Fixed Step entry clears immediately")
+        AssertTrue(not HasWarning(tab.dialogueStepComboBox:GetSelectedItem()), "Selected Step selector clears immediately")
+
+        tab.selectedDialogueIndex = 2
+        tab:RefreshEditorPane()
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), false, "Selecting invalid Mage restores field warning")
+        AssertTrue(HasWarning(tab.dialogueComboBox:GetSelectedItem()), "Invalid Mage selector highlighted")
+        AssertTrue(HasWarning(tab.dialogueStepComboBox:GetSelectedItem()), "Mage Step selector highlighted")
+        ZO_CheckButton_OnClicked(tab.chkDlgParchmentEnabled)
+        AssertEqual(tab.lblDlgParchmentError:IsHidden(), true, "Disabling parchment clears field warning immediately")
+        AssertEqual(repo:GetDraft().dialogues[2].parchmentEnabled, false, "Disabling parchment updates draft")
+        AssertTrue(not HasWarning(tab.dialogueComboBox:GetItems()[1].name), "Captain NPC entry remains clean")
+        AssertTrue(not HasWarning(tab.dialogueComboBox:GetItems()[2].name), "Disabled Mage NPC entry clears immediately")
+        AssertTrue(not HasWarning(tab.dialogueComboBox:GetSelectedItem()), "Selected NPC selector clears after disabling parchment")
+        AssertTrue(not HasWarning(tab.dialogueStepComboBox:GetSelectedItem()), "Selected Step selector clears after disabling parchment")
+
+        mockState.language = origLang
+        RPQuest.Locale:Initialize(origLang)
+    end)
+
+    RunTest("Issue #607: empty parchment marks inactive Discovery selector/tab red and clears on fix/disable", function()
+        local origLang = mockState.language
+        mockState.language = "en"
+        RPQuest.Locale:Initialize("en")
+
+        local function HasWarning(text)
+            return type(text) == "string" and text:find("|cFF5555", 1, true) ~= nil
+        end
+
+        local repo = RPQuest.QuestRepository
+        repo:Initialize({ nextId = 1, quests = {} })
+        local tab = RPQuest.JournalTab
+        tab:Initialize()
+        tab.panel:SetHidden(false)
+        tab:OpenCreateEditor()
+        tab:SelectEditorTab("discovery")
+
+        repo:AddDraftDiscoveryPoint({
+            zoneId = 381, worldX = 1000, worldY = 0, worldZ = 2000,
+            mapId = 32, x = 0.4, y = 0.4, radius = 800, message = "Shrine A",
+        })
+        repo:AddDraftDiscoveryPoint({
+            zoneId = 381, worldX = 1500, worldY = 0, worldZ = 2500,
+            mapId = 32, x = 0.5, y = 0.5, radius = 800, message = "Shrine B",
+        })
+        repo:UpdateDraftDiscoveryPoint(2, { parchmentEnabled = true, parchmentTitle = "", parchmentBody = "" })
+        tab.selectedDiscoveryIndex = 1
+        tab:RefreshEditorPane()
+
+        local discItems = tab.discoveryComboBox:GetItems()
+        AssertEqual(#discItems, 2, "Discovery selector lists both points")
+        AssertTrue(not HasWarning(discItems[1].name), "Selected valid Discovery entry stays clean")
+        AssertTrue(HasWarning(discItems[2].name) and discItems[2].name:find("Shrine B", 1, true) ~= nil, "Inactive invalid Discovery entry is highlighted red")
+        AssertTrue(not HasWarning(tab.discoveryComboBox:GetSelectedItem()), "Selected valid Discovery selector stays clean")
+        AssertTrue(HasWarning(tab.editorTabButtons.discovery:GetText()), "Discovery tab is highlighted red when any inactive point is invalid")
+
+        tab.selectedDiscoveryIndex = 2
+        tab:RefreshEditorPane()
+        AssertEqual(tab.lblDiscParchmentError:IsHidden(), false, "Navigating to invalid Discovery preserves field-level warning")
+        AssertTrue(HasWarning(tab.lblDiscParchmentHeader:GetText()), "Navigating to invalid Discovery preserves Hidden Parchment header highlight")
+        AssertTrue(HasWarning(tab.discoveryComboBox:GetSelectedItem()), "Selected Discovery selector red when navigated to invalid point")
+
+        tab.discParchmentBodyEdit:SetText("Carved in ancient stone.")
+        tab.discParchmentBodyEdit:GetHandler("OnTextChanged")(tab.discParchmentBodyEdit)
+        AssertEqual(tab.lblDiscParchmentError:IsHidden(), true, "Typing discovery body clears field warning immediately")
+        AssertTrue(not HasWarning(tab.discoveryComboBox:GetItems()[2].name), "Fixed Discovery entry clears immediately")
+        AssertTrue(not HasWarning(tab.discoveryComboBox:GetSelectedItem()), "Selected Discovery selector clears immediately")
+        AssertTrue(not HasWarning(tab.editorTabButtons.discovery:GetText()), "Discovery tab clears immediately after fixing parchment")
+        AssertTrue(not HasWarning(tab.lblDiscParchmentHeader:GetText()), "Hidden Parchment header clears after fixing parchment")
+
+        tab.discParchmentBodyEdit:SetText("")
+        tab.discParchmentBodyEdit:GetHandler("OnTextChanged")(tab.discParchmentBodyEdit)
+        AssertTrue(HasWarning(tab.discoveryComboBox:GetSelectedItem()), "Clearing body re-marks Discovery selector")
+        AssertTrue(HasWarning(tab.editorTabButtons.discovery:GetText()), "Clearing body re-marks Discovery tab")
+        ZO_CheckButton_OnClicked(tab.chkDiscParchmentEnabled)
+        AssertEqual(tab.lblDiscParchmentError:IsHidden(), true, "Disabling discovery parchment clears field warning immediately")
+        AssertEqual(repo:GetDraft().discoveries[2].parchmentEnabled, false, "Disabling discovery parchment updates draft")
+        AssertTrue(not HasWarning(tab.discoveryComboBox:GetItems()[2].name), "Disabled Discovery entry clears immediately")
+        AssertTrue(not HasWarning(tab.discoveryComboBox:GetSelectedItem()), "Selected Discovery selector clears after disabling parchment")
+        AssertTrue(not HasWarning(tab.editorTabButtons.discovery:GetText()), "Discovery tab clears after disabling parchment")
+
+        mockState.language = origLang
+        RPQuest.Locale:Initialize(origLang)
+    end)
+
 end
